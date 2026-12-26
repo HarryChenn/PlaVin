@@ -238,7 +238,10 @@ const PARTS = {
  async views() {
   await open(DISC); await st(() => { const s = window.stage; s.T = s.Tgoal = 3; s.cueTrack(0); s.warp(3); }); await until(() => window.stage.deck.down && window.stage.deck.rpm > 33);
   { const off = await st(() => !window.stage.focus.shot); await st(() => { window.stage.setView('needle'); window.stage.warp(3); }); await page.waitForFunction(() => !!window.stage.focus.shot); ck(off && await st(() => window.stage.r.getContext().getError()) === 0, '针尖视角才有景深，没有图形错误'); await st(() => { window.stage.setView('auto'); window.stage.warp(3); }); }
-  await drag([30, 200], 120, 20); ck(await st(() => window.stage.view) === 'free', '拖空白处转视角'); await page.click('.cluster .ic:nth-last-child(3)');
+  await drag([30, 200], 120, 20); ck(await st(() => window.stage.view) === 'free', '拖空白处转视角');
+  // 压低视角转一整圈：从镜头看过去，唱盘前面没有音箱、封套、座钟挡着，也不会贴到唱机脸上
+  { const bad = await st(() => { const s = window.stage, V = s.cam.position.constructor, out = []; for (let az = 0; az < 360; az += 30) { const a = az * Math.PI / 180, t = s.ctl.target; s.roam = new V(t.x + 8.5 * Math.sin(a), t.y + 1.4, t.z + 8.5 * Math.cos(a)); s.warp(2); const p = s.cam.position, d = p.distanceTo(t); s.ray.set(p, t.clone().sub(p).normalize()); s.ray.far = d; const hit = s.ray.intersectObjects([...s.hifi.tall, s.clock.root, s.sleeve, s.inner], true)[0]; if (hit || d < 5) out.push(`${az}° ${hit ? '挡在 ' + hit.distance.toFixed(1) : ''} 距离 ${d.toFixed(1)}`); } s.ray.far = Infinity; return out; }); ck(!bad.length, '低视角绕一圈都看得见唱盘 ' + bad.join('；')); }
+  await page.click('.cluster .ic:nth-last-child(3)');
   await page.click('.deck .go'); await until(() => window.stage.deck.atRest && window.stage.deck.rpm < 1); ck(true, '停下，唱臂归位'); await page.keyboard.press('9'); await page.waitForTimeout(200); ck(await st(() => !window.stage.deck.motor && window.stage.deck.atRest && !window.stage.deck.job), '按了这一面没有的曲目号，唱机不动'); await settle();
   await page.click('.cluster .ic:nth-last-child(2)'); await page.click('.decks li:nth-child(2) button'); ck(await st(() => window.stage.state().table.id) === 'walnut', '看图换唱机'); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
  },

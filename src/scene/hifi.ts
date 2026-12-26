@@ -8,7 +8,7 @@ import { model, surface, tile, type Look } from './models';
 import type { TurntableSpec } from './turntables';
 
 export interface Meter { l: number; r: number; kick: number }
-export interface Hifi { root: THREE.Group; ready: Promise<void>; knob: THREE.Object3D; light(k: number): void; update(m: Meter, volume: number, dt: number): void }
+export interface Hifi { root: THREE.Group; /** 立着会挡视线的：两只音箱 */ tall: THREE.Object3D[]; ready: Promise<void>; knob: THREE.Object3D; light(k: number): void; update(m: Meter, volume: number, dt: number): void }
 
 /** 三种外壳：胡桃木、白漆、黑 */
 function looks(spec: TurntableSpec): Record<string, Look> {
@@ -60,7 +60,7 @@ export function buildHifi(spec: TurntableSpec): Hifi | null {
     }
   });
   return {
-    root, ready, knob,
+    root, ready, knob, tall: boxes,
     light(k) { for (const m of metal) { m.emissive.set('#ffffff'); m.emissiveIntensity = k; } },
     update(m, volume, dt) {
       knob.rotation.z = TURN / 2 - volume * TURN;
