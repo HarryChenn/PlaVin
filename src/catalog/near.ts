@@ -29,9 +29,10 @@ export function spelled(list: Entry[], q: string): string {
 let han: Promise<{ who: string[]; titles: [string, string][] }> | undefined;
 /** 中文艺人名和专辑名，名气大的在前，tools/han.mjs 生成。80 KB，打的像拼音又没搜到什么时才取 */
 const chinese = () => han ??= own('catalog/han.json').then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<{ who: string[]; titles: [string, string][] }>; }).catch(e => { han = undefined; throw e; });
-/** 全拼打的中文名：denglijun、zhou jielun、fan te xi、艺人和专辑连着打也行。whose：只认艺人名（字面上也搜到几张时，免得把别的词当成专辑） */
+/** 全拼打的中文名：denglijun、zhou jielun、fan te xi、艺人和专辑连着打也行；首字母也认（dlj）。whose：只认艺人名（字面上也搜到几张时，免得把别的词当成专辑） */
 export async function sounded(q: string, whose = false): Promise<string> {
-  const k = squash(q); if (k.length < 5 || !/^(?:(?:[zcs]h|[bpmfdtnlgkhjqxzcsryw])?[aeiouv]{1,3}(?:ng?|r(?![aeiou]))?)+$/.test(k)) return '';
-  const [{ who, titles }, py] = await Promise.all([chinese(), pinyin()]), is = (t: string) => !!py(t)?.test(k), name = who.find(is); if (name || whose) return name ?? '';
+  const k = squash(q); if (/^[b-df-hj-np-tw-z]{3,4}$/.test(k)) { /* 首字母：dlj、zjl。一个元音都没有的才算，只认名气大的 */ const [{ who }, f] = await Promise.all([chinese(), pinyin()]); return who.slice(0, 1200).find(t => f(t, true)?.test(k)) ?? ''; }
+  if (k.length < 5 || !/^(?:(?:[zcs]h|[bpmfdtnlgkhjqxzcsryw])?[aeiouv]{1,3}(?:ng?|r(?![aeiou]))?)+$/.test(k)) return '';
+  const [{ who, titles }, f] = await Promise.all([chinese(), pinyin()]), is = (t: string) => !!f(t)?.test(k), name = who.find(is); if (name || whose) return name ?? '';
   const t = titles.find(([t]) => is(t)); if (t) return t[0]; const both = titles.find(([t, w]) => is(w + t) || is(t + w)); return both ? `${both[1]} ${both[0]}` : '';
 }

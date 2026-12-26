@@ -27,7 +27,7 @@ describe('全部唱片的目录', () => {
   });
   it('全拼认得出中文艺人和专辑；不像拼音的不去取名字表', async () => {
     const get = vi.fn(async () => new Response(JSON.stringify(han))); vi.stubGlobal('fetch', get); expect([await sounded('beatles'), await sounded('radiohead'), await sounded('ye')]).toEqual(['', '', '']); expect(get).not.toHaveBeenCalled();
-    const l = []; for (const q of ['dengLijun', 'zhou jielun', 'luo dayou', 'fantexi', 'zhou jielun fantexi', 'yesterday']) l.push(await sounded(q)); expect(l).toEqual(['鄧麗君', '周杰倫', '羅大佑', '范特西', '周杰倫 范特西', '']); expect(await sounded('fantexi', true)).toBe(''); expect(get).toHaveBeenCalledTimes(1); vi.unstubAllGlobals();
+    const l = []; for (const q of ['dengLijun', 'zhou jielun', 'luo dayou', 'fantexi', 'zhou jielun fantexi', 'yesterday']) l.push(await sounded(q)); expect(l).toEqual(['鄧麗君', '周杰倫', '羅大佑', '范特西', '周杰倫 范特西', '']); expect(await sounded('fantexi', true)).toBe(''); expect([await sounded('dlj'), await sounded('ZJL'), await sounded('lzs'), await sounded('xqz')]).toEqual(['鄧麗君', '周杰倫', '李宗盛', '']); expect(get).toHaveBeenCalledTimes(1); vi.unstubAllGlobals();
   });
   it('从搜索词里认出艺人：别名、简体、姓名倒过来', () => {
     const l = [{ id: '1', name: '河合奈保子', aliases: [{ name: 'Naoko Kawai' }] }, { id: '2', name: '具島直子', 'sort-name': 'Gushima, Naoko', aliases: [{ name: 'Naoko Gushima' }] }, { id: '3', name: 'Naoko' }], who = (q: string) => { const r = whose(q, l); return r && [r.who.id, r.rest.join(' ')]; };

@@ -27,10 +27,10 @@ let table: Promise<Map<string, string[]>> | undefined;
 /** 汉字的拼音，一字多音都有。27 KB，用到才取 */
 const readings = () => table ??= import('./pinyin.json').then(({ default: d }) => { const m = new Map<string, string[]>(); for (const [k, cs] of Object.entries(d as Record<string, string>)) for (const c of cs) m.set(c, [...m.get(c) ?? [], ...(k.includes('v') ? [k, k.replace('v', 'u'), k.replace('v', 'yu')] : [k])]); return m; }).catch(() => { table = undefined; return new Map(); });
 
-/** 中文名 → 拼音。有一个字不认得，或者名字里有假名，就不猜 */
-export async function pinyin(): Promise<(t: string) => RegExp | undefined> {
+/** 中文名 → 拼音，short 只要每个字的首字母。有一个字不认得，或者名字里有假名，就不猜 */
+export async function pinyin(): Promise<(t: string, short?: boolean) => RegExp | undefined> {
   const m = await readings();
-  return t => { const s = [...t].filter(c => /[\p{L}\p{N}]/u.test(c)); if (s.filter(c => HAN.test(c)).length < 2 || s.some(c => KANA.test(c) || HAN.test(c) && !m.has(c))) return; return new RegExp(`^${s.map(c => HAN.test(c) ? `(?:${m.get(c)!.join('|')})` : c.toLowerCase()).join('')}$`); };
+  return (t, short) => { const s = [...t].filter(c => /[\p{L}\p{N}]/u.test(c)); if (s.filter(c => HAN.test(c)).length < 2 || s.some(c => KANA.test(c) || HAN.test(c) && !m.has(c))) return; return new RegExp(`^${s.map(c => HAN.test(c) ? `(?:${(short ? m.get(c)!.map((x: string) => x[0]) : m.get(c)!).join('|')})` : c.toLowerCase()).join('')}$`); };
 }
 
 const ROWS: [string, string][] = [['あいうえお', 'a i u e o'], ['かきくけこ', 'ka ki ku ke ko'], ['さしすせそ', 'sa shi|si su se so'], ['たちつてと', 'ta chi|ti tsu|tu te to'], ['なにぬねの', 'na ni nu ne no'], ['はひふへほ', 'ha|wa hi fu|hu he|e ho'], ['まみむめも', 'ma mi mu me mo'], ['やゆよ', 'ya yu yo'], ['らりるれろ', 'ra ri ru re ro'], ['わをん', 'wa o|wo n|m'],
