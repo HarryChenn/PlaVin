@@ -88,6 +88,8 @@ export function buildRecord(a: Album, p: Pressing, discIndex: number, grooves: [
     lab.receiveShadow = true; lab.castShadow = true; lab.renderOrder = 3; const sm = new THREE.Mesh(polarRing(D.label, D.radius - 0.02, thick + 0.0008, thick + 0.0008, D.radius), scratch); sm.renderOrder = 4; face.add(ring, bead, lab, sm); if (k) face.rotation.z = Math.PI; root.add(face);
   }
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(hole, hole, thick * 2, 48, 1, true), new THREE.MeshStandardMaterial({ color: '#222', side: THREE.BackSide })); root.add(wall);
+  // 中心孔看得穿，点得着：点标芯正中也算点在唱片上（大孔的 45 转尤其）。法线朝外，正反两面都接得住
+  const plug = new THREE.Mesh(new THREE.CylinderGeometry(hole * 1.02, hole * 1.02, thick * 2, 16), new THREE.MeshBasicMaterial({ visible: false })); plug.rotation.x = wall.rotation.x; root.add(plug);
   Object.assign(root.userData, { glows, rims });
   if (see) root.userData.film = { map: vinyl, R: D.far, edge: shape && edgeMap(shape.rim) };
   root.userData.half = thick; return root;
