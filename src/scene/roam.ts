@@ -24,3 +24,9 @@ export function over(t: V, p: V, boxes: THREE.Box3[], room = 0.25): number {
   }
   return y;
 }
+
+/** 视线穿过这个球（吊灯）时，停在它前面 */
+export function before(t: V, p: V, ball: THREE.Sphere): V {
+  const n = p.clone().sub(t), L = n.length(), c = ball.center.clone().sub(t); n.divideScalar(L || 1); const s = c.dot(n), m2 = c.lengthSq() - s * s, r2 = ball.radius ** 2;
+  if (s <= 0 || m2 >= r2) return p; const near = s - Math.sqrt(r2 - m2) - 0.8; return L > near ? t.clone().addScaledVector(n, near) : p;
+}

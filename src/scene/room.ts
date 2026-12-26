@@ -10,6 +10,8 @@ import scale from '../models/room.json';
  */
 /** 镜头能待的范围：墙内、桌面以上 */
 export const INSIDE = new THREE.Box3(new THREE.Vector3(-15.6, 0.3, -3.05), new THREE.Vector3(18.3, 18.6, 30.4));
+/** 镜头要绕开的：窗边那盆橡皮树的叶子、纸灯笼 */
+export const PLANT = new THREE.Box3(new THREE.Vector3(-14.8, -6.6, -1.8), new THREE.Vector3(-10, 5.4, 3.8)), LANTERN = new THREE.Sphere(new THREE.Vector3(4.4, 14.4, 6.8), 2.3);
 /** 能点的东西：吊灯、落地灯是灯，柜子里的唱片是去选片。只有形状，看不见 */
 export function roomSpots(): THREE.Object3D[] {
   const g = new THREE.MeshBasicMaterial({ visible: false }), add = (id: string, geo: THREE.BufferGeometry, x: number, y: number, z: number) => { const m = new THREE.Mesh(geo, g); m.position.set(x, y, z); m.userData.hit = id; m.updateMatrixWorld(); return m; };
