@@ -9,7 +9,7 @@ import { queueCover, spareCovers } from '../catalog';
 import { discogsToken } from '../catalog/discogs';
 
 /** 首页滚到了哪里：从专辑页退回来还在原处，点左上角的标志才回到顶上 */
-export const place = { y: 0, /** 从歌曲点进专辑页的：是哪首 */ song: '', /** 在专辑页点了哪首：进唱机页后就放它 */ cue: undefined as { pid: string; side: number; track: number } | undefined };
+export const place = { y: 0, /** 上次在找什么：放大镜回到那里，标志回到干净的首页 */ find: '#/', /** 从歌曲点进专辑页的：是哪首 */ song: '', /** 在专辑页点了哪首：进唱机页后就放它 */ cue: undefined as { pid: string; side: number; track: number } | undefined };
 /** 已经显示出来的封面：画胶的盘面就是这张图 */
 const faces = new WeakMap<Album, HTMLImageElement>(), waiting = new Set<(a: Album) => void>();
 /** seek：封面库里没有图时去 Apple 找一张；slow 用在长列表里，看得见的才排队慢慢问 */
@@ -54,8 +54,8 @@ export function Sleeve({ a, p, out = 0, size = 480, seek }: { a: Album; p?: Pres
 }
 export function Nav({ on }: { on?: 'find' | 'shelf' }) {
   const zh = getLang() === 'zh', find = L('找唱片', 'Find records'), shelf = L('收藏', 'Collection');
-  return <nav className="nav"><a className="mark" href="#/" onClick={() => { place.y = 0; }} aria-label={L('黑胶模拟器', 'Vinyl Simulator')}><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#111" /><circle cx="16" cy="16" r="11.5" fill="none" stroke="#fff" strokeOpacity=".22" /><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" strokeOpacity=".22" /><circle cx="16" cy="16" r="5" fill="#fff" /><circle cx="16" cy="16" r="1.2" fill="#111" /></svg></a>
-    <div><a className="ic" href="#/" aria-label={find} title={find} aria-current={on === 'find' ? 'page' : undefined}><Search /></a><a className="ic" href="#/shelf" aria-label={shelf} title={shelf} aria-current={on === 'shelf' ? 'page' : undefined}><Heart /></a><button className="ic lang" lang={zh ? 'en' : 'zh-CN'} aria-label={zh ? 'EN, switch to English' : '中，切换到中文'} onClick={() => setLang(zh ? 'en' : 'zh')}>{zh ? 'EN' : '中'}</button></div></nav>;
+  return <nav className="nav"><a className="mark" href="#/" onClick={() => { place.y = 0; if (on === 'find') scrollTo(0, 0); }} aria-label={L('黑胶模拟器', 'Vinyl Simulator')}><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#111" /><circle cx="16" cy="16" r="11.5" fill="none" stroke="#fff" strokeOpacity=".22" /><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" strokeOpacity=".22" /><circle cx="16" cy="16" r="5" fill="#fff" /><circle cx="16" cy="16" r="1.2" fill="#111" /></svg></a>
+    <div><a className="ic" href={place.find} onClick={e => { const i = on === 'find' && document.querySelector<HTMLInputElement>('input[type=search]'); if (i) { e.preventDefault(); scrollTo(0, 0); i.select(); } }} aria-label={find} title={find} aria-current={on === 'find' ? 'page' : undefined}><Search /></a><a className="ic" href="#/shelf" aria-label={shelf} title={shelf} aria-current={on === 'shelf' ? 'page' : undefined}><Heart /></a><button className="ic lang" lang={zh ? 'en' : 'zh-CN'} aria-label={zh ? 'EN, switch to English' : '中，切换到中文'} onClick={() => setLang(zh ? 'en' : 'zh')}>{zh ? 'EN' : '中'}</button></div></nav>;
 }
 /** Discogs 的 token 是可选的：不填也能找、能放，填了版本更全、有胶色 */
 export function Token({ onChange }: { onChange: () => void }) {

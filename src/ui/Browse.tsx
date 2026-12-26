@@ -13,25 +13,32 @@ import { useTitle } from './media';
 import { getLang, L, tr, useLang } from '../i18n';
 import { Shuffle } from 'lucide-react';
 import { Cover, errText, IconBtn, Nav, place, Sleeve, Token } from './bits';
+import { settle } from './trail';
+import { DECADES, fromHash, type Tab, toHash } from './where';
 
 /** 分类：全部、精选、能放整首的老唱片，其余是流派在 GENRES 里的位置 */
-const TABS: ('all' | 'picks' | 'old' | number)[] = ['all', 'picks', 'old', 15, 16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const TABS: Tab[] = ['all', 'picks', 'old', 15, 16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 /** 分类栏里用短一点的名字，一行放得下 */
 const SHORT: Partial<Record<number, [string, string]>> = { 15: ['华语', 'Chinese pop'], 16: ['日本', 'Japanese pop'], 4: ['灵魂乐', 'Soul'], 7: ['民谣', 'Folk'], 11: ['影视', 'Screen'] };
-const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950], STEP = 48;
+const STEP = 48;
 const asked = new Set<string>(), short = (n: number) => new Intl.NumberFormat(getLang() === 'zh' ? 'zh-CN' : 'en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 /** 换个写法再找：of 是打进去的字，to 是猜的写法。same：只差空格或标点，排在前面；also：字面上也搜到几张，一起列 */
 interface Fix { of: string; to: string; same: boolean; also: boolean; /** 是拼音认出来的 */ han: boolean; rows: Entry[] }
 /** 看完一张退回来，还是原来的列表 */
-const blank = (q: string) => ({ tab: 'all' as typeof TABS[number], q, dec: '', n: STEP, pk: [] as Album[], more: [] as Album[], deep: [] as Entry[], tunes: { of: '', l: [] as Song[] }, fix: undefined as Fix | undefined, old: [] as Album[], kind: '' }), memos = new Map<string, ReturnType<typeof blank>>();
+const blank = (q: string) => ({ tab: 'all' as Tab, q, dec: '', n: STEP, pk: [] as Album[], more: [] as Album[], deep: [] as Entry[], tunes: { of: '', l: [] as Song[] }, fix: undefined as Fix | undefined, old: [] as Album[], kind: '' }), memos = new Map<string, ReturnType<typeof blank>>();
 /** who：从唱片上点了艺人名字来的，列出他的唱片；改了搜索框里的字就是平常的搜索 */
-export function Browse({ who = '' }: { who?: string }) {
-  useLang(); const [memo] = useState(() => { const m = memos.get(who) ?? blank(who); memos.set(who, m); return m; });
+export function Browse({ who = '', at }: { who?: string; /** 地址切开的各段 */ at: string[] }) {
+  useLang(); const [memo] = useState(() => { let m = memos.get(who); const w = fromHash(at); if (!m || m.q.trim() !== w.q || m.tab !== w.tab || m.dec !== w.dec) { m = { ...blank(''), ...w, pk: m?.pk ?? [], old: m?.old ?? [] }; if (!who) place.y = 0; } memos.set(who, m); return m; });
   const all = useAll(), [tab, setTab] = useState(memo.tab), [q, setQ] = useState(memo.q), [dec, setDec] = useState(memo.dec), [n, setN] = useState(memo.n), [pk, setPk] = useState(memo.pk), [more, setMore] = useState(memo.more), [deep, setDeep] = useState(memo.deep), [tunes, setTunes] = useState(memo.tunes), [fix, setFix] = useState(memo.fix), [old, setOld] = useState(memo.old), [lost, setLost] = useState(false), [kind, setKind] = useState(memo.kind), [total, setTotal] = useState(0), [net, setNet] = useState(''), [fin, setFin] = useState(''), [tok, setTok] = useState(!!discogsToken.get()), run = useRef(0), timer = useRef(0), end = useRef<HTMLDivElement>(null);
   Object.assign(memo, { tab, q, dec, n, pk, more, deep, tunes, fix, old, kind });
   useEffect(() => { const meta = deepMeta(); void loadAll(meta); let on = true; void meta.then(m => { if (on && m) setTotal(m.total); }, () => {}); void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); return () => { on = false; }; }, []);
-  useLayoutEffect(() => { if (place.y && !who) scrollTo(0, place.y); }, []); const leave = () => { if (!who) place.y = scrollY; place.song = ''; };
-  useTitle(who && tongues(who)[0]); const text = q.trim(), by = !!who && text === who, aged = !text && tab === 'old';
+  useLayoutEffect(() => { if (place.y && !who) scrollTo(0, place.y); }, []); const leave = () => { if (!who) place.y = scrollY; place.song = ''; note(); };
+  const text = q.trim(), by = !!who && text === who, aged = !text && tab === 'old', field = useRef<HTMLInputElement>(null), seen = useRef(at);
+  // 在看什么就写进地址；地址变了（点了标志、前进后退、改了网址）就照地址来
+  const note = () => { const h = toHash({ tab, q, dec }, who); if (!by) place.find = h; if (location.hash !== h && (location.hash || h !== '#/')) settle(h); };
+  useEffect(() => { const t = window.setTimeout(note, 400); return () => clearTimeout(t); }, [text, tab, dec]);
+  useEffect(() => { if (seen.current === at) return; seen.current = at; const w = fromHash(at); setQ(w.q); setTab(w.tab); setDec(w.dec); setN(STEP); }, [at]);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input,select,textarea')) return; e.preventDefault(); field.current?.select(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   // 老唱片的名单点开这一类、或开始搜索时才取
   const fetchOld = () => { setLost(false); oldRecords().then(setOld, () => setLost(true)); };
   useEffect(() => { if ((aged || text.length > 1) && !old.length) fetchOld(); }, [aged, text]);
@@ -73,10 +80,10 @@ export function Browse({ who = '' }: { who?: string }) {
   useEffect(() => { const el = end.current; if (!el || n >= list.length) return; const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) setN(k => k + STEP); }, { rootMargin: '1400px' }); o.observe(el); return () => o.disconnect(); }, [list, n]);
   // 从眼下这一类里抽；名单按收藏人数排，越靠前越容易抽到
   const lucky = () => { const a = list[Math.floor(list.length * Math.random() ** (list.length > 500 ? 2.2 : 1))]; leave(); location.hash = `#/album/${a.source}/${encodeURIComponent(a.id)}`; };
-  const name = (t: typeof tab) => t === 'all' ? L('全部', 'All') : t === 'picks' ? L('精选', 'Picks') : t === 'old' ? L('整首', 'Full songs') : SHORT[t] ? L(...SHORT[t]) : tr(GENRES[t]), count = list.length.toLocaleString(getLang() === 'zh' ? 'zh-CN' : 'en'), waiting = aged ? !old.length && !lost : !all.done && tab !== 'picks', whole = !text && tab === 'all' && !dec && total > list.length;
+  const name = (t: Tab) => t === 'all' ? L('全部', 'All') : t === 'picks' ? L('精选', 'Picks') : t === 'old' ? L('整首', 'Full songs') : SHORT[t] ? L(...SHORT[t]) : tr(GENRES[t]), count = list.length.toLocaleString(getLang() === 'zh' ? 'zh-CN' : 'en'), waiting = aged ? !old.length && !lost : !all.done && tab !== 'picks', whole = !text && tab === 'all' && !dec && total > list.length; useTitle(by ? tongues(who)[0] : text || (tab === 'all' ? '' : name(tab)));
   return <main><Nav on="find" /><h1 className="sr">{L('找唱片', 'Find records')}</h1>
     <form className="search" role="search" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); void online(); }}>
-      <input type="search" value={q} onChange={e => { setQ(e.target.value); setTab('all'); setN(STEP); }} placeholder={L('唱片、艺人或歌名', 'Album, artist or song')} aria-label={L('搜索唱片、艺人或歌曲', 'Search albums, artists or songs')} />
+      <input ref={field} type="search" value={q} onChange={e => { if (!text) setDec(''); setQ(e.target.value); setTab('all'); setN(STEP); }} placeholder={L('唱片、艺人或歌名', 'Album, artist or song')} aria-label={L('搜索唱片、艺人或歌曲', 'Search albums, artists or songs')} />
       <div className="tabs" role="tablist" aria-label={L('分类', 'Categories')} onKeyDown={e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, l = [...e.currentTarget.children] as HTMLElement[], i = l.indexOf(document.activeElement as HTMLElement); if (d && i >= 0) { e.preventDefault(); l[(i + d + l.length) % l.length].focus(); } }}>{TABS.map(t => <button type="button" role="tab" key={t} tabIndex={tab === t ? 0 : -1} aria-selected={!text && tab === t} onClick={() => { setTab(t); setQ(''); setN(STEP); }}>{name(t)}</button>)}</div>
     </form>
     {text && tunes.of === text && tunes.l.length > 0 && <section className="tunes"><h2>{L('歌曲', 'Songs')}</h2><ul>{tunes.l.map(x => <li key={x.a.id + x.title}><a href={`#/album/discogs/${x.a.id}`} onClick={() => { leave(); place.song = x.title; }}><Cover a={x.a} size={160} seek="slow" /><span><strong>{x.title}</strong><small>{tongues(x.artist)[0]} · {tongues(x.a.title)[0]}</small></span></a></li>)}</ul></section>}

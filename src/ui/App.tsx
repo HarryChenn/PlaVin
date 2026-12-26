@@ -9,7 +9,8 @@ import { Moving } from './bits';
 import { arrive, restore } from './trail';
 const Player = lazy(() => again(() => import('./Player')));
 
-const read = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+/** 手打的地址里可能有落单的 %，解不开就照原样 */
+const plain = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } }, read = () => location.hash.replace(/^#\/?/, '').split('/').map(plain);
 export function App() {
   useLang();
   const [r, set] = useState(read), back = useRef(0);
@@ -19,5 +20,5 @@ export function App() {
   if (r[0] === 'album' && r[2]) return <AlbumPage key={r[1] + r[2]} src={r[1] as Source} id={r[2]} pid={r[3]} />;
   if (r[0] === 'play' && r[3]) return <Suspense fallback={<Moving />}><Player src={r[1] as Source} id={r[2]} pid={r[3]} /></Suspense>;
   if (r[0] === 'shelf') return r[1] ? <Shared key={r[1]} data={r[1]} /> : <Shelf />;
-  return r[0] === 'by' && r[1]?.trim() ? <Browse key={r[1]} who={r[1].trim()} /> : <Browse key="" />;
+  return r[0] === 'by' && r[1]?.trim() ? <Browse key={r[1]} who={r[1].trim()} at={r} /> : <Browse key="" at={r} />;
 }
