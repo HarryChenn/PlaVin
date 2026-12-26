@@ -39,8 +39,20 @@ export function kraftSheet() {
 }
 
 /** 没有封面图时的占位：纯排版，不假装是真封面。inside 是折门内页，只留底色。坐标系 1000×1000 */
-export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist' | 'palette' | 'plain'>, inside = false) {
-  const pal = paletteOf(a), [p0, p1, p2] = pal, R = rng(a.title + a.artist), ink = inkOn(p0, pal), pair = (y: number, s: number) => { g.fillStyle = ink; fit(g, a.title, 876, s, 700); g.fillText(a.title, 62, y); fit(g, a.artist, 876, 46, 500); g.fillText(a.artist, 64, y + 68); };
+/** 长名字折成几行：按词断，中日文按字断，“/”“-”这类符号不放在行首；挑字最大的折法 */
+export function wrap(g: Ctx, text: string, w: number, max = 3): { lines: string[]; size: number } {
+  const bits = text.match(/[\u3040-\u30ff\u3400-\u9fff][ー々、。・！？）」』]*|[^\s\u3040-\u30ff\u3400-\u9fff]+|\s+/g) ?? [text]; let best = { lines: [text], size: 0 };
+  g.font = `700 100px ${FONT}`; const at = bits.map(b => g.measureText(b).width), all = at.reduce((s, x) => s + x, 0);
+  for (let n = 1; n <= max; n++) for (const k of n === 1 ? [9] : [1, 1.08, 1.18, 1.32]) {
+    const cap = all / n * k, lines: string[] = []; let cur = '', cw = 0, wide = 0; const push = () => { const t = cur.trim(); if (t) { lines.push(t); wide = Math.max(wide, g.measureText(t).width); } cur = ''; cw = 0; };
+    bits.forEach((b, i) => { if (cw && cw + at[i] > cap && b.trim() && !/^[/=&+\-–—]$/.test(b)) push(); cur += b; cw += at[i]; }); push(); if (lines.length > n) continue;
+    const size = Math.min([112, 100, 84][n - 1], w / wide * 100); if (size > best.size * (n > 1 ? 1.12 : 1)) best = { lines, size };
+  }
+  return best;
+}
+/** left：左边被侧标盖住的宽度（按 1000 算），字往右让 */
+export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist' | 'palette' | 'plain'>, inside = false, left = 0) {
+  const pal = paletteOf(a), [p0, p1, p2] = pal, R = rng(a.title + a.artist), ink = inkOn(p0, pal), pair = (y: number, s: number) => { g.fillStyle = ink; const x = Math.max(62, left + 40), w = 938 - x; const t = wrap(g, a.title, w), z = Math.min(s, t.size), top = y - (s - z) * 0.55; g.font = `700 ${z}px ${FONT}`; t.lines.forEach((l, i) => g.fillText(l, x, top + i * z * 1.12)); fit(g, a.artist, w, 46, 500); g.fillText(a.artist, x + 2, top + (t.lines.length - 1) * z * 1.12 + 68); };
   g.save(); g.scale(size / 1000, size / 1000); g.beginPath(); g.rect(0, 0, 1000, 1000); g.clip(); g.fillStyle = p0; g.fillRect(0, 0, 1000, 1000);
   if (a.plain) { g.strokeStyle = p1; g.lineWidth = 6; g.strokeRect(46, 46, 908, 908); g.strokeRect(62, 62, 876, 876); if (!inside) { // 两面各一首的，歌名分两行
     const two = a.title.split(' / '), pair = two.length === 2 && a.title.length > 24; g.textAlign = 'center'; g.fillStyle = p2; if (pair) two.forEach((t, i) => { fit(g, t, 780, 50, 800); g.fillText(t, 500, 146 + i * 60); }); else { fit(g, a.title, 760, 84, 800); g.fillText(a.title, 500, 200); } g.fillStyle = p1; fit(g, a.artist, 760, 44, 500); g.fillText(a.artist, 500, 262); g.textAlign = 'left'; } }

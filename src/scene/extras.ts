@@ -4,12 +4,16 @@ import { rng } from '../rng';
 import { canvas, FONT, lum, paletteOf } from './art';
 import { canvasTex } from './record';
 
-/** 日版侧标：绕过左侧书脊的纸条 */
-export function obiCanvas(a: Album, p: Pressing): HTMLCanvasElement {
-  const [c, g] = canvas(220, 1400), pal = paletteOf(a), bg = [...pal].sort((x, y) => lum(y) - lum(x))[0], ink = [...pal].sort((x, y) => lum(x) - lum(y))[0], band = pal[2] === bg ? pal[1] : pal[2];
-  g.fillStyle = bg; g.fillRect(0, 0, 220, 1400); g.fillStyle = band; g.fillRect(0, 0, 220, 150); g.fillRect(0, 1290, 220, 110); g.fillStyle = ink; g.textAlign = 'center';
-  const vert = (t: string, x: number, y: number, s: number, w: number, max: number) => { const cjk = /[\u3000-\u9fff]/.test(t); if (cjk) { const k = Math.min(s, max / t.length); g.font = `${w} ${k * 0.92}px ${FONT}`; [...t].forEach((ch, i) => g.fillText(ch, x, y + k * (i + 0.85))); } else { g.save(); g.translate(x, y); g.rotate(Math.PI / 2); g.textAlign = 'left'; let k = s; do { g.font = `${w} ${k}px ${FONT}`; k *= 0.94; } while (g.measureText(t).width > max); g.fillText(t, 0, k * 0.35); g.restore(); } };
-  vert(a.title, 130, 200, 130, 800, 640); vert(a.artist, 130, 880, 62, 600, 360); g.fillStyle = lum(band) > 0.5 ? '#111' : '#fff'; g.font = `700 30px ${FONT}`; g.fillText(p.label.slice(0, 10), 110, 90, 200); g.font = `600 28px ${FONT}`; g.fillText(p.catno, 110, 1356, 200); return c;
+/** 竖排时要跟着转过来的符号 */
+const TURN = /[ー〜～―—–\-…‥()（）「」『』【】〈〉《》\[\]=:：]/;
+/** 日版侧标：绕过左侧书脊的纸条。tall 是长比宽，字才不会拉扁 */
+export function obiCanvas(a: Album, p: Pressing, tall = 6.4): HTMLCanvasElement {
+  const H = Math.round(220 * tall), [c, g] = canvas(220, H), pal = paletteOf(a), bg = [...pal].sort((x, y) => lum(y) - lum(x))[0], ink = [...pal].sort((x, y) => lum(x) - lum(y))[0], band = pal[2] === bg ? pal[1] : pal[2];
+  g.fillStyle = bg; g.fillRect(0, 0, 220, H); g.fillStyle = band; g.fillRect(0, 0, 220, 150); g.fillRect(0, H - 110, 220, 110); g.fillStyle = ink; g.textAlign = 'center';
+  const vert = (t: string, x: number, y: number, s: number, w: number, max: number) => { const cjk = /[\u3000-\u9fff]/.test(t); if (cjk) { const k = Math.min(s, max / t.length); g.font = `${w} ${k * 0.92}px ${FONT}`; [...t].forEach((ch, i) => { if (TURN.test(ch)) { g.save(); g.translate(x, y + k * (i + 0.5)); g.rotate(Math.PI / 2); g.fillText(ch, 0, k * 0.35); g.restore(); } else { const s = /[ぁぃぅぇぉっゃゅょァィゥェォッャュョヶヵ、。]/.test(ch) ? k * 0.1 : 0; g.fillText(ch, x + s, y + k * (i + 0.85) - s); } }); } else { g.save(); g.translate(x, y); g.rotate(Math.PI / 2); g.textAlign = 'left'; let k = s; do { g.font = `${w} ${k}px ${FONT}`; k *= 0.94; } while (g.measureText(t).width > max); g.fillText(t, 0, k * 0.35); g.restore(); } };
+  // “英文 = 日文”的名字只印日文那半，不然一长串挤成小点
+  const own = (t: string) => { const l = t.split(/\s+=\s+/); return l.find(x => /[\u3040-\u9fff]/.test(x)) ?? l[0]; };
+  const top = 190, room = H - 110 - 40 - top; vert(own(a.title), 130, top, 130, 800, room * 0.62); vert(own(a.artist), 130, top + room * 0.68, 62, 600, room * 0.32); g.fillStyle = lum(band) > 0.5 ? '#111' : '#fff'; const ls: string[] = []; for (const w of p.label.split(/\s+/)) { const l = ls.length - 1; if (l >= 0 && (ls[l] + ' ' + w).length <= 11) ls[l] += ' ' + w; else ls.push(w); } if (ls.length > 3) ls.length = 3; g.font = `700 30px ${FONT}`; ls.forEach((l, i) => g.fillText(l, 110, 86 + (i - (ls.length - 1) / 2) * 34, 196)); g.font = `600 28px ${FONT}`; g.fillText(p.catno, 110, H - 45, 200); return c;
 }
 
 /** 盘面上极淡的细痕，凑近、斜着光才看得见 */

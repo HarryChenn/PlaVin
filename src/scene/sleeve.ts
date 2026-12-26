@@ -17,11 +17,13 @@ function fibre() {
   fine = new THREE.CanvasTexture(c); fine.wrapS = fine.wrapT = THREE.RepeatWrapping; fine.repeat.set(5, 5); fine.anisotropy = 8; fine.userData.keep = true; return fine;
 }
 
+/** 侧标的宽度 */
+const OBI = 0.46;
 /** 封套：右侧开口，正面朝 +z，中心在原点。前后两片卡纸，上下和书脊是包过去的折边 */
 export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, back?: CanvasImageSource) {
   const raw = p.packaging === 'paper', root = new THREE.Group(), w = dimsOf(p).far * 2 + (raw ? 0.06 : 0.13), h = w / 2, T = raw ? 0.006 : 0.01, /** 碟越多越厚 */ gap = Math.max(0.021, thickOf(p) + 0.009) + LEAF / 2 * (bagsOf(p.sides.length) - 1), die = raw ? dimsOf(p).label + 0.05 : 0;
-  const tex = (draw: (g: CanvasRenderingContext2D) => void) => { const [c, g] = canvas(1400); draw(g); return canvasTex(c); };
-  const front = tex(g => cover ? g.drawImage(cover, 0, 0, 1400, 1400) : drawCover(g, 1400, a));
+  const obi = /日本|japan|^JP$/i.test(p.country) && !raw, tex = (draw: (g: CanvasRenderingContext2D) => void) => { const [c, g] = canvas(1400); draw(g); return canvasTex(c); };
+  const front = tex(g => cover ? g.drawImage(cover, 0, 0, 1400, 1400) : drawCover(g, 1400, a, false, obi ? OBI / w * 1000 : 0));
   const rear = tex(g => back ? g.drawImage(back, 0, 0, 1400, 1400) : drawBack(g, 1400, a, p, cover));
   const skin = (map: THREE.Texture) => raw ? paper({ map, roughness: 0.88, bumpMap: fibre(), bumpScale: 2 }) : new THREE.MeshPhysicalMaterial({ map, roughness: 0.55, bumpMap: fibre(), bumpScale: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.32, specularIntensity: 0.7 });
   const bare = paper({ color: raw ? '#b99b6b' : '#dcd6c8', roughness: 0.95, bumpMap: fibre(), bumpScale: 2 }), rim = rimOf(w, [0.012, 0.012, 0.008, 0.008]);
@@ -51,10 +53,10 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
     const [c, g] = canvas(360); g.fillStyle = '#d6452b'; g.beginPath(); g.arc(180, 180, 176, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 40px ${FONT}`; const ws = p.look.text.split(/\s+/), ls: string[] = []; for (const x of ws) { const l = ls.length - 1; if (l >= 0 && (ls[l] + ' ' + x).length < 13) ls[l] += ' ' + x; else ls.push(x); } ls.slice(0, 4).forEach((l, i) => g.fillText(l, 180, 196 + (i - (Math.min(4, ls.length) - 1) / 2) * 46));
     lid.add(new THREE.Mesh(lay(new THREE.CircleGeometry(0.25, 40), over, h - 0.36, 0.36 - h, 0.0022), paper({ map: canvasTex(c), roughness: 0.3 })));
   }
-  if (/日本|japan|^JP$/i.test(p.country) && !raw) {
+  if (obi) {
     // 侧标：一条纸绕过书脊
-    const ow = 0.46, blank = paper({ color: '#efece4', roughness: 0.75, bumpMap: fibre() }), L = w - 0.004, strip = (z: Lift, x: number, k: number, m: THREE.Material) => new THREE.Mesh(lay(new THREE.PlaneGeometry(ow * k, L, 24, 24), z, x, 0, 0.0035), m);
-    const f = strip(over, -h + ow / 2 - 0.004, 1, paper({ map: canvasTex(obiCanvas(a, p)), roughness: 0.7 })), b = strip((x, y) => gap + T / 2 + swell(-x, y), h - ow * 0.35 + 0.004, 0.7, blank), e = new THREE.Mesh(fold(L, 'left', (x, y) => -tail(-x, y) - 0.0035, (x, y) => face(x, y) + 0.0035 + (flap ? 0.02 + T : 0), T * 1.5 + 0.004), blank);
+    const ow = OBI, blank = paper({ color: '#efece4', roughness: 0.75, bumpMap: fibre() }), L = w - 0.004, strip = (z: Lift, x: number, k: number, m: THREE.Material) => new THREE.Mesh(lay(new THREE.PlaneGeometry(ow * k, L, 24, 24), z, x, 0, 0.0035), m);
+    const f = strip(over, -h + ow / 2 - 0.004, 1, paper({ map: canvasTex(obiCanvas(a, p, L / ow)), roughness: 0.7 })), b = strip((x, y) => gap + T / 2 + swell(-x, y), h - ow * 0.35 + 0.004, 0.7, blank), e = new THREE.Mesh(fold(L, 'left', (x, y) => -tail(-x, y) - 0.0035, (x, y) => face(x, y) + 0.0035 + (flap ? 0.02 + T : 0), T * 1.5 + 0.004), blank);
     e.position.x = -h + L / 2; b.rotation.y = Math.PI; for (const o of [f, b, e]) o.castShadow = o.receiveShadow = true; lid.add(f); root.add(b, e);
   }
   root.userData = { w, flap, depth: depth + (flap ? 0.07 : 0.04) }; return root;
