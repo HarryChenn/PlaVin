@@ -11,4 +11,5 @@
 - 操作直接落在 3D 物件上（拖封套、唱片、唱针，按唱机上的键），不做成一排文字按钮；必须有的按钮用图标（lucide）加 aria-label。
 - 这是模拟器，不加刷子、灰尘、针压、品相、调时间这类琐碎环节。
 - 用户 2026-12-25 要求：不要停，自己找要优化的地方循环着做；额度用完由“每 5 小时接着优化”这个定时任务叫醒。待办清单在 `docs/ROADMAP.md` 的“正在做”，做完就自己截图挑毛病、补新的。
+- 中文字体 `src/ui/sc.css`、`src/ui/sc-*.woff2` 由 `tools/font.py` 生成（`pip install fonttools brotli`），不手改；界面添了不少新字要重跑，`tests/font.test.ts` 会提醒。
 - 房间和唱机的模型用 Blender（`pip install bpy`）脚本生成：`tools/models/*.py` → `src/models/`，不手改产物。
