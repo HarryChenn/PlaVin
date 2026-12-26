@@ -16,7 +16,7 @@ import { Focus } from './focus';
 import { buildHifi, type Hifi } from './hifi';
 import { Stain } from './stain';
 import { buildClock } from './clock';
-import { before, over, walled } from './roam';
+import { before, FAR, over, walled } from './roam';
 import { INSIDE, LANTERN, PLANT, loadRoom, roomSpots, type Room } from './room';
 import { laid } from './models';
 import { daylight, hourGap, hourNow, wrapHour, type Light } from './day';
@@ -489,7 +489,7 @@ export class Stage {
   private roam: THREE.Vector3 | null = null; private aside = new THREE.Vector3(); private near: THREE.Box3[] = []; private nearAge = 9;
   private indoors(dt: number) {
     const t = this.ctl.target, p = this.cam.position; if ((this.nearAge += dt) > 0.6) { this.nearAge = 0; this.near = [PLANT, ...[...this.hifi?.tall ?? [], this.clock.root, this.sleeve, this.inner].filter(o => o?.visible).map(o => new THREE.Box3().setFromObject(o!))]; }
-    p.copy(walled(t, p, INSIDE)); const to = p.clone(); to.y = Math.min(INSIDE.max.y, over(t, p, this.near)); this.aside.lerp(before(t, to, LANTERN).sub(p), this.calm ? 1 : 1 - Math.exp(-dt * 6)); p.add(this.aside); this.cam.lookAt(t);
+    p.copy(walled(t, p, INSIDE, FAR * Math.max(1, 1.1 / this.cam.aspect))); const to = p.clone(); to.y = Math.min(INSIDE.max.y, over(t, p, this.near)); this.aside.lerp(before(t, to, LANTERN).sub(p), this.calm ? 1 : 1 - Math.exp(-dt * 6)); p.add(this.aside); this.cam.lookAt(t);
   }
   /** 面板占掉右边或下边多少像素。画面挪到剩下的地方中间，剩下的太窄就再往后退一点，唱机整台露着 */
   private pad = new THREE.Vector2(); private padGoal = new THREE.Vector2();
