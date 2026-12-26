@@ -55,7 +55,7 @@ export function Sleeve({ a, p, out = 0, size = 480, seek }: { a: Album; p?: Pres
 export function Nav({ on }: { on?: 'find' | 'shelf' }) {
   const zh = getLang() === 'zh', find = L('找唱片', 'Find records'), shelf = L('收藏', 'Collection');
   return <nav className="nav"><a className="mark" href="#/" onClick={() => { place.y = 0; }} aria-label={L('黑胶模拟器', 'Vinyl Simulator')}><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#111" /><circle cx="16" cy="16" r="11.5" fill="none" stroke="#fff" strokeOpacity=".22" /><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" strokeOpacity=".22" /><circle cx="16" cy="16" r="5" fill="#fff" /><circle cx="16" cy="16" r="1.2" fill="#111" /></svg></a>
-    <div><a className="ic" href="#/" aria-label={find} title={find} aria-current={on === 'find' ? 'page' : undefined}><Search /></a><a className="ic" href="#/shelf" aria-label={shelf} title={shelf} aria-current={on === 'shelf' ? 'page' : undefined}><Heart /></a><button className="ic lang" lang={zh ? 'en' : 'zh-CN'} aria-label={zh ? 'Switch to English' : '切换到中文'} onClick={() => setLang(zh ? 'en' : 'zh')}>{zh ? 'EN' : '中'}</button></div></nav>;
+    <div><a className="ic" href="#/" aria-label={find} title={find} aria-current={on === 'find' ? 'page' : undefined}><Search /></a><a className="ic" href="#/shelf" aria-label={shelf} title={shelf} aria-current={on === 'shelf' ? 'page' : undefined}><Heart /></a><button className="ic lang" lang={zh ? 'en' : 'zh-CN'} aria-label={zh ? 'EN, switch to English' : '中，切换到中文'} onClick={() => setLang(zh ? 'en' : 'zh')}>{zh ? 'EN' : '中'}</button></div></nav>;
 }
 /** Discogs 的 token 是可选的：不填也能找、能放，填了版本更全、有胶色 */
 export function Token({ onChange }: { onChange: () => void }) {
