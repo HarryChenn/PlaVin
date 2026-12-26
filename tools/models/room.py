@@ -15,6 +15,16 @@ M = {n: mat(n, c) for n, c in {
     'spine-n': (.22, .18, .15), 'spine': (.22, .18, .15), 'wool': (.60, .57, .50), 'cloth': (.42, .44, .38), 'linen': (.66, .60, .50), 'curtain': (.8, .78, .72), 'leaf': (.05, .11, .04), 'clay': srgb('#b9a48c'), 'soil': (.04, .03, .02), 'paper': (.8, .77, .7), 'shade': (.75, .68, .55), 'art': (.5, .45, .38), 'brass': (.5, .35, .14), 'glassy': (.7, .7, .7), 'outside': (.6, .65, .6), 'white': (.75, .73, .69), 'proxy': (.22, .18, .15) }.items()}
 near = dict(group='near')
 
+curve = lambda pts, n=6: [(max(0, q.x), q.y) for q in spline([(r, h, 0) for r, h in pts], n)]
+def book(x, y, z, w, h, t, tint, stand, turn=0):
+    """一本精装书：两片硬壳、书脊、缩进去的书页，书脊上印两道。书脊朝 -x。stand 立着，否则平放、绕中心转 turn 度"""
+    c, spin = .026, dict(turn=rot('y', turn), about=(x + w / 2, y, z + h / 2)) if turn else {}
+    def part(x0, x1, a0, a1, b0, b1, col, r):  # a 沿厚度，b 沿书的高
+        q = (y + b0, y + b1, z + a0, z + a1) if stand else (y + a0, y + a1, z + b0, z + b1); box(x + x0, x + x1, *q, M['white'], r, 1, tint=col, **spin)
+    part(.015, w, 0, c, 0, h, tint, .009); part(.015, w, t - c, t, 0, h, tint, .009); part(0, .05, .002, t - .002, 0, h, tint, .02); part(.03, w - .06, c - .004, t - c + .004, .045, h - .045, (.93, .88, .77), 0)
+    ink = tuple(min(1, v * 1.9 + .12) if sum(tint) < 1.9 else v * .34 for v in tint)
+    for b0, b1 in ((.16, .19), (.72, .75)): part(-.003, .004, t * .2, t * .8, h * b0, h * b1, ink, 0)
+
 # ---------- 墙、顶、地 ----------
 def quad(a, b, c, d, m, uv=None, **k):
     va = [Vector(q) for q in (a, b, c, d)]; f = lambda u, v: va[0].lerp(va[1], u).lerp(va[3].lerp(va[2], u), v); o = sheet(f, k.pop('nu', 1), k.pop('nv', 1), m, uv=uv, **k); return o
@@ -64,15 +74,15 @@ for x, sx in ((CX0 + 1.3, -1), (CX1 - 1.3, 1)):
     for z, sz in ((CZ0 + .75, -.4), (CZ1 - .75, .7)): rod((x, CB, z), (x + sx * .28, FLOOR, z + sz * .28), .2, .125, M['oak-n'], 24, tex='oak', grain='y', **near)
     oak(x - .13, x + .13, CB - .26, CB - .02, CZ0 + .5, CZ1 - .5, 'z')
 PROX = []
-def shelf_of_lps(x0, x1, y, z, depth, m, group, axis='x', full=1.0):
+def shelf_of_lps(x0, x1, y, z, depth, m, group, axis='x', full=1.0, lean=90):
     """一格唱片：每张只留书脊和上边，最后几张歪着靠过去。光照不逐张烘焙：整格共用一个方块（代理）的前、上、侧三面"""
     x, stop, xz, id_ = x0, x0 + (x1 - x0) * full, axis == 'x', len(PROX); H = 3.16; s = 1 if xz else -1; c = lambda a, b, q: (a, b, q) if xz else (q, b, a); PROX.append({})
-    fr0, bk0 = z - .02 * s, z - depth * s; end = stop + (.35 if full < .99 else 0)
+    fr0, bk0 = z - .02 * s, z - depth * s; end = min(x1, stop + .35) if full < .99 else stop; lean = min(lean, math.degrees(math.asin(min(1, (x1 - .03 - stop) / 3.17)))) if full < .99 else 0  # 斜靠的几张，上沿最多碰到隔板
     corner = {0: ((x0, 0, fr0), (end, 0, fr0), (end, H, fr0), (x0, H, fr0)), 1: ((x0, H, fr0), (end, H, fr0), (end, H, bk0), (x0, H, bk0)), 2: ((end, 0, fr0), (end, 0, bk0), (end, H, bk0), (end, H, fr0))}
     for k, q in corner.items():
         pts = [c(a, y + b, d) for a, b, d in q]; o = quad(*pts, M['proxy'], group=group); PROX[id_][k] = [tuple(round(v, 3) for v in P(*c(a, y + b, d))) for a, b, d in q]; at_ = o.data.attributes.new('px', 'INT', 'FACE'); at_.data[0].value = id_ * 3 + k + 1
     while x < stop - .05:
-        t = R.choice([.03, .034, .04, .055, .034]); h = 3.14 + R.uniform(-.02, .02); back = R.uniform(0, .09); k = R.randrange(64); tilt = 6 + (x - stop + .32) * 30 if full < .99 and x > stop - .32 else 0; ca, sa = math.cos(math.radians(tilt)), math.sin(math.radians(tilt)); f, bk = z - back * s, z - (back + depth) * s
+        t = R.choice([.03, .034, .04, .055, .034]); h = 3.14 + R.uniform(-.02, .02); back = R.uniform(0, .09); k = R.randrange(64); tilt = min(lean, 6 + (x - stop + .32) * 30) if full < .99 and x > stop - .32 else 0; ca, sa = math.cos(math.radians(tilt)), math.sin(math.radians(tilt)); f, bk = z - back * s, z - (back + depth) * s
         pt = lambda a, b, q: (x + (a - x) * ca + b * sa, b * ca - (a - x) * sa, q); u0, u1 = (k + .06) / 64, (k + .94) / 64; w = 1 / 64; e = t * .22; g = .012 * s; X = x + t
         bm = bmesh.new(); L = bm.loops.layers.uv.new('UVMap'); G = bm.loops.layers.uv.new('Light')
         def face(ps, uvs, side):
@@ -114,33 +124,34 @@ for o in bag[mark:]: o.data.transform(at)
 # ---------- 边几、落地灯 ----------
 sx, sz = 12.2, 19.2; lathe([(0, 4.66), (1.55, 4.66), (1.6, 4.7), (1.6, 4.82), (1.55, 4.86), (0, 4.86)], M['oak'], (sx, FLOOR, sz), (0, 1, 0), 64, 'oak', 'x')
 for k in range(3): a = k * math.tau / 3 + .4; rod((sx + math.cos(a) * .9, FLOOR + 4.66, sz + math.sin(a) * .9), (sx + math.cos(a) * 1.45, FLOOR, sz + math.sin(a) * 1.45), .12, .09, M['oak'], 16, tex='oak', grain='y')
-ty = FLOOR + 4.86; box(sx - .75, sx + .55, ty, ty + .22, sz - .2, sz + .8, M['white'], .02, turn=rot('y', 14), tint=(.55, .28, .2)); box(sx - .65, sx + .5, ty + .22, ty + .38, sz - .15, sz + .72, M['white'], .02, turn=rot('y', -6), tint=(.9, .88, .82))
-lathe([(0, .02), (.3, .02), (.36, .1), (.38, .8), (.36, .82), (.34, .78), (.32, .14), (0, .1)], M['clay'], (sx + .45, ty, sz - .75), (0, 1, 0), 36)
+ty = FLOOR + 4.86; book(sx - .62, ty, sz - .4, .98, 1.36, .22, (.55, .28, .2), False, 104); book(sx - .55, ty + .22, sz - .32, .86, 1.2, .16, (.86, .83, .76), False, 84)
+lathe([(0, 0), (.26, 0), (.31, .015), (.345, .05), (.36, .11), (.366, .3), (.38, .8), (.377, .818), (.365, .825), (.352, .818), (.346, .79), (.334, .3), (.32, .14), (.27, .09), (0, .08)], M['clay'], (sx + .45, ty, sz - .82), (0, 1, 0), 56, angle=60)
 LX, LZ = 14.6, 22.6; lathe([(0, 0), (1.35, 0), (1.4, .04), (1.4, .16), (1.3, .2), (.1, .24), (0, .24)], M['dark'], (LX, FLOOR, LZ), n=56); rod((LX, FLOOR + .2, LZ), (LX, 7.4, LZ), .07, .07, M['brass'], 14)
 lathe([(1.72, 5.2), (1.25, 8.2)], M['shade'], (LX, 0, LZ), n=64, angle=80); lathe([(1.24, 8.2), (1.71, 5.2)], M['shade'], (LX, 0, LZ), n=64, angle=80)
-for k in range(3): a = k * math.tau / 3; rod((LX, 7.35, LZ), (LX + math.cos(a) * 1.38, 7.35, LZ + math.sin(a) * 1.38), .025, .025, M['brass'], 6, .005)
+for r_, y_ in ((1.715, 5.2), (1.25, 8.19)): lathe([(r_ + .012, y_ - .015), (r_ + .02, y_), (r_ + (.012 if y_ < 6 else .022), y_ + .05), (r_ - .012, y_ + .05), (r_ - .02, y_ - .015), (r_ + .012, y_ - .015)], M['white'], (LX, 0, LZ), n=64, angle=50, tint=(.93, .88, .78))
+for k in range(3): a = k * math.tau / 3; rod((LX, 7.35, LZ), (LX + math.cos(a) * 1.36, 7.35, LZ + math.sin(a) * 1.36), .025, .025, M['brass'], 6, .005)
 LAMP2 = (LX, 6.7, LZ)
 
 # ---------- 右墙的唱片架 ----------
 SX0, SX1, SZ0, SZ1, cell = WR - 3.75, WR - .16, 5.4, 19.8, 3.55
 def so(x0, x1, y0, y1, z0, z1, g, **k): return oak(x0, x1, y0, y1, z0, z1, g, .025, 2, 'oak', 'far', **k)
-for i in range(5): z = SZ0 + i * (cell + .05); so(SX0, SX1, FLOOR, FLOOR + 3 * (cell + .22) + .3, z - .11, z + .11, 'y')
+for i in range(5): z = SZ0 + i * (cell + .05); so(SX0, SX1, FLOOR, FLOOR + 3 * (cell + .22) + .14, z - .11, z + .11, 'y')
 for j in range(4): y = FLOOR + .25 + j * (cell + .22) - (.0 if j else .0); so(SX0 - .02, SX1, y - .22, y, SZ0 - .13, SZ0 + 4 * (cell + .05) + .13, 'z')
 so(SX1 - .06, SX1, FLOOR, FLOOR + 3 * (cell + .22), SZ0, SZ0 + 4 * (cell + .05), 'z')
 for j in range(3):
     for i in range(4):
         y = FLOOR + .25 + j * (cell + .22); z0 = SZ0 + i * (cell + .05) + .13; z1 = z0 + cell - .2; kind = {(2, 0): 'vase', (1, 3): 'box', (2, 2): 'half'}.get((j, i), 'lp')
-        if kind in ('lp', 'half'): shelf_of_lps(z0, z1, y, SX0 + .28, 3.1, M['spine'], 'far', 'z', .55 if kind == 'half' else R.choice([1, 1, .94, .88]))
-        if kind == 'vase': lathe([(0, 0), (.55, 0), (.95, .5), (1.05, 1.1), (.8, 1.75), (.34, 2.1), (.3, 2.45), (.4, 2.55), (.34, 2.55), (.26, 2.4), (0, 2.4)], M['clay'], (SX0 + 1.5, y, z0 + 1.2), n=48, angle=70); lathe([(0, 0), (.35, 0), (.55, .3), (.5, .7), (.3, .85), (.22, .84), (0, .8)], M['white'], (SX0 + 1.3, y, z0 + 2.7), n=40, angle=70)
+        if kind in ('lp', 'half'): shelf_of_lps(z0, z1, y, SX0 + .28, 3.1, M['spine'], 'far', 'z', .55 if kind == 'half' else R.choice([1, 1, .94, .88]), 11.5 if kind == 'half' else 90)
+        if kind == 'vase': lathe([(0, 0)] + curve([(.55, 0), (.92, .42), (1.05, 1.1), (.8, 1.75), (.38, 2.12), (.3, 2.4), (.4, 2.56)]) + [(.36, 2.57), (.27, 2.4), (0, 2.38)], M['clay'], (SX0 + 1.5, y, z0 + 1.2), n=72, angle=70); lathe([(0, 0)] + curve([(.35, 0), (.53, .22), (.55, .5), (.42, .77), (.26, .86)]) + [(.22, .84), (.2, .78), (0, .76)], M['white'], (SX0 + 1.3, y, z0 + 2.7), n=64, angle=70)
         if kind == 'box':
             for k in range(3): box(SX0 + .4, SX1 - .3, y + k * 1.0, y + k * 1.0 + .94, z0 + .1, z1 - .15, M['linen'], .03, tex='cloth', tint=((.75, .72, .66), (.35, .4, .38), (.75, .72, .66))[k]); lathe([(0, 0), (.14, 0), (.14, .03), (.09, .03), (.09, .01), (0, .01)], M['brass'], (SX0 + .4, y + k + .47, (z0 + z1) / 2), (-1, 0, 0), 20)
         if kind == 'half':
             zz = z0 + 2.35
-            for k, (t, c, h) in enumerate(((.26, (.72, .30, .2), 2.4), (.2, (.86, .82, .74), 2.2), (.3, (.23, .28, .32), 2.5), (.17, (.8, .62, .3), 2.05))): box(SX0 + .5, SX0 + 2.3, y, y + h, zz, zz + t, M['white'], .02, tint=c); zz += t + .01
+            for k, (t, c, h) in enumerate(((.26, (.72, .30, .2), 2.4), (.2, (.86, .82, .74), 2.2), (.3, (.23, .28, .32), 2.5), (.17, (.8, .62, .3), 2.05))): book(SX0 + .5, y, zz, 1.72, h, t, c, True); zz += t + .012
 ST = FLOOR + .25 + 3 * (cell + .22)
-for k, (h, c, d) in enumerate(((.28, (.3, .34, .36), 2.4), (.22, (.86, .82, .74), 2.3), (.34, (.7, .42, .26), 2.1))): y = ST + sum((.28, .22, .34)[:k]); box(SX0 + .7, SX0 + .7 + d, y, y + h, SZ0 + 1, SZ0 + 1 + d * .78, M['white'], .02, tint=c, turn=rot('y', (4, -5, 9)[k]))
+for k, (h, c, d) in enumerate(((.28, (.3, .34, .36), 2.4), (.22, (.86, .82, .74), 2.3), (.34, (.7, .42, .26), 2.1))): y = ST + sum((.28, .22, .34)[:k]); book(SX0 + .7, y, SZ0 + 1, d * .74, d, h, c, False, (4, -5, 9)[k])
 # 靠在架子上的一张小画
-fr = rot('z', -9); box(SX1 - .75, SX1 - .55, ST, ST + 4.4, 13.2, 16.6, M['dark'], .02, turn=fr, about=(SX1 - .65, ST, 15)); a0 = quad((SX1 - .765, ST + .3, 16.3), (SX1 - .765, ST + .3, 13.5), (SX1 - .765, ST + 4.1, 13.5), (SX1 - .765, ST + 4.1, 16.3), M['art'], uv=lambda u, v: (.06 + u * .52, .1 + v * .85)); c = Matrix.Translation(P(SX1 - .65, ST, 15)); a0.data.transform(c @ fr @ c.inverted())
+fr = rot('z', -9); box(SX1 - .75, SX1 - .55, ST, ST + 4.4, 13.2, 16.6, M['dark'], .02, turn=fr, about=(SX1 - .65, ST, 15)); a0 = quad((SX1 - .765, ST + .3, 13.5), (SX1 - .765, ST + .3, 16.3), (SX1 - .765, ST + 4.1, 16.3), (SX1 - .765, ST + 4.1, 13.5), M['art'], uv=lambda u, v: (.36 + u * .44, .1 + v * .85)); c = Matrix.Translation(P(SX1 - .65, ST, 15)); a0.data.transform(c @ fr @ c.inverted())
 
 # ---------- 墙上的画 ----------
 ax, ay, aw, ah = 1.2, 9.4, 9.2, 6.6
@@ -155,15 +166,17 @@ lathe(pts, M['paper'], (GX, GY, GZ), n=72, angle=80); tube([(GX, GY + GR * .9, G
 
 # ---------- 绿植：窗边一盆橡皮树 ----------
 PX, PZ = -12.4, .9; lathe([(0, 0), (1.15, 0), (1.25, .08), (1.6, 2.6), (1.62, 2.75), (1.5, 2.75), (1.42, 2.4), (0, 2.4)], M['white'], (PX, FLOOR, PZ), n=64, tint=(.93, .91, .87)); lathe([(0, 2.42), (1.43, 2.42)][::-1], M['soil'], (PX, FLOOR, PZ), n=32)
+WIDE = np.array([(q.x, q.y) for q in spline([(0, .05, 0), (.04, .29, 0), (.12, .62, 0), (.25, .90, 0), (.42, 1, 0), (.6, .93, 0), (.75, .70, 0), (.86, .41, 0), (.93, .18, 0), (.97, .075, 0), (1, .012, 0)], 6)])  # 叶子各处的半宽：中段最宽，叶尖收成细尾巴
 def leaf(base, direction, L, W, droop, tint, up=Vector((0, 1, 0))):
     d = Vector(direction).normalized(); s = d.cross(up).normalized(); n = s.cross(d).normalized(); b = Vector(base)
-    def f(u, v):
-        t = u; wd = W * (math.sin(math.pi * min(1, t ** .82)) ** .75) * (1 - .15 * t); q = (v - .5) * 2; bend = -droop * t * t * L; return b + d * (t * L * (1 - .12 * droop * t)) + n * (bend + .16 * W * abs(q) ** 1.5 + .03 * W * math.sin(t * 22 + q)) + s * (q * wd)
-    return sheet(f, 9, 6, M['leaf'], tint=tint, uv=lambda u, v: (u, v), angle=100)
+    k = droop * 2; ph = b.x * 7 + b.y * 5; T = lambda u: .55 * u + .45 * (.5 - .5 * math.cos(math.pi * u)); Q = lambda v: math.copysign(abs(v * 2 - 1) ** 1.25, v - .5)
+    def f(u, v):  # 沿一段圆弧往下垂，两半顺着主脉微微折起，边上有一点起伏
+        t, q = T(u), Q(v); wide = float(np.interp(t, WIDE[:, 0], WIDE[:, 1])); lift = W * wide * (.24 * abs(q) ** 1.35 + .05 * q * q * math.sin(t * 8 + ph + (1.7 if q > 0 else 0))); return b + d * (L * math.sin(k * t) / k) - n * (L * (1 - math.cos(k * t)) / k) + (n * math.cos(k * t) + d * math.sin(k * t)) * lift + s * (q * W * wide)
+    return sheet(f, 22, 6, M['leaf'], tint=tint, uv=lambda u, v: (T(u), .5 + Q(v) / 2), angle=180)
 for si, (ox, oz, h, bx, bz) in enumerate(((0, .1, 9.6, -.8, .5), (.35, -.2, 7.4, 1.3, .9), (-.4, -.1, 6.2, -.6, -1.0), (.1, .5, 5.2, 1.0, 1.9))):
-    b = Vector((PX + ox, FLOOR + 2.4, PZ + oz)); top_ = b + Vector((bx, h, bz)); mid = b.lerp(top_, .5) + Vector((-bx * .2, .2, -bz * .2)); tube([b, mid, top_], lambda t: .11 - .07 * t, M['clay'], 8, 8, tint=(.55, .42, .32)); n = int(h * 1.55)
+    b = Vector((PX + ox, FLOOR + 2.4, PZ + oz)); top_ = b + Vector((bx, h, bz)); mid = b.lerp(top_, .5) + Vector((-bx * .2, .2, -bz * .2)); tube([b, mid, top_], lambda t: .11 - .065 * t, M['clay'], 14, 10, tint=(.42, .39, .28)); tube([top_ - Vector((0, .04, 0)), top_ + Vector((bx * .02, .32, bz * .02)), top_ + Vector((bx * .06, .78, bz * .06))], lambda t: .05 * (1 - t) ** .7 + .003, M['clay'], 10, 5, tint=(.78, .36, .28)); n = int(h * 1.55)
     for k in range(n):
-        t = .22 + .78 * (k + 1) / n; q = b.lerp(mid, t * 2) if t < .5 else mid.lerp(top_, t * 2 - 1); a = k * 2.4 + si; el = .15 + .95 * t ** 2; d = Vector((math.cos(a) * math.cos(el), math.sin(el), math.sin(a) * math.cos(el))); L = R.uniform(1.7, 2.35) * (1.05 - .35 * t); g = R.uniform(.75, 1.15); e = q + d * .35; tube([q, q.lerp(e, .5), e], .028, M['leaf'], 5, 2); leaf(e, d, L, L * .30, R.uniform(.12, .5), (g * R.uniform(.85, 1.2), g, g * .8))
+        t = .22 + .78 * (k + 1) / n; q = b.lerp(mid, t * 2) if t < .5 else mid.lerp(top_, t * 2 - 1); a = k * 2.4 + si; el = .15 + .95 * t ** 2; d = Vector((math.cos(a) * math.cos(el), math.sin(el), math.sin(a) * math.cos(el))); L = R.uniform(1.7, 2.35) * (1.05 - .35 * t); g = R.uniform(.75, 1.15); e = q + d * .35; tube([q, q + d * .17 - Vector((0, .035, 0)), e + d * .02], lambda t: .036 - .010 * t, M['leaf'], 8, 4, tint=(1, 1, .72)); leaf(e, d, L, L * .30, R.uniform(.12, .5), (g * R.uniform(.85, 1.2), g, g * .8))
 
 # ---------- 窗帘 ----------
 def drape(z0, z1, seed, m, x=WL + .95, amp=.26, full=8.0):

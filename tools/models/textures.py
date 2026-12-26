@@ -45,7 +45,7 @@ def staves(h, w, seed, cols, widths, archs, rings, pores=1.0, gap=.72, bend=1.0,
         b = board(y1 - y0, w, seed + 40 * (i + 1), *cols, rings=rings * widths[i], arch=archs[i], pores=pores, bend=bend, core=core); b = np.roll(b, int(R.random() * w), 1); b = b * (.95 + .10 * R.random()) * (1 + (R.random() - .5) * np.array([.02, 0, -.05])); b[0] *= gap; b[-1] *= (1 + gap) / 2; a[y0:y1] = b
     return a
 
-which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'cloth', 'wool', 'felt', 'rug', 'art', 'brush']
+which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'cloth', 'wool', 'felt', 'rug', 'leaf', 'art', 'brush']
 if 'oak' in which: save('oak', staves(1024, 2048, 11, ('#dcc4a0', '#c0a078', '#7a583a'), [10, 12, 8, 11, 9], [0, .30, 0, .22, 0], 1.7), 88)
 if 'walnut' in which: save('walnut', staves(1024, 2048, 47, ('#8d6246', '#5f3d29', '#2a1912'), [1], [.085], 50, pores=.8, gap=1, bend=.3, core=.03), 88)
 if 'floor' in which:
@@ -93,6 +93,14 @@ if 'rug' in which:
             X = (xs[None] - cx); Y = (ys[:, None] - cy) + sag[xs][None] + lean * X; d = np.abs(X / w) ** 2.4 + np.abs(Y / h) ** 2; z = np.sqrt(np.clip(1 - d, 0, 1)) * (.9 + .1 * b); g = np.ix_(ys % N, xs); up = z > im[g]
             t = np.sin((X * .55 + Y * 1.05) / 4.6 + q.uniform(0, 6)); im[g] = np.where(up, z, im[g]); tone[g] = np.where(up, b, tone[g]); ply[g] = np.where(up, t, ply[g])
     v = (.40 + .47 * im ** .75) * (.35 + .65 * tone) / .95 + (.035 * ply + .055 * strands(N, 15000, (14, 46), .5, 43, .35)) * (.3 + .7 * im) + .02 * noise(N, N, .7, .7, 44); save('rug', np.array(Image.fromarray((np.clip(np.repeat(v[..., None], 3, 2) * np.array([1, .985, .955]), 0, 1) * 255 + .5).astype(np.uint8)).resize((768, 768), Image.LANCZOS)) / 255, 74)
+if 'leaf' in which:
+    # 橡皮树叶：左边是叶柄、右边是叶尖，中间一条浅色主脉，侧脉细而密、快到边时连成一条
+    H, W, K = 256, 512, 3; y, x = np.mgrid[0:H * K, 0:W * K]; u = x / (W * K); q = y / (H * K) * 2 - 1; a = np.abs(q)
+    along = u - .20 * a ** .85 - .05 * a ** 3 + .004 * noise(H * K, W * K, 40, 60, 61); f = (along * 30 + (q > 0) * .45) % 1; near = np.minimum(f, 1 - f); side = np.exp(-(near / .085) ** 2) * smooth(a, .015, .10) * (1 - smooth(a, .80, .90)); weak = np.exp(-(np.abs(f - .5) / .07) ** 2) * smooth(a, .02, .2) * (1 - smooth(a, .7, .88))
+    rib = np.exp(-(a / (.040 * (1 - .72 * u) + .004)) ** 2); hem = np.exp(-((a - .885) / .012) ** 2); edge = smooth(a, .955, 1)
+    body = .70 + .05 * noise(H * K, W * K, 26, 40, 62) * .6 + .022 * noise(H * K, W * K, 5, 5, 63) + .05 * np.exp(-(a / .22) ** 2) - .03 * smooth(a, .5, 1)
+    v = body + .075 * side + .03 * weak + .03 * hem; c = v[..., None] * np.array([.96, 1, .92]); c = mix(c, np.array([.98, 1.0, .74]), np.clip(rib * .92, 0, 1)); c = mix(c, np.array([.90, .92, .62]), edge * .45)
+    save('leaf', c.reshape(H, K, W, K, 3).mean((1, 3)), 84)
 if 'brush' in which:
     # 拉丝：一条条细线，给金属的粗糙度用
     v = .5 + .045 * noise(512, 512, .5, 200, 21) + .02 * noise(512, 512, .5, 40, 22) + .03 * noise(512, 512, 2.5, 300, 23); save('brush', np.repeat(v[..., None], 3, 2), 78)

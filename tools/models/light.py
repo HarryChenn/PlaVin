@@ -6,8 +6,11 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
-def cover(glb, res):
-    """光照图上哪些像素真的有面贴着"""
+# 圆的、小的东西：展开后也是一条条的，但本来就是连着的曲面，一条条分开抹匀反而会看出接缝
+ROUND = {'clay', 'white', 'leaf', 'brass', 'soil', 'wool', 'cloth', 'linen'}
+
+def cover(glb, res, skip=()):
+    """光照图上哪些像素真的有面贴着；skip 里的材质不算"""
     b = open(glb, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); data = b[28 + n:]
     def acc(i):
         a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; c = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]
@@ -15,7 +18,7 @@ def cover(glb, res):
     m = Image.new('L', (res * 2, res * 2)); d = ImageDraw.Draw(m)
     for x in j['meshes']:
         for p in x['primitives']:
-            if 'TEXCOORD_1' not in p['attributes']: continue
+            if 'TEXCOORD_1' not in p['attributes'] or j['materials'][p['material']]['name'].replace('-n', '') in skip: continue
             uv = acc(p['attributes']['TEXCOORD_1']) * res * 2
             for t in acc(p['indices']).reshape(-1, 3): d.polygon([tuple(uv[k]) for k in t], fill=255, outline=255)
     return np.asarray(m.resize((res, res), Image.BOX)) >= 60
@@ -51,7 +54,7 @@ def pack(out, quality=96):
     tops, w = {}, None
     for k in ('day', 'lamp', 'floor'):
         a = np.load(f'{out}/{k}.npy').astype(np.float32)
-        if w is None: on = cover(f'{out}/room.glb', a.shape[0]); w = on.astype(np.float32); rows = list(strips(on)); print('细条', len(rows))
+        if w is None: on = cover(f'{out}/room.glb', a.shape[0]); w = on.astype(np.float32); rows = list(strips(cover(f'{out}/room.glb', a.shape[0], ROUND))); print('细条', len(rows))
         top = tops[k] = round(float(np.percentile(a, 99.7)), 4); v = np.sqrt(np.clip(a / top, 0, 1)); v = tidy(v, rows); f = np.clip(fill(v, w), 0, 1); b = io.BytesIO()
         Image.fromarray((f * 255 + .5).astype(np.uint8)).save(b, 'WEBP', quality=quality, method=6, use_sharp_yuv=True); open(f'{out}/room-{k}.webp', 'wb').write(b.getvalue())
         e = np.abs(np.asarray(Image.open(b).convert('RGB')) / 255. - v)[w > 0] * 255; print(k, '满刻度', top, len(b.getvalue()) // 1024, 'KB，平均差', round(float(e.mean()), 2), '级，最差百分之一', round(float(np.percentile(e, 99)), 1))
