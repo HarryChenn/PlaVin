@@ -83,7 +83,10 @@ export async function findSongs(q: string, max = 6): Promise<Song[]> {
     if (!inside || inside < t.length * 0.4 || words.some((w, j) => !near(w, t) && !near(w, who) && !((lists[j].at.get(found[k][0]) ?? 0) >> 1 & 1)) || words.every(w => near(w, who))) continue; out.push({ e, whole: inside === words.length, s: found[k][1] + inside / t.length * 9 + inside / words.length * 12 });
   }
   // 有歌名整个对上的，就不要拿艺人名凑数的
-  const got = out.filter(x => x.whole || !out.some(y => y.whole)).sort((a, b) => b.s - a.s).slice(0, max); return (await Promise.all(got.map(async ({ e }) => { const a = peekRow(e.a.id) ?? await deepRow(e.a.id); return a && { title: e.a.title, artist: e.a.artist, a }; }))).filter(x => !!x);
+  const han = /^[\u3400-\u9fff\s\d]+$/.test(q), got = out.filter(x => x.whole || !out.some(y => y.whole)).sort((a, b) => b.s - a.s).slice(0, han ? max * 2 : max);
+  const l = (await Promise.all(got.map(async ({ e }) => { const a = peekRow(e.a.id) ?? await deepRow(e.a.id); return a && { title: e.a.title, artist: e.a.artist, a }; }))).filter(x => !!x);
+  // 全用汉字打的：歌名一字不差的在前，其中华语唱片又在前。日本也有很多叫“夜曲”“晴天”的歌
+  const fit = (x: Song) => (fold(x.title) === fold(q) ? 2 : 0) + (x.a.genre === '华语流行' || x.a.genre !== '日本流行' && /[\u3400-\u9fff]/.test(x.artist) && !/[\u3040-\u30ff]/.test(x.artist) ? 1 : 0); return (han ? l.sort((a, b) => fit(b) - fit(a)) : l).slice(0, max);
 }
 /** 按编号取一张 */
 export async function deepRow(id: string): Promise<Album | undefined> {

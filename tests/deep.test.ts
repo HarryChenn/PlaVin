@@ -14,7 +14,7 @@ const ROWS = [
   ...Array.from({ length: 7000 }, (_, i) => [1000 + i, `The Song ${i}`, `Artist ${i % 900}`, 1970 + i % 40, 1, '', 'a', 5 + i % 50]),
 ];
 // 曲名索引：编号是收它的那张唱片
-const SONGS = [[101, 'Feather', 'Nujabes', 0, 0, '', '', 9000, ''], [106, 'Svefn-g-englar', 'Sigur Rós', 0, 0, '', '', 30000, ''], [107, 'Candy', 'Naoko Gushima', 0, 0, '', '', 900, '77'], [105, 'The Feather Song', 'The The', 0, 0, '', '', 9000, ''], [103, '黒船', 'Sadistic Mika Band', 0, 0, '', '', 3000, ''], [104, 'Nujabes', '別人', 0, 0, '', '', 12, ''], [104, 'A Very Long Title That Has Feather Somewhere', '別人', 0, 0, '', '', 12, '']];
+const SONGS = [[101, 'Feather', 'Nujabes', 0, 0, '', '', 9000, ''], [106, 'Svefn-g-englar', 'Sigur Rós', 0, 0, '', '', 30000, ''], [107, 'Candy', 'Naoko Gushima', 0, 0, '', '', 900, '77'], [105, 'The Feather Song', 'The The', 0, 0, '', '', 9000, ''], [103, '黒船', 'Sadistic Mika Band', 0, 0, '', '', 3000, ''], [104, 'Nujabes', '別人', 0, 0, '', '', 12, ''], [107, '夜曲', '中島みゆき', 0, 0, '', '', 900, ''], [104, '夜曲', '周杰倫', 0, 0, '', '', 12, ''], [106, '小夜曲', 'さだまさし', 0, 0, '', '', 30000, ''], [104, 'A Very Long Title That Has Feather Somewhere', '別人', 0, 0, '', '', 12, '']];
 beforeAll(() => {
   const dir = mkdtempSync(join(tmpdir(), 'find-')); pack(ROWS, dir, JSON.parse(readFileSync('src/catalog/t2s.json', 'utf8')), 10, {}, new Map([['77', ['Naoko Gushima', '具島直子']]]));
   pack(SONGS, join(dir, 's'), JSON.parse(readFileSync('src/catalog/t2s.json', 'utf8')), 0, {}, new Map([['77', ['Naoko Gushima', '具島直子']]]));
@@ -40,6 +40,7 @@ describe('按曲名搜', () => {
   const find = async (q: string) => (await findSongs(q)).map(x => `${x.title} / ${x.artist} / ${x.a.title}`);
   it('曲名完全对上的在前，带出收它的那张唱片；三个词里只对上一个的不要', async () => expect(await find('feather')).toEqual(['Feather / Nujabes / Modal Soul']));
   it('可以带上艺人，繁简和别的文字的写法也行', async () => { expect(await find('feather nujabes')).toEqual(['Feather / Nujabes / Modal Soul']); expect(await find('candy 具岛')).toEqual(['Candy / Naoko Gushima / Quiet Emotion']); expect(await find('黑船')).toEqual(['黒船 / Sadistic Mika Band / 黒船']); });
+  it('全用汉字打的：歌名一字不差的在前，其中华语唱片又在前', async () => expect((await find('夜曲')).map(x => x.split(' / ')[1])).toEqual(['周杰倫', '中島みゆき', 'さだまさし']));
   it('搜的就是艺人时不列歌', async () => { expect(await find('nujabes')).toEqual([]); expect(await find('sigur ros')).toEqual([]); });
 });
 
