@@ -28,16 +28,16 @@ interface Fix { of: string; to: string; same: boolean; also: boolean; /** 是拼
 const blank = (q: string) => ({ tab: 'all' as Tab, q, dec: '', n: STEP, pk: [] as Album[], more: [] as Album[], deep: [] as Entry[], tunes: { of: '', l: [] as Song[] }, fix: undefined as Fix | undefined, old: [] as Album[], kind: '' }), memos = new Map<string, ReturnType<typeof blank>>();
 /** who：从唱片上点了艺人名字来的，列出他的唱片；改了搜索框里的字就是平常的搜索 */
 export function Browse({ who = '', at }: { who?: string; /** 地址切开的各段 */ at: string[] }) {
-  useLang(); const [memo] = useState(() => { let m = memos.get(who); const w = fromHash(at); if (!m || m.q.trim() !== w.q || m.tab !== w.tab || m.dec !== w.dec) { m = { ...blank(''), ...w, pk: m?.pk ?? [], old: m?.old ?? [] }; if (!who) place.y = 0; } memos.set(who, m); return m; });
+  useLang(); const [memo] = useState(() => { let m = memos.get(who); const w = fromHash(at); if (!m || m.q.trim() !== w.q || m.tab !== w.tab || m.dec !== w.dec || w.tab === 'old' && m.kind !== w.kind) { m = { ...blank(''), ...w, pk: m?.pk ?? [], old: m?.old ?? [] }; if (!who) place.y = 0; } memos.set(who, m); return m; });
   const all = useAll(), [tab, setTab] = useState(memo.tab), [q, setQ] = useState(memo.q), [dec, setDec] = useState(memo.dec), [n, setN] = useState(memo.n), [pk, setPk] = useState(memo.pk), [more, setMore] = useState(memo.more), [deep, setDeep] = useState(memo.deep), [tunes, setTunes] = useState(memo.tunes), [fix, setFix] = useState(memo.fix), [old, setOld] = useState(memo.old), [lost, setLost] = useState(false), [kind, setKind] = useState(memo.kind), [total, setTotal] = useState(0), [net, setNet] = useState(''), [fin, setFin] = useState(''), [tok, setTok] = useState(!!discogsToken.get()), run = useRef(0), timer = useRef(0), end = useRef<HTMLDivElement>(null);
   Object.assign(memo, { tab, q, dec, n, pk, more, deep, tunes, fix, old, kind });
   useEffect(() => { const meta = deepMeta(); void loadAll(meta); let on = true; void meta.then(m => { if (on && m) setTotal(m.total); }, () => {}); void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); return () => { on = false; }; }, []);
   useLayoutEffect(() => { if (place.y && !who) scrollTo(0, place.y); }, []); const leave = () => { if (!who) place.y = scrollY; place.song = ''; note(); };
   const text = q.trim(), by = !!who && text === who, aged = !text && tab === 'old', field = useRef<HTMLInputElement>(null), seen = useRef(at);
   // 在看什么就写进地址；地址变了（点了标志、前进后退、改了网址）就照地址来
-  const note = () => { const h = toHash({ tab, q, dec }, who); if (!by) place.find = h; if (location.hash !== h && (location.hash || h !== '#/')) settle(h); };
-  useEffect(() => { const t = window.setTimeout(note, 400); return () => clearTimeout(t); }, [text, tab, dec]);
-  useEffect(() => { if (seen.current === at) return; seen.current = at; const w = fromHash(at); setQ(w.q); setTab(w.tab); setDec(w.dec); setN(STEP); }, [at]);
+  const note = () => { const h = toHash({ tab, q, dec, kind }, who); if (!by) place.find = h; if (location.hash !== h && (location.hash || h !== '#/')) settle(h); };
+  useEffect(() => { const t = window.setTimeout(note, 400); return () => clearTimeout(t); }, [text, tab, dec, kind]);
+  useEffect(() => { if (seen.current === at) return; seen.current = at; const w = fromHash(at); setQ(w.q); setTab(w.tab); setDec(w.dec); setKind(w.kind); setN(STEP); }, [at]);
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input,select,textarea')) return; e.preventDefault(); field.current?.select(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   // 老唱片的名单点开这一类、或开始搜索时才取
   const fetchOld = () => { setLost(false); oldRecords().then(setOld, () => setLost(true)); };
