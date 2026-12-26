@@ -21,13 +21,13 @@ const v3 = () => ({ value: new THREE.Vector3() });
 type Look = { map?: string; color?: string; rough?: number; metal?: number; /** 木纹、织物深的地方更粗糙 */ grain?: number; bump?: number; double?: boolean };
 const LOOKS: Record<string, Look> = {
   wall: { color: '#eae6dd', rough: 0.95 }, trim: { color: '#f3f1eb', rough: 0.42 }, ceil: { color: '#f4f2ed', rough: 1 }, floor: { map: 'floor', rough: 0.5, grain: 0.7 }, oak: { map: 'oak', rough: 0.46, grain: 0.6 }, inside: { map: 'oak', color: '#cdbfae', rough: 0.7 }, dark: { color: '#1b1c1e', rough: 0.42 }, spine: { map: 'spines', rough: 0.6 },
-  wool: { map: 'wool', color: '#f4eee0', rough: 1, double: true }, cloth: { map: 'cloth', color: '#8f9a86', rough: 1 }, linen: { map: 'cloth', color: '#d9cdb6', rough: 1 }, leaf: { color: '#47663c', rough: 0.36, double: true }, clay: { color: '#b9a48c', rough: 0.85 }, soil: { color: '#2b241d', rough: 1 }, art: { map: 'art', rough: 0.75 }, brass: { color: '#c09a5a', metal: 1, rough: 0.28 }, white: { color: '#efece5', rough: 0.45 },
+  wool: { map: 'rug', color: '#f4eee0', rough: 1, double: true }, cloth: { map: 'cloth', color: '#8f9a86', rough: 1 }, linen: { map: 'cloth', color: '#d9cdb6', rough: 1 }, leaf: { color: '#47663c', rough: 0.36, double: true }, clay: { color: '#b9a48c', rough: 0.85 }, soil: { color: '#2b241d', rough: 1 }, art: { map: 'art', rough: 0.75 }, brass: { color: '#c09a5a', metal: 1, rough: 0.28 }, white: { color: '#efece5', rough: 0.45 },
 };
 
 export interface Room { root: THREE.Group; /** 给反射环境用的一份：同样的形体，最省的材质，窗按真实亮度 */ mirror: THREE.Group; light(l: Light, on: number, bulb?: number): void; /** 窗和灯比白墙亮多少倍：给眼睛看时压低，给反射用时放开 */ expose(k: number): void }
 
 export async function loadRoom(stain: Stain): Promise<Room> {
-  const files: Record<string, THREE.Texture> = {}; for (const n of ['floor', 'oak', 'spines', 'wool', 'cloth', 'art', 'outside']) files[n] = tile(n);
+  const files: Record<string, THREE.Texture> = {}; for (const n of ['floor', 'oak', 'spines', 'rug', 'cloth', 'art', 'outside']) files[n] = tile(n);
   const bake = async (n: string, later = false) => { const t = await picture(`room-${n}`, false, later); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }, none = Object.assign(new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1), { needsUpdate: true });
   // 白天不开灯，灯光那两张开场后再取
   const night = daylight(hourNow()).lamp > 0, lit = (later: boolean) => Promise.all([bake('lamp', later), bake('floor', later)]);

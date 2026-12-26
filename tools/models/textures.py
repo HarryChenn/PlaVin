@@ -45,7 +45,7 @@ def staves(h, w, seed, cols, widths, archs, rings, pores=1.0, gap=.72, bend=1.0,
         b = board(y1 - y0, w, seed + 40 * (i + 1), *cols, rings=rings * widths[i], arch=archs[i], pores=pores, bend=bend, core=core); b = np.roll(b, int(R.random() * w), 1); b = b * (.95 + .10 * R.random()) * (1 + (R.random() - .5) * np.array([.02, 0, -.05])); b[0] *= gap; b[-1] *= (1 + gap) / 2; a[y0:y1] = b
     return a
 
-which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'cloth', 'wool', 'art', 'brush']
+which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'cloth', 'wool', 'felt', 'rug', 'art', 'brush']
 if 'oak' in which: save('oak', staves(1024, 2048, 11, ('#dcc4a0', '#c0a078', '#7a583a'), [10, 12, 8, 11, 9], [0, .30, 0, .22, 0], 1.7), 88)
 if 'walnut' in which: save('walnut', staves(1024, 2048, 47, ('#8d6246', '#5f3d29', '#2a1912'), [1], [.085], 50, pores=.8, gap=1, bend=.3, core=.03), 88)
 if 'floor' in which:
@@ -65,12 +65,34 @@ if 'cloth' in which:
     warp = np.sqrt(np.clip(1 - (fx * 1.9) ** 2, 0, 1)) * (.72 + .28 * np.cos(fy * np.pi)); weft = np.sqrt(np.clip(1 - (fy * 1.9) ** 2, 0, 1)) * (.72 + .28 * np.cos(fx * np.pi))
     t = np.where(ov, warp, weft); slub = noise(N, N, 1.2, 30, 5) * ~ov + noise(N, N, 30, 1.2, 6) * ov; v = .60 + .36 * t + .045 * slub + .03 * noise(N, N, .7, .7, 7); save('cloth', np.repeat(v[..., None], 3, 2), 82)
 if 'wool' in which:
-    # 圈绒：一粒粒毛圈，成排
+    # 细颗粒：给手提箱的皮面做凹凸
     N = 512; R = rs(9); im = np.zeros((N, N)); y, x = np.mgrid[-9:10, -9:10]
     for j in range(43):
         for i in range(36):
             cx = (i + .5 * (j % 2)) * N / 36 + R.normal(0, 1.5); cy = j * N / 43 + R.normal(0, 1.1); s = 6.2 + R.normal(0, .5); h = R.uniform(.72, 1); d = (x / s / 1.15) ** 2 + (y / s) ** 2; b = h * np.sqrt(np.clip(1 - d, 0, 1)); yy = (np.arange(-9, 10) + int(cy)) % N; xx = (np.arange(-9, 10) + int(cx)) % N; im[np.ix_(yy, xx)] = np.maximum(im[np.ix_(yy, xx)], b)
     v = .62 + .32 * im + .05 * noise(N, N, .6, 2.2, 10) * im + .02 * noise(N, N, 40, 40, 12); save('wool', np.repeat(v[..., None], 3, 2) * np.array([1, .985, .955]), 80)
+def strands(N, n, long, thick, seed, turn=None):
+    """一层乱铺的短纤维，四边接得上。long 是长短的范围（像素），turn 给定时大致顺着这个方向；返回约 -1..1 的明暗"""
+    R = rs(seed); K = int(long[1]); im = np.zeros((N, N)); L = R.uniform(*long, n); a = R.uniform(0, 2 * np.pi, n) if turn is None else R.normal(turn, .5, n); c = R.normal(0, 1.6, n) / long[1]; x = R.uniform(0, N, n); y = R.uniform(0, N, n); g = R.normal(0, 1, n)
+    for k in range(K):
+        on = k < L; fade = np.sin(np.pi * np.clip((k + .5) / L, 0, 1)) ** .5; x = x + np.cos(a); y = y + np.sin(a); a = a + c
+        ix, iy = np.floor(x).astype(int), np.floor(y).astype(int); fx, fy = x - ix, y - iy
+        for dx, dy, w in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)): np.add.at(im, ((iy + dy)[on] % N, (ix + dx)[on] % N), (g * w * fade)[on])
+    im = gaussian_filter(im, thick, mode='wrap'); return np.clip(im / im.std() / 2.2, -1.6, 1.6)
+if 'felt' in which:
+    # 毛毡：压实的短羊毛，近看是乱的细丝，远看几乎是一片纯色
+    N = 512; v = .80 + .085 * strands(N, 6500, (18, 60), .55, 31) + .045 * strands(N, 2250, (30, 90), 1.3, 32) + .018 * noise(N, N, 9, 9, 33) + .02 * noise(N, N, .6, .6, 34); save('felt', np.repeat(v[..., None], 3, 2) * np.array([1, .995, .98]), 72)
+if 'rug' in which:
+    # 羊毛地毯：一行行的毛线圈，纱线是拧过的，隔行错开半个
+    N, rows, per = 1024, 18, 10; H, W = N / rows, N / per; R = rs(41); y, x = np.mgrid[0:N, 0:N]; im = np.zeros((N, N)); tone = np.ones((N, N)); ply = np.zeros((N, N)); sag = noise(1, N, .01, 60, 42)[0] * 2.2
+    for j in range(rows):
+        for i in range(-1, per + 1):
+            q = rs(1000 + j * 64 + i % per); cx = (i + .5 * (j % 2) + .5) * W + q.normal(0, 4); cy = (j + .5) * H + q.normal(0, 2.2); w = W * q.uniform(.55, .62); h = H * q.uniform(.56, .64); b = q.uniform(.86, 1.04); lean = q.normal(.10, .05)
+            ys = np.arange(int(cy - h) - 4, int(cy + h) + 5); xs = np.arange(max(0, int(cx - w) - 2), min(N, int(cx + w) + 3)); 
+            if not len(xs): continue
+            X = (xs[None] - cx); Y = (ys[:, None] - cy) + sag[xs][None] + lean * X; d = np.abs(X / w) ** 2.4 + np.abs(Y / h) ** 2; z = np.sqrt(np.clip(1 - d, 0, 1)) * (.9 + .1 * b); g = np.ix_(ys % N, xs); up = z > im[g]
+            t = np.sin((X * .55 + Y * 1.05) / 4.6 + q.uniform(0, 6)); im[g] = np.where(up, z, im[g]); tone[g] = np.where(up, b, tone[g]); ply[g] = np.where(up, t, ply[g])
+    v = (.40 + .47 * im ** .75) * (.35 + .65 * tone) / .95 + (.035 * ply + .055 * strands(N, 15000, (14, 46), .5, 43, .35)) * (.3 + .7 * im) + .02 * noise(N, N, .7, .7, 44); save('rug', np.array(Image.fromarray((np.clip(np.repeat(v[..., None], 3, 2) * np.array([1, .985, .955]), 0, 1) * 255 + .5).astype(np.uint8)).resize((768, 768), Image.LANCZOS)) / 255, 74)
 if 'brush' in which:
     # 拉丝：一条条细线，给金属的粗糙度用
     v = .5 + .045 * noise(512, 512, .5, 200, 21) + .02 * noise(512, 512, .5, 40, 22) + .03 * noise(512, 512, 2.5, 300, 23); save('brush', np.repeat(v[..., None], 3, 2), 78)

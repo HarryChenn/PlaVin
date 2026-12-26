@@ -6,6 +6,8 @@ import { model, surface, tile, type Look } from './models';
 
 import type { TurntableSpec } from './turntables';
 
+/** 毛毡：纤维只有几毫米长，比别的贴图铺得密 */
+const nap = () => { const t = tile('felt'); t.repeat.set(3, 3); return t; };
 /** 唱盘垫表面高度 */
 export const Y0 = 1.3;
 const PIVOT = new THREE.Vector3(1.75, 0, -1.25), BASE = Math.atan2(PIVOT.z * -1, PIVOT.x * -1), BETA = 0.37;
@@ -99,7 +101,7 @@ function looks(spec: TurntableSpec): Record<string, Look> {
     body: B === 'slab' ? { color: '#cbcac5', roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.06 } : { color: '#b9bcbc', metalness: 0.92, roughness: 0.42 }, body2: { color: '#c3c5c3', metalness: 1, roughness: 0.4, brush: true },
     alu: { color: '#cdd0d0', metalness: 1, roughness: 0.27, brush: true }, satin: { color: '#c6c9c9', metalness: 1, roughness: 0.31, brush: true }, steel: { color: '#e4e6e6', metalness: 1, roughness: 0.1 }, brass: { color: B === 'horn' ? '#cfa352' : '#c9a052', metalness: 1, roughness: B === 'horn' ? 0.2 : 0.24 }, gold: { color: '#dcb866', metalness: 1, roughness: 0.22 },
     black: { color: '#17181a', metalness: 0.35, roughness: 0.36 }, dark: { color: '#1c1d1f', roughness: 0.5 }, rubber: { color: '#161616', roughness: 0.88 }, wood: { map: tile('walnut'), color: B === 'horn' ? '#e0a488' : B === 'auto' ? '#f0cda6' : '#ffffff', roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.28 },
-    felt: { color: B === 'slab' ? '#e6e5e0' : B === 'horn' ? '#33503c' : B === 'case' ? '#b9ad94' : '#3b3734', roughness: 1, map: B === 'slab' ? null : tile(B === 'case' ? 'cloth' : 'wool') }, glass: { color: '#d6ebe4', roughness: 0.06, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.03 }, leather: { color: spec.color, roughness: 0.62, bumpMap: tile('wool', false), bumpScale: 0.35 }, cream: { color: '#c9c1ab', roughness: 0.42 },
+    felt: { color: B === 'slab' ? '#f0eee8' : B === 'horn' ? '#33503c' : B === 'case' ? '#b9ad94' : '#3b3734', roughness: 1, map: B === 'case' ? tile('cloth') : nap() }, glass: { color: '#d6ebe4', roughness: 0.06, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.03 }, leather: { color: spec.color, roughness: 0.62, bumpMap: tile('wool', false), bumpScale: 0.35 }, cream: { color: '#c9c1ab', roughness: 0.42 },
     white: { color: '#efefeb', roughness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.15 }, red: { color: '#b5322a', roughness: 0.4 }, accent: { color: spec.accent, roughness: 0.3, clearcoat: 0.6 }, ink: { color: B === 'case' || B === 'slab' ? '#3a3a38' : '#17181a', roughness: 0.6 }, inkl: { color: '#e4ded0', roughness: 0.6 },
     lamp33: lamp('#3a1410', B === 'dj' ? '#ff4326' : '#ffb24a'), lamp45: lamp('#3a1410', B === 'dj' ? '#ff4326' : '#ffb24a'), lamp78: lamp('#3a1410', B === 'dj' ? '#ff4326' : '#ffb24a'), lampP: lamp('#4a1510', '#ff4a26'), w1: wire('#d23b2f'), w2: wire('#f1f1ee'), w3: wire('#2f8f4e'), w4: wire('#3a68b8'),
   };
