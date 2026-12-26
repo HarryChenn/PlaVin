@@ -364,12 +364,13 @@ export class Stage {
       else if (d.id === 'sleeve') { this.yawGoal = Math.round(this.yaw / Math.PI) * Math.PI; this.pitchGoal = 0; }
       return;
     }
+    if (this.onDot(d.x, d.y)) { this.doNext(); return; }
     if (d.id === 'vol' || (this.deck.down && d.id === 'disc')) return; this.stopAuto(); const T = this.T;
-    if (d.id === 'sleeve' || d.id === 'edge') this.goto(1); else if (d.id === 'gate') this.toggleGate(); else if (d.id === 'inner') this.goto(T < 0.5 ? 1 : 2); else if (d.id === 'disc') { if (this.onDot(d.x, d.y)) this.goto(3); else void this.turnOver(); } else if (d.id === 'store') void this.putAway(); else if (d.id.startsWith('mate')) void this.swap(+d.id.slice(4));
+    if (d.id === 'sleeve' || d.id === 'edge') this.goto(1); else if (d.id === 'gate') this.toggleGate(); else if (d.id === 'inner') this.goto(T < 0.5 ? 1 : 2); else if (d.id === 'disc') void this.turnOver(); else if (d.id === 'store') void this.putAway(); else if (d.id.startsWith('mate')) void this.swap(+d.id.slice(4));
     else if (d.id === 'start') this.toggleMotor(); else if (d.id.startsWith('rpm')) this.setSpeed(Number(d.id.slice(3)) as Rpm); else if (d.id === 'cue') this.toggleCue(); else if (d.id === 'power') { this.power = !this.power; if (!this.power) this.deck.motor = false; this.audio.click(); }
   };
-  /** 唱片拿在手里时，点到提示的光点上：光点一直是“下一步”，放到唱盘上；点别处才是翻面 */
-  private onDot(x: number, y: number) { if (this.T < 1.5 || this.T > 2.5 || this.flip !== this.flipGoal) return false; const b = this.el.getBoundingClientRect(), [u, v] = this.spotOf('seat'); return Math.hypot(x - b.left - u, y - b.top - v) < 40; }
+  /** 点到提示的光点上了：光点一直是“下一步”，写着什么就做什么，不管底下压着的是唱片还是唱臂 */
+  private onDot(x: number, y: number) { const n = this.next(); if (!n) return false; const b = this.el.getBoundingClientRect(), [u, v] = this.spotOf(n); return Math.hypot(x - b.left - u, y - b.top - v) < 40; }
   private hot(id: string) { return !!id && !(id === 'disc' && this.T > 2.9 && !this.needleClear && !this.deck.down); }
 
   // ---------- 引导 ----------
