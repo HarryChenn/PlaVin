@@ -7,7 +7,7 @@ import { HALF } from './record';
  * 前两步一样：前 PULL 这一段是往右抽，跟着手走；剩下的一段自己走完，把空的那个放到墙边，手里的回到中间。
  */
 export interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
-export interface RitualInput { T: number; flip: number; gate: number; yaw: number; pitch: number; platter: number; /** 主轴到唱片最远处的边 */ R: number; /** 盘面离桌面多高 */ seat: number; aspect: number; /** 手拿着唱片偏离原位多少（世界单位），越接近唱盘越不起作用 */ shift?: [number, number]; /** 套装里这张内袋在封套里的前后位置 */ slot?: number }
+export interface RitualInput { T: number; flip: number; gate: number; yaw: number; pitch: number; platter: number; /** 主轴到唱片最远处的边 */ R: number; /** 盘面离桌面多高 */ seat: number; aspect: number; /** 手拿着唱片偏离原位多少（世界单位），越接近唱盘越不起作用 */ shift?: [number, number]; /** 套装里这张内袋在封套里的前后位置 */ slot?: number; /** 这张碟的半径，比封套里最大的小时才给（LP 附带的 7 寸） */ r?: number }
 export interface RitualPose { sleeve: Pose; inner: Pose; disc: Pose; gate: number }
 
 const X = new THREE.Vector3(1, 0, 0), Yv = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -24,19 +24,19 @@ const TILT = -0.12;
 export const WALL_Z = -3.4;
 
 export function ritualPose(i: RitualInput): RitualPose {
-  const { T, R } = i, near = (1.508 - R) * 2.6, C = HELD.clone().add(V(0, 0, near)), off = reach(R);
+  const { T, R } = i, r = i.r ?? R, k = R - r, near = (1.508 - R) * 2.6, C = HELD.clone().add(V(0, 0, near)), off = reach(R);
   const a = seg(T, 0, PULL), b = seg(T, 1, 1 + PULL), c = seg(T, 1 + PULL, 2), away = seg(T, PULL, 1), d = clamp(T - 2);
   const face = rot(X, TILT), look = rot(Yv, i.yaw).multiply(rot(X, i.pitch));
-  const stand = (x: number, z: number): Pose => ({ p: V(x, R * 0.99 + 0.02, WALL_Z + 0.42 + z), q: rot(X, -0.17) });
+  const stand = (x: number, z: number, h = R): Pose => ({ p: V(x, h * 0.99 + 0.02, WALL_Z + 0.42 + z), q: rot(X, -0.17) });
 
   const sHeld: Pose = { p: C.clone().add(V(-off * a + R * 0.98 * i.gate * (1 - a), 0, 0)), q: face.clone().multiply(look) };
   const sleeve = blend(sHeld, stand(4.35, 0.12), away); sleeve.p.y += Math.sin(away * Math.PI) * 0.9;
 
   // 内袋随封套一起转动，抽出后才独立
-  const slide = V(2 * off * a, 0, i.slot ?? 0).applyQuaternion(sHeld.q), iHeld: Pose = { p: sHeld.p.clone().add(slide), q: sHeld.q.clone() };
+  const slide = V(2 * off * a + k * (1 - a), -k * (1 - a), i.slot ?? 0).applyQuaternion(sHeld.q), iHeld: Pose = { p: sHeld.p.clone().add(slide), q: sHeld.q.clone() };
   const iMid: Pose = { p: C.clone().add(V(-off * b, 0, 0)), q: face.clone() };
   const inHand = T <= PULL ? iHeld : blend(iHeld, iMid, away);
-  const inner = blend(inHand, stand(5.05, -0.02), c); inner.p.y += Math.sin(c * Math.PI) * 0.4;
+  const inner = blend(inHand, stand(5.05, -0.02, r), c); inner.p.y += Math.sin(c * Math.PI) * 0.4;
 
   // 唱片
   const spin = Math.atan2(Math.sin(i.platter), Math.cos(i.platter));
@@ -50,7 +50,7 @@ export function ritualPose(i: RitualInput): RitualPose {
     disc = { p: V(C.x * (1 - travel), C.y + (top - C.y) * travel + Math.sin(travel * Math.PI) * 0.35 - drop * (0.62 - HALF), C.z * (1 - travel)), q: dq };
     const free = (1 - travel) ** 1.5; disc.p.x += sx * free; disc.p.y += sy * free;
     // 翻面时抬高，边缘才不会碰到唱盘
-    disc.p.y += Math.abs(Math.sin(i.flip)) * R * 1.02 * down;
+    disc.p.y += Math.abs(Math.sin(i.flip)) * r * 1.02 * down;
   }
   return { sleeve, inner, disc, gate: i.gate };
 }
@@ -64,4 +64,5 @@ export const slotZ = (i: number, n: number) => ((n - 1) / 2 - i) * LEAF;
 export function matePeek(i: number, now: number, T: number, tuck: number) {
   const held = Math.max(0.05, 0.18 + 0.05 * (i - now)) * tuck, wall = 0.24 + 0.17 * (i < now ? i : i - 1); return held + (wall - held) * seg(T, 0.35, 1);
 }
-export const matePose = (sleeve: Pose, x: number, z: number): Pose => ({ p: V(x, 0, z).applyQuaternion(sleeve.q).add(sleeve.p), q: sleeve.q });
+/** 小一号的内袋（k 是差多少）落在封套底边，开口那边对齐 */
+export const matePose = (sleeve: Pose, x: number, z: number, k = 0): Pose => ({ p: V(x + k, -k, z).applyQuaternion(sleeve.q).add(sleeve.p), q: sleeve.q });

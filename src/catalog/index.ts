@@ -75,7 +75,7 @@ const lent = new Map<string, Promise<Album | undefined>>();
 const lend = (k: string, f: () => Promise<Album | undefined>): Promise<Album | undefined | null> => { let l = lent.get(k); if (!l) { lent.set(k, l = f()); l.catch(() => lent.delete(k)); } return l.catch(() => null); };
 /** 这一版没登记曲目：借同一张专辑在 MusicBrainz 上最接近的那一版，再不行用 Apple 的，都没有就每面一整段 */
 async function borrow(a: Album, p: Pressing): Promise<Pressing> {
-  const discs = discsOf(p), done = (sides: Side[], borrowed: Pressing['borrowed']): Pressing => ({ ...p, borrowed, sides: fitSides(sides.length === discs * 2 ? sides : splitSides(sides.flatMap(s => s.tracks), discs), p.size) });
+  const discs = discsOf(p), done = (sides: Side[], borrowed: Pressing['borrowed']): Pressing => ({ ...p, borrowed, sides: fitSides(sides.length === discs * 2 ? sides : splitSides(sides.flatMap(s => s.tracks), discs), p) });
   const near = (x: Pressing) => (code(x.catno) && code(x.catno) === code(p.catno) ? 8 : 0) + (discsOf(x) === discs ? 4 : 0) + (x.size === p.size ? 4 : 0) + (x.year === p.year ? 2 : 0) + (x.country && x.country === p.country ? 1 : 0);
   const fromMb = async () => { const mb = await lend(`m${a.id}`, () => fromMusicBrainz(a)); if (!mb) return mb; const best = [...mb.pressings].sort((x, y) => near(y) - near(x))[0], f = await getPressing(mb, best.id).catch(() => null); return f && (f.sides.some(s => s.tracks.length) ? done(f.sides, 'MusicBrainz') : undefined); };
   const fromApple = async () => { const ap = await lend(`a${a.id}`, () => albumFromApple(a, p)); if (ap) a.apple ??= ap.apple; return ap && done(ap.pressings[0].sides, 'Apple Music'); };

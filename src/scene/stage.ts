@@ -23,6 +23,7 @@ import { ROOMS, savedRoom, saveRoom, type RoomSpec } from './rooms';
 import { laid } from './models';
 import { Wall } from './wall';
 import type { ShelfItem } from '../catalog/shelf';
+import { discOf } from '../catalog/discogs';
 import { daylight, hourGap, hourNow, wrapHour, type Light } from './day';
 import { bagsOf, HELD, matePeek, matePose, PULL, reach, ritualPose, slotZ, unease, WALL_Z } from './ritual';
 import { canvas, loadArtFont, paletteFrom } from './art';
@@ -67,14 +68,14 @@ export class Stage {
   private tune() { const s = this.spec, d = this.deck; d.up = s.up; d.brake = s.down; d.autoReturn = s.autoReturn; d.autoStart = s.autoPlay; if (!s.speeds.includes(d.speed)) d.speed = s.speeds[0]; }
   /** 唱机跟着场景走；它放不了的转速，另搬一台留声机来 */
   fitting(rpm: Rpm, room = this.place): TurntableSpec { const own = turntable(room.deck); return own.speeds.includes(rpm) ? own : turntable('horn'); }
-  private get fits() { return this.spec.speeds.includes(this.pressing!.rpm); }
+  private get fits() { return this.spec.speeds.includes(this.plate!.rpm); }
   /** 下载一台唱机，先不摆出来 */
   private async bring(s: TurntableSpec): Promise<TurntableRig> { const rig = buildTurntable(s); try { await rig.ready; await Promise.race([laid(), wait(6000)]); return rig; } catch (e) { disposeTree(rig.root); throw e; } }
   /** 摆上桌，换掉原来那台。唱盘、唱臂转到哪、放到哪都接着原来的 */
   private mount(s: TurntableSpec, rig: TurntableRig) { this.setHover('', 0, 0); disposeTree(this.rig.root); this.spec = s; this.rig = rig; this.scene.add(rig.root); this.lay(rig); this.tune(); this.emit(); }
   /** 换成放得了这张的唱机，新的下载好之前旧的先留在桌上 */
   private async fit() {
-    const turn = ++this.turn, r = this.pressing!.rpm, s = this.fitting(r); this.changing = s !== this.spec; if (!this.changing) return; this.emit(); let rig: TurntableRig;
+    const turn = ++this.turn, r = this.plate!.rpm, s = this.fitting(r); this.changing = s !== this.spec; if (!this.changing) return; this.emit(); let rig: TurntableRig;
     try { rig = await this.bring(s); } catch { if (turn === this.turn && !this.dead) { this.changing = false; this.say(L(`${deckName(s)}没下载下来，再点一下试试`, `The ${deckName(s)} did not download. Tap to try again.`)); } return; }
     if (this.dead || turn !== this.turn) { disposeTree(rig.root); return; } this.changing = false; this.mount(s, rig); this.deck.speed = r;
   }
@@ -95,7 +96,7 @@ export class Stage {
   async setRoom(id: string): Promise<void> {
     const r = ROOMS.find(x => x.id === id); if (!r) return; saveRoom(id); if (r === (this.newPlace ?? this.place)) return; this.newPlace = r === this.place ? undefined : r; this.emit(); if (!this.newPlace) return;
     // 房间、音响、唱机都先在后台备好，灯一暗就一次换齐，不让人在黑屋里等
-    const want = () => this.fitting(this.pressing?.rpm ?? 33, r), off = () => this.dead || this.newPlace !== r; let m: Room | undefined, h: Hifi | undefined, g: { s: TurntableSpec; rig: TurntableRig } | undefined;
+    const want = () => this.fitting(this.plate?.rpm ?? 33, r), off = () => this.dead || this.newPlace !== r; let m: Room | undefined, h: Hifi | undefined, g: { s: TurntableSpec; rig: TurntableRig } | undefined;
     const drop = () => { m?.dispose(); if (h) disposeTree(h.root); if (g) disposeTree(g.rig.root); }, bring = async () => { const s = want(); if (g?.s === s || s === this.spec) return; if (g) disposeTree(g.rig.root); g = undefined; g = { s, rig: await this.bring(s) }; };
     try {
       await Promise.all([loadRoom(this.stain, r).then(x => { m = x; }), this.ready, bring()]); h = buildHifi(r); await Promise.race([Promise.all([laid(), h.ready.catch(() => {})]), wait(6000)]);
@@ -144,22 +145,31 @@ export class Stage {
     for (const o of this.bags) disposeTree(o); wrap();
     // 封面还在路上：先用自动画的开场，到了再换上
     const swapIn = (x: typeof art.soon, put: (i: HTMLImageElement) => void) => void x?.then(i => { if (!i || id !== this.loadId || this.dead) return; put(i); wrap(); this.makeRecord(); this.stir(); }); swapIn(art.soon, i => { this.cover = i; tint(); }); swapIn(rear.soon, i => { back = i; });
-    const bag = buildInner(p, a); this.bags = Array.from({ length: bagsOf(p.sides.length) }, (_, i) => i ? bag.clone() : bag); this.peek = this.bags.map(() => 0); this.scene.add(...this.bags); for (const b of this.bags) this.stain.on(b); this.useBag(); this.makeRecord(); this.heldGoal = 1; if (swap) this.audio.take(); if (this.spec.id !== this.place.deck) this.sayFit();
+    const bag = this.bag(0); this.bags = Array.from({ length: bagsOf(p.sides.length) }, (_, i) => p.plates && i ? this.bag(i) : i ? bag.clone() : bag); this.peek = this.bags.map(() => 0); this.scene.add(...this.bags); for (const b of this.bags) this.stain.on(b); this.useBag(); this.makeRecord(); this.heldGoal = 1; if (swap) this.audio.take(); if (this.spec.id !== this.place.deck) this.sayFit();
   }
-  private sayFit() { const r = rpmText(this.pressing!.rpm); const n = deckName(this.fitting(this.pressing!.rpm)); this.say(L(`唱片是 ${r} 转，先换上${n}`, `${r} rpm record: using the ${n}`)); }
+  private sayFit() { const r = rpmText(this.plate!.rpm); const n = deckName(this.fitting(this.plate!.rpm)); this.say(L(`唱片是 ${r} 转，先换上${n}`, `${r} rpm record: using the ${n}`)); }
   private cover?: HTMLImageElement; private photos: (HTMLImageElement | undefined)[] = [];
+  /** 手里这张碟：套装里大小转速不一样的，每张是自己的 */
+  private get plate() { const p = this.pressing; if (!p?.plates) return p; if (this.cut?.p !== p || this.cut.i !== this.discIndex) this.cut = { p, i: this.discIndex, v: discOf(p, this.discIndex) }; return this.cut.v; }
+  private cut?: { p: Pressing; i: number; v: Pressing };
+  /** 第 n 面的声槽 */
+  private groove(n: number) { const p = this.pressing!, d = discOf(p, n >> 1); return buildGroove(p.sides[n] ?? { name: '', tracks: [] }, d.size, d.shape); }
   private get slot() { return Math.min(this.discIndex, this.bags.length - 1); }
-  private useBag() { this.inner = this.bags[this.slot]; this.bags.forEach((b, i) => this.tag(b, b === this.inner ? 'inner' : 'mate' + i)); }
+  private useBag() {
+    // 装它的那只内袋大小不对（最后一只要顶后面好几张），换一只合适的
+    const R = dimsOf(this.plate!).far, was = this.bags[this.slot]; if (Math.abs(was.userData.r - R) > 0.01) { const b = this.bags[this.slot] = this.bag(this.discIndex); b.position.copy(was.position); b.quaternion.copy(was.quaternion); this.scene.remove(was); this.scene.add(b); this.stain.on(b); }
+    this.inner = this.bags[this.slot]; this.bags.forEach((b, i) => this.tag(b, b === this.inner ? 'inner' : 'mate' + i)); }
+  private bag(i: number) { const d = discOf(this.pressing!, i), b = buildInner(d, this.album!); b.userData.r = dimsOf(d).far; return b; }
   private tag(o: THREE.Object3D, id: string) { o.traverse(n => { n.userData.hit = id; }); }
   private makeRecord() {
     this.stir();
     if (this.record) disposeTree(this.record); const p = this.pressing!, a = this.album!;
-    this.grooves = p.sides.map(s => buildGroove(s, p.size, p.shape)); const g = (i: number) => this.grooves[i] ?? buildGroove({ name: '', tracks: [] }, p.size, p.shape);
-    this.record = buildRecord(a, p, this.discIndex, [g(this.discIndex * 2), g(this.discIndex * 2 + 1)], this.cover, this.photos); this.tag(this.record, 'disc'); this.stain.on(this.record, true); this.scene.add(this.record);
+    this.grooves = p.sides.map((_, i) => this.groove(i)); const g = (i: number) => this.grooves[i] ?? this.groove(i);
+    this.record = buildRecord(a, this.plate!, this.discIndex, [g(this.discIndex * 2), g(this.discIndex * 2 + 1)], this.cover, this.photos); this.tag(this.record, 'disc'); this.stain.on(this.record, true); this.scene.add(this.record);
   }
   private seat() {
     const p = this.pressing!, n = this.side, s = p.sides[n]; this.deck.ended = false; this.deck.groove = this.grooves[this.side] ?? null; this.deck.spin = p.spin;
-    this.audio.loadSide(s ?? null, (i, d) => { s.tracks[i].audioDuration = d; if (p !== this.pressing) return; const g = this.grooves[n] = buildGroove(s, p.size, p.shape); if (this.T > 2.98 && n === this.side) this.deck.groove = g; });
+    this.audio.loadSide(s ?? null, (i, d) => { s.tracks[i].audioDuration = d; if (p !== this.pressing) return; const g = this.grooves[n] = this.groove(n); if (this.T > 2.98 && n === this.side) this.deck.groove = g; });
   }
   setTrackAudio(side: number, track: number, url: string, clip = false) { this.give([{ side, track, url, clip }]); }
   /** 一起换上几首的声音 */
@@ -167,7 +177,7 @@ export class Stage {
   /** 换掉这首的整首视频，不给就是拿掉；唱针正好在它上面，就从头放换上的 */
   link(side: number, track: number, video?: { id: string; len: number }) {
     const p = this.pressing, t = p?.sides[side]?.tracks[track], a = this.audio, d = this.deck; if (!p || !t) return; const on = this.T > 2.98 && side === this.side, here = on && !!d.groove && !d.atRest && a.ahead(d) === track;
-    t.video = video && { ...video, len: video.len || t.duration }; t.audioDuration = undefined; this.told = ''; if (on) a.relay(); else this.grooves[side] = buildGroove(p.sides[side], p.size, p.shape);
+    t.video = video && { ...video, len: video.len || t.duration }; t.audioDuration = undefined; this.told = ''; if (on) a.relay(); else this.grooves[side] = this.groove(side);
     if (here) { const r = radiusFor(d.groove!, track, 0); if (d.job) d.job.r = r; else if (!d.held) d.armR = r; a.anchor(track, 0); } this.emit();
   }
   private get songs() { return this.pressing?.sides[this.side]?.tracks ?? []; }
@@ -182,7 +192,7 @@ export class Stage {
   private wish = false;
   private takeOver(i: number, at: number, going: boolean) {
     const a = this.audio, d = this.deck; this.stopAuto(); this.unlock(); a.lead = true; a.over = -1; a.tube!.begin(this.songs[i].video!.id, at, going);
-    if (this.pressing && d.speed !== this.pressing.rpm) this.setSpeed(this.pressing.rpm); if (!d.motor) this.toggleMotor(); d.moveTo(radiusFor(d.groove!, i, at), true); this.emit();
+    if (this.pressing && d.speed !== this.plate!.rpm) this.setSpeed(this.plate!.rpm); if (!d.motor) this.toggleMotor(); d.moveTo(radiusFor(d.groove!, i, at), true); this.emit();
   }
   /** 能接着放整首的是第几首：唱针底下的，或者正要落到的；没有是 -1 */
   private get offered() { const a = this.audio, d = this.deck, i = this.T < 2.98 || d.held || d.atRest && !d.job ? -1 : a.ahead(d), t = this.songs[i]; return a.takes(t) && !a.viaTube(t) ? i : -1; }
@@ -221,7 +231,7 @@ export class Stage {
     }) : undefined; if (now >= 0 && over) this.takeOver(now, from, false); this.emit();
   }
   /** 整面换成一个文件：每首从哪一秒开始已经写在曲目上了，这里重排沟槽、换上声音 */
-  relay(side: number) { const p = this.pressing!; this.grooves[side] = buildGroove(p.sides[side], p.size, p.shape); if (this.T > 2.98 && side === this.side) this.seat(); }
+  relay(side: number) { this.grooves[side] = this.groove(side); if (this.T > 2.98 && side === this.side) this.seat(); }
 
   // ---------- 操作 ----------
   say(m: string, sec = 3.2) { this.message = m; this.msgT = sec; this.emit(); }
@@ -267,14 +277,14 @@ export class Stage {
     this.toggleMotor();
   }
   /** 没有转速键的：换上哪张，皮带就挪到哪一格 */
-  private shiftBelt() { const r = this.pressing?.rpm; if (!this.spec.belt || !r || this.T < 2.98 || this.deck.speed === r || !this.fits) return; this.setSpeed(r); this.say(L(`皮带挪到 ${rpmText(r)} 转那一格了`, `Moved the belt to the ${rpmText(r)} step`)); }
+  private shiftBelt() { const r = this.plate?.rpm; if (!this.spec.belt || !r || this.T < 2.98 || this.deck.speed === r || !this.fits) return; this.setSpeed(r); this.say(L(`皮带挪到 ${rpmText(r)} 转那一格了`, `Moved the belt to the ${rpmText(r)} step`)); }
   setSpeed(s: Rpm) { if (!this.spec.speeds.includes(s)) { this.say(L(`这台唱机没有 ${rpmText(s)} 转`, `This turntable has no ${rpmText(s)} rpm`)); return; } this.unlock(); this.audio.click(); this.rig.press(`rpm${s}`); this.deck.speed = s; }
   toggleCue() { this.unlock(); if (!this.deck.setCue(!this.deck.cueUp)) this.say(L('唱臂还没到唱片上方', 'The arm is not over the record yet')); }
   park() { this.deck.park(); }
   /** 停止：唱臂归位，唱盘停转 */
   stop() { this.stopAuto(); this.cont = false; this.deck.park(); this.deck.motor = false; }
   /** 抬臂、移到某一曲前的空槽、落下 */
-  cueTrack(i: number) { this.unlock(); const g = this.deck.groove; if (!g) return; /* 这一面没有第 i 首就从头放 */ if (!g.bands[i]) i = 0; if (this.pressing && this.deck.speed !== this.pressing.rpm) this.setSpeed(this.pressing.rpm); if (!this.deck.motor) this.toggleMotor(); this.deck.moveTo(i === 0 ? g.dims.outer + 0.012 : radiusFor(g, i, 0) + 0.005, true); }
+  cueTrack(i: number) { this.unlock(); const g = this.deck.groove; if (!g) return; /* 这一面没有第 i 首就从头放 */ if (!g.bands[i]) i = 0; if (this.pressing && this.deck.speed !== this.plate!.rpm) this.setSpeed(this.plate!.rpm); if (!this.deck.motor) this.toggleMotor(); this.deck.moveTo(i === 0 ? g.dims.outer + 0.012 : radiusFor(g, i, 0) + 0.005, true); }
   setView(v: View) { this.view = v; this.ctl.enabled = v === 'free'; this.emit(); }
   stopAuto() { this.auto = false; this.brisk = false; this.autoRun++; }
   /** 从当前状态一路自动做到落针，放完一面接着放下一面 */
@@ -303,7 +313,7 @@ export class Stage {
       if (this.T < t - 0.001) { if (!this.goto(t) || !await until(() => this.T >= t)) return; await wait(this.brisk ? 120 : t === 3 ? 350 : 500); /* 停顿的时候被手打断了，就别再往下演 */ if (!ok()) return; }
     }
     const lag = this.brisk ? 250 : 900; this.brisk = false; if (!await until(() => !!this.deck.groove)) return;
-    if (this.pressing!.rpm !== this.deck.speed) { this.setSpeed(this.pressing!.rpm); await wait(400); } if (!ok()) return; if (!this.deck.motor) { this.toggleMotor(); await wait(lag); } if (!ok()) return;
+    if (this.plate!.rpm !== this.deck.speed) { this.setSpeed(this.plate!.rpm); await wait(400); } if (!ok()) return; if (!this.deck.motor) { this.toggleMotor(); await wait(lag); } if (!ok()) return;
     // 声音还在路上：唱盘先转着，取到了再落针；等太久就不等了
     const t = this.pressing!.sides[side]?.tracks[track], late = performance.now() + (t?.full ? 60000 : 12000); if (!await until(() => !this.coming || !t || !!t.audioUrl || this.audio.viaTube(t) || performance.now() > late)) return;
     this.cueTrack(track); if (!await until(() => this.deck.down)) return; this.auto = false; this.shown = true; if (this.view === 'auto' && (was === 'top' || was === 'needle')) this.setView(was);
@@ -439,15 +449,15 @@ export class Stage {
   next(): Cue | null {
     const d = this.deck, p = this.pressing; if (!this.record || !p || this.auto || this.drag || this.T !== this.Tgoal || d.job || this.flip !== this.flipGoal || this.gate > 0.1 || this.view === 'needle' || this.held < 1) return null;
     if (this.T < 0.5) return Math.abs(this.yaw) < 0.3 ? 'pull' : null; if (this.T < 1.5) return 'take'; if (this.T < 2.5) return 'seat';
-    if (d.ended && this.cont) return null; if (d.down && d.ended) return 'lift'; if (d.ended && d.atRest) { const n = this.onward; return n < 0 ? 'store' : n >> 1 === this.discIndex ? 'flip' : 'swap'; } if (!this.fits) return this.changing ? null : 'change'; /* 全自动的自己认转速 */ if (d.speed !== p.rpm && !(this.spec.autoPlay && d.atRest)) return 'speed'; if (!d.motor) return 'start'; if (d.atRest) return 'arm'; return d.overDisc && d.cueUp && this.audio.over < 0 ? 'lever' : null;
+    if (d.ended && this.cont) return null; if (d.down && d.ended) return 'lift'; if (d.ended && d.atRest) { const n = this.onward; return n < 0 ? 'store' : n >> 1 === this.discIndex ? 'flip' : 'swap'; } if (!this.fits) return this.changing ? null : 'change'; /* 全自动的自己认转速 */ if (d.speed !== this.plate!.rpm && !(this.spec.autoPlay && d.atRest)) return 'speed'; if (!d.motor) return 'start'; if (d.atRest) return 'arm'; return d.overDisc && d.cueUp && this.audio.over < 0 ? 'lever' : null;
   }
-  doNext() { this.unlock(); const n = this.next(); if (n === 'pull') this.goto(1); else if (n === 'take') this.goto(2); else if (n === 'seat') this.goto(3); else if (n === 'change') { this.sayFit(); void this.fit(); } else if (n === 'start') this.pressStart(); else if (n === 'speed') { this.setSpeed(this.pressing!.rpm); if (this.spec.start === 'turn') this.power = this.deck.motor = true; } else if (n === 'arm') this.cueTrack(0); else if (n === 'lever') this.toggleCue(); else if (n === 'lift') this.park(); else if (n === 'flip') void this.turnOver(); else if (n === 'swap') void this.swap(this.onward >> 1); else if (n === 'store') void this.putAway(); }
+  doNext() { this.unlock(); const n = this.next(); if (n === 'pull') this.goto(1); else if (n === 'take') this.goto(2); else if (n === 'seat') this.goto(3); else if (n === 'change') { this.sayFit(); void this.fit(); } else if (n === 'start') this.pressStart(); else if (n === 'speed') { this.setSpeed(this.plate!.rpm); if (this.spec.start === 'turn') this.power = this.deck.motor = true; } else if (n === 'arm') this.cueTrack(0); else if (n === 'lever') this.toggleCue(); else if (n === 'lift') this.park(); else if (n === 'flip') void this.turnOver(); else if (n === 'swap') void this.swap(this.onward >> 1); else if (n === 'store') void this.putAway(); }
   /** 部件在画布上的像素位置 */
   spotOf(n: Cue | 'stylus' | 'vol'): [number, number] {
-    const v = new THREE.Vector3(), R = this.pressing ? dimsOf(this.pressing).far : 1.5, o = this.rig.controls;
+    const v = new THREE.Vector3(), R = this.pressing ? dimsOf(n === 'pull' ? this.pressing : this.plate!).far : 1.5, o = this.rig.controls;
     if (n === 'pull') this.sleeve!.localToWorld(v.set(R * 0.84, 0, 0.05)); else if (n === 'take') this.inner!.localToWorld(v.set(R * 0.5, 0, 0.05)); else if (n === 'seat') v.copy(this.record!.position).add(new THREE.Vector3(0, -R * 0.68, 0.1));
     else if (n === 'change' || n === 'flip' || n === 'swap' || n === 'store') v.copy(this.record!.position).add(new THREE.Vector3(0, 0.03, R * 0.68));
-    else if (n === 'stylus') this.rig.stylus.getWorldPosition(v); else if (n === 'vol') this.hifi.knob.getWorldPosition(v); else (n === 'speed' ? o[`rpm${this.pressing!.rpm}`] ?? o.start : n === 'lever' ? o.cue ?? o.arm : n === 'lift' ? o.arm : o[n]).getWorldPosition(v);
+    else if (n === 'stylus') this.rig.stylus.getWorldPosition(v); else if (n === 'vol') this.hifi.knob.getWorldPosition(v); else (n === 'speed' ? o[`rpm${this.plate!.rpm}`] ?? o.start : n === 'lever' ? o.cue ?? o.arm : n === 'lift' ? o.arm : o[n]).getWorldPosition(v);
     if (n === 'arm' || n === 'lift' || n === 'lever' && !o.cue) this.rig.controls.arm.localToWorld(v.set(0.33, 0.03, 0)); v.project(this.cam); return [(v.x + 1) / 2 * this.el.clientWidth, (1 - v.y) / 2 * this.el.clientHeight];
   }
   get dragging() { return this.drag?.moved ? this.drag.id : ''; }
@@ -507,7 +517,7 @@ export class Stage {
     o.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.lean.x, this.lean.y, -this.lean.y * 0.35)));
   }
   /** 靠墙的封套和内袋脚下的暗影 */
-  private ground() { if (!this.blobs.length) { this.blobs = [contactShadow(3.5, 0.9, 0.5), contactShadow(3.5, 0.9, 0.4)]; this.scene.add(...this.blobs); } [this.sleeve!, this.inner!].forEach((o, i) => { const b = this.blobs[i], h = o.position.y - dimsOf(this.pressing!).far, k = Math.max(0, 1 - Math.abs(h) * 2.5); b.visible = k > 0.01 && o.position.z < 0; b.scale.x = (o.userData.w as number) / 3.05; b.position.set(o.position.x, 0.005, o.position.z + 0.12); (b.material as THREE.MeshBasicMaterial).opacity = k; }); }
+  private ground() { if (!this.blobs.length) { this.blobs = [contactShadow(3.5, 0.9, 0.5), contactShadow(3.5, 0.9, 0.4)]; this.scene.add(...this.blobs); } [this.sleeve!, this.inner!].forEach((o, i) => { const b = this.blobs[i], h = o.position.y - dimsOf(i ? this.plate! : this.pressing!).far, k = Math.max(0, 1 - Math.abs(h) * 2.5); b.visible = k > 0.01 && o.position.z < 0; b.scale.x = (o.userData.w as number) / 3.05; b.position.set(o.position.x, 0.005, o.position.z + 0.12); (b.material as THREE.MeshBasicMaterial).opacity = k; }); }
   private step(dt: number) {
     const was = this.T, wasRest = this.deck.atRest, wasCue = this.deck.cueUp;
     if (!this.drag || !['inner', 'disc'].includes(this.drag.id) || !this.drag.moved || this.deck.hand || this.T < this.drag.base || (this.drag.id === 'disc' && this.T < 2)) { const d = this.Tgoal - this.T, v = dt * (this.brisk ? 1.8 : 1) / (this.calm ? 0.15 : this.T > 2 ? 1.9 : this.T % 1 > PULL ? 2.4 : 1.5); this.T = Math.abs(d) <= v ? this.Tgoal : this.T + Math.sign(d) * v; }
@@ -529,17 +539,17 @@ export class Stage {
     this.audio.tick(this.deck); this.carryOn(dt); this.explain(dt);
     const onP = this.T >= 3;
     if (this.sleeve && this.inner && this.record && this.pressing) {
-      const q = ritualPose({ T: Math.max(this.T, PEEK * (1 - this.gate) * Math.max(0, Math.cos(this.yaw))), flip: this.flip, gate: this.gate, yaw: this.yaw, pitch: this.pitchA, platter: this.deck.angle, R: dimsOf(this.pressing).far, seat: this.spec.top, aspect: this.cam.aspect, shift: [this.shift.x, this.shift.y], slot: slotZ(this.slot, this.bags.length) }), tuck = (1 - this.gate) * Math.max(0, Math.cos(this.yaw));
+      const q = ritualPose({ T: Math.max(this.T, PEEK * (1 - this.gate) * Math.max(0, Math.cos(this.yaw))), flip: this.flip, gate: this.gate, yaw: this.yaw, pitch: this.pitchA, platter: this.deck.angle, R: dimsOf(this.pressing).far, r: dimsOf(this.plate!).far, seat: this.spec.top, aspect: this.cam.aspect, shift: [this.shift.x, this.shift.y], slot: slotZ(this.slot, this.bags.length) }), tuck = (1 - this.gate) * Math.max(0, Math.cos(this.yaw));
       for (const [o, k] of [[this.sleeve, q.sleeve], [this.inner, q.inner], [this.record, q.disc]] as const) { o.position.copy(k.p); o.quaternion.copy(k.q); }
-      this.bags.forEach((b, i) => { if (b === this.inner) { this.peek[i] = 0.18; return; } this.peek[i] += (matePeek(i, this.slot, this.T, tuck) - this.peek[i]) * (this.calm ? 1 : 1 - Math.exp(-dt * 12)); const m = matePose(q.sleeve, this.peek[i], slotZ(i, this.bags.length)); b.position.copy(m.p); b.quaternion.copy(m.q); });
-      if (onP) this.record.position.y = this.spec.top + (this.record.userData.half as number) + Math.abs(Math.sin(this.flip)) * dimsOf(this.pressing).far * 1.05;
+      const J = dimsOf(this.pressing).far; this.bags.forEach((b, i) => { if (b === this.inner) { this.peek[i] = 0.18; return; } this.peek[i] += (matePeek(i, this.slot, this.T, tuck) - this.peek[i]) * (this.calm ? 1 : 1 - Math.exp(-dt * 12)); const m = matePose(q.sleeve, this.peek[i], slotZ(i, this.bags.length), J - b.userData.r); b.position.copy(m.p); b.quaternion.copy(m.q); });
+      if (onP) this.record.position.y = this.spec.top + (this.record.userData.half as number) + Math.abs(Math.sin(this.flip)) * dimsOf(this.plate!).far * 1.05;
       if (onP && this.flip === this.flipGoal) this.record.rotateX(0.0014);
       if (this.held < 1) { const k = this.heldGoal ? (1 - this.held) ** 3 : (1 - this.held) ** 2; for (const o of [this.sleeve, ...this.bags, this.record]) { o.position.y -= k * 7; o.position.z += 1.15 * THREE.MathUtils.smoothstep(k, 0, 0.12); o.rotateX(-k * 0.15); } }
       const T = this.T; this.carry(this.record, dt, T >= 1.9 && T < 2.7); this.ground();
       this.sleeve.updateMatrixWorld();
       const f = this.sleeve.userData.flap as THREE.Object3D | null; if (f) f.rotation.y = -this.gate * (Math.PI - 0.12);
     }
-    this.rig.update(this.deck, this.power, !!this.pressing?.largeHole, this.ride(), dt); this.camera(dt); this.msgT -= dt; if (this.msgT < 0) this.message = ''; this.emitT -= dt; if (this.emitT < 0) { this.emitT = 0.1; this.emit(); }
+    this.rig.update(this.deck, this.power, !!this.plate?.largeHole, this.ride(), dt); this.camera(dt); this.msgT -= dt; if (this.msgT < 0) this.message = ''; this.emitT -= dt; if (this.emitT < 0) { this.emitT = 0.1; this.emit(); }
   }
   /** 盘面不会绝对平：算出针尖处的高低，唱臂随它起伏 */
   private ride() {

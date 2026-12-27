@@ -34,7 +34,7 @@ describe('异形唱片', () => {
 });
 it('没登记时长的曲目不会把一面撑爆', () => {
   const t = (duration: number, assumed?: boolean) => ({ id: 'x', title: '', duration, ...(assumed ? { assumed } : {}) }), sum = (s: Side[]) => s[0].tracks.reduce((n, x) => n + x.duration, 0);
-  expect(sum(fitSides([{ name: 'A', tracks: [t(300), ...Array.from({ length: 12 }, () => t(210, true))] }], 12))).toBeLessThanOrEqual(1330); expect(sum(fitSides([{ name: 'A', tracks: [t(200), t(210, true)] }], 12))).toBe(410);
+  expect(sum(fitSides([{ name: 'A', tracks: [t(300), ...Array.from({ length: 12 }, () => t(210, true))] }], { size: 12 }))).toBeLessThanOrEqual(1330); expect(sum(fitSides([{ name: 'A', tracks: [t(200), t(210, true)] }], { size: 12 }))).toBe(410);
 });
 describe('盘面图案', () => {
   it('分清唱片上的全息和封套上的全息', () => {

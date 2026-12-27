@@ -180,7 +180,9 @@ export function drawVinyl(S: number, look: VinylLook, seed: string, a?: Album, c
 
 /** 几张碟颜色不同：第二张从后面露出来 */
 export function drawDiscPair(S: number, p: Pressing, a?: Album, cover?: HTMLImageElement): HTMLCanvasElement {
-  const o = p.looks?.find(l => l.colors.join() + l.style !== p.looks![0].colors.join() + p.looks![0].style); if (!o || p.shape) return drawDiscIcon(S, p, a, cover);
+  const n = p.plates?.findIndex(d => d.size < p.size) ?? -1, small = n >= 0, o = small ? p.looks?.[n] ?? (p.looks?.[0] ?? p.look) : p.looks?.find(l => l.colors.join() + l.style !== p.looks![0].colors.join() + p.looks![0].style); if (!o || p.shape) return drawDiscIcon(S, p, a, cover);
+  // 附带一张小的：小的压在大的右下角
+  if (small) { const [c, g] = canvas(S), s = Math.round(S * 0.88), q = Math.round(s * dimsOf(p.plates![n]).far / dimsOf(p).far), at = S - q / 2; g.drawImage(drawDiscIcon(s, p, a, cover), 0, 0); g.globalCompositeOperation = 'destination-out'; disc(g, at, at, q / 2 + S * 0.022, '#000'); g.globalCompositeOperation = 'source-over'; g.drawImage(drawDiscIcon(q, { ...p, ...p.plates![n], plates: undefined, looks: undefined, look: o }, a, cover), S - q, S - q); return c; }
   const [c, g] = canvas(S), s = Math.round(S * 0.8), d = S - s; g.drawImage(drawDiscIcon(s, { ...p, look: o }, a, cover), d, d); g.globalCompositeOperation = 'destination-out'; disc(g, s / 2, s / 2, s / 2 + S * 0.022, '#000'); g.globalCompositeOperation = 'source-over'; g.drawImage(drawDiscIcon(s, p, a, cover), 0, 0); return c;
 }
 /** 数据库里用的平面小图：唱片俯视 */

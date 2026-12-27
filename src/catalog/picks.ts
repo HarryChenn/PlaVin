@@ -7,7 +7,7 @@ interface Raw { id: string; artist: string; title: string; alias?: string; genre
 const press = (a: Raw, p: Raw['ps'][number]): Pressing => {
   const x = withNotes(fromFormat({ id: p.id, year: p.y, country: p.c, label: p.l, catno: p.n }, p.f, p.t, p.d), p.v);
   // 没有画封面的单曲版本装在开孔纸套里
-  const bag = (a.plain || a.bag) && x.size < 12 && !/picture sleeve/i.test(p.f); return { ...x, ...(bag ? { packaging: 'paper' as const } : {}), barcode: p.b, holo: p.h, notes: withQty(p.q, x.notes), sides: fitSides(a.sets[p.s].map((ts, i) => ({ name: String.fromCharCode(65 + i), tracks: ts.map(([title, d], j) => ({ id: `${i}-${j}`, title, duration: d || 210, ...(d ? {} : { assumed: true }) })) })), x.size) };
+  const bag = (a.plain || a.bag) && x.size < 12 && !/picture sleeve/i.test(p.f); return { ...x, ...(bag ? { packaging: 'paper' as const } : {}), barcode: p.b, holo: p.h, notes: withQty(p.q, x.notes), sides: fitSides(a.sets[p.s].map((ts, i) => ({ name: String.fromCharCode(65 + i), tracks: ts.map(([title, d], j) => ({ id: `${i}-${j}`, title, duration: d || 210, ...(d ? {} : { assumed: true }) })) })), x) };
 };
 export const toAlbum = (a: Raw): Album => ({ id: a.id, source: 'picks', title: a.title, artist: a.artist, alias: a.alias, year: a.year, genre: a.genre, palette: a.palette, plain: a.plain, mb: a.mb, coverUrl: a.mb && caa(a.mb), star: a.star ? String(a.star) : undefined, apple: { id: a.apple, store: a.store ?? 'us' }, link: `https://www.discogs.com/master/${a.id}`, pressings: a.ps.map(p => press(a, p)) });
 let all: Promise<Album[]> | undefined;

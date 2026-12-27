@@ -59,6 +59,9 @@ export interface Track {
 /** label：真标芯的照片，只有老唱片有 */
 export interface Side { name: string; tracks: Track[]; label?: string }
 
+/** 套装里一张碟自己的大小和转速 */
+export interface Plate { size: DiscSize; rpm: Rpm; inch?: string; weight: number; largeHole?: boolean }
+
 export interface Pressing {
   id: string;
   title?: string;
@@ -82,6 +85,8 @@ export interface Pressing {
   look: VinylLook;
   /** 多碟而且各张颜色不同时，每张一个 */
   looks?: VinylLook[];
+  /** 一套里几张碟大小或转速不同时（LP 附带一张 7 寸），每张一个；size 是最大那张的 */
+  plates?: Plate[];
   packaging: Packaging;
   inner: InnerSleeve;
   /** 45 转大孔 */

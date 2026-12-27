@@ -251,6 +251,7 @@
 - [x] 按风格逛：选了流派，下面多一排最热门的风格（前卫摇滚、瞪鞋、City Pop），点了看这种风格最热门的 480 张；专辑页的风格能点；中英文名字都能搜。风格页、厂牌页上也有“随便来一张”。索引 `public/find/y`（3.7 MB，706 种，`tools/pack-styles.mjs`），中文叫法在 `src/catalog/styles.ts`。整份数据里取风格约五分钟
 - [x] 目录的几份大名单构建时压成 `.z`（`vite.config.ts` 的 PACKED，网页用 `again.ts` 的 packed 解开），省 3.3 MB，正好放下风格索引
 - [x] 胶色认法拿整份数据重新核了一遍（抽十一分之一：78 万个版本、12.8 万条写了字的，三万多种写法逐批看）：样本里约三千个版本改对，合全部三万多个。原来写了颜色却画成黑的：`Blue Light Transparent`（深浅在后、后头还有字）、`Coloured Vinyl`、`Rainbow`、`Vinilo Rojo`、`Red Vinyl / Yellow Cover`；原来不是胶色却上了色的：`Red Ink`、`White Lining`、`Cherry Hill`、`Blue Solid Centre`。只写“彩胶”“泼溅”的照画，页面标明资料没写颜色。深红、深紫、浅绿、深灰有了自己的颜色；三种以上颜色的漩涡和大理石纹每种都画出来（原来只画前两种）。格式没写、备注写明“Pressed on transparent orange vinyl”的按备注，写的是别的版本或一部分的不算。测试 `tests/color.test.ts`
+- [x] 一套里几张碟大小或转速不一样（LP 附带一张 7 寸，全部约一万个版本，热门两万五千张里 928 张有，如 *Songs in the Key of Life*、*Armed Forces*）：原来整套当成 7 寸，22 分钟的一面挤在小盘上。现在封套按最大的，每张碟有自己的大小、转速、克重和大孔（`Pressing.plates`，取第几张用 `discOf`）：小碟装在小内袋里、挨着封套底边和开口，抽出来放上唱盘自动拨到 45 转；版本小图压着一张小碟，写“12″ + 7″ · 33⅓ / 45 转”；分开登记、只有一张写了颜色的，另一张是黑胶。测试 `tests/plates.test.ts`，冒烟 set 多三条
 - [ ] 冷门专辑的 MusicBrainz 编号接着补：还有两万多张没问，`node tools/link-releases.mjs 缓存目录 15 320`，一次两个多小时，可中断
 - [ ] 换下一期数据（每月初出新的）时先腾地方，整站已到 998 MB：切片改用 zopfli 压（`pip install zopfli`，抽样量过：`a/` 省 9.3%、其余省 3–4%，共约 70 MB；一片 0.4 秒，四核半小时）。整首视频的补丁要先合进去再压，合好就不用再单独打补丁包
 - [ ] 腾出地方以后，下一期数据里多取条码（照着封底的条码就能找到那一版）；备注里“Pressed on red vinyl”这类不透明的彩胶也取出来（`tools/dump/main.go` 的 telling 现在只取透明的，页面那头 `noted` 已经认得）
