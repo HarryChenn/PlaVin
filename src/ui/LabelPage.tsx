@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Entry, keep } from '../catalog/all';
 import { findLabel, type Label, labelRows } from '../catalog/deep';
+import { loadIds } from '../catalog/quick';
 import { L, useLang } from '../i18n';
 import { errText, Nav, place, Sleeve, useOnline } from './bits';
 import { useTitle } from './media';
@@ -14,7 +15,9 @@ export function LabelPage({ name }: { name: string }) {
   useTitle(l?.name ?? name); useOnline(state instanceof Error, () => setAgain(n => n + 1));
   const more = async () => {
     if (at.current || memo.l && memo.list.length >= memo.l.rows.length) return; at.current = true; setState('busy');
-    try { memo.l ??= await findLabel(name, false); if (!memo.l) return setState('none'); const n = memo.list.length; memo.list = [...memo.list, ...keep(await labelRows(memo.l, n, n + STEP))]; setState('done'); redraw(n); } catch (e) { setState(e as Error); } finally { at.current = false; }
+    // 直接打开链接的，封面编号还没取：等它一下，头一屏就能用上
+    const ids = Promise.race([loadIds(), new Promise(ok => setTimeout(ok, 1200))]);
+    try { memo.l ??= await findLabel(name, false); if (!memo.l) return setState('none'); const n = memo.list.length, rows = await labelRows(memo.l, n, n + STEP); await ids; memo.list = [...memo.list, ...keep(rows)]; setState('done'); redraw(n); } catch (e) { setState(e as Error); } finally { at.current = false; }
   };
   useEffect(() => { if (!memo.list.length || again) void more(); }, [again]);
   useEffect(() => { const el = end.current; if (!el || !l || list.length >= l.rows.length) return; const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) void more(); }, { rootMargin: '1400px' }); o.observe(el); return () => o.disconnect(); }, [list.length]);
