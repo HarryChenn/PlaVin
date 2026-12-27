@@ -22,8 +22,8 @@ export function castOf(artist: string): { composers: string[]; players: string[]
 /** 曲名里说的是哪部作品：“Symphonie Nr. 3 Es-dur Op. 55”“Symphony No. 3 in E-Flat, Op. 55” 都是 op55、symphony3 */
 export function workOf(s: string) {
   const t = ` ${fold(s)} `, tool = /klavier|piano|pianoforte/.test(t) ? 'piano' : /violin|violon(?!cel)|geige/.test(t) ? 'violin' : /cello|violoncel/.test(t) ? 'cello' : '', u = t.replace(/ \S*?(?:(symphon|s[iy][mn]fon)(?:y|i[ae]s?|ien)|(konzert|concert|sonat|quart[eu])\S*)(?= )/g, (_, y?: string, k = '') => ' ' + (y ? 'symphony' : /^[kc]on/.test(k) ? 'concerto' : k === 'sonat' ? 'sonata' : 'quartet')).replace(/ (nr|nos|number|n[oº]?) ?(?=\d)/g, ' no ');
-  const op = / op(?:us)? ?(\d+)(?: ?no (\d+))?/.exec(u), c = / (bwv|kv?|hwv|rv|hob|d) ?(\d+)/.exec(u), no = / (symphony|concerto|sonata|quartet) (?:\D* )?no (\d+)/.exec(u), kind = no?.[1] ?? / (symphony|concerto|sonata|quartet) /.exec(u)?.[1] ?? '';
-  return { op: op?.[1], of: op?.[2], cat: c ? c[1][0] + c[2] : undefined, no: no?.[2], kind, tool };
+  const op = / op(?:us)? ?(\d+)(?: ?no (\d+))?/.exec(u), c = / (bwv|kv?|hwv|rv|hob|d) ?(\d+)/.exec(u), no = / (symphony|concerto|sonata|quartet) (?:\D* )?no (\d+)/.exec(u), th = no ? undefined : / (?:(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|(?<! (?:op|opus|no|bwv|k|kv) )([1-9]|v?i{1,3}|i?v|ix)) (?:symphony|concerto|sonata|quartet) /.exec(u), nth = th?.[1] ? String('first second third fourth fifth sixth seventh eighth ninth'.split(' ').indexOf(th[1]) + 1) : th?.[2] ? String(roman(th[2].toUpperCase())) : undefined, kind = no?.[1] ?? / (symphony|concerto|sonata|quartet) /.exec(u)?.[1] ?? '';
+  return { op: op?.[1], of: op?.[2], cat: c ? c[1][0] + c[2] : undefined, no: no?.[2] ?? nth, kind, tool };
 }
 export type Work = ReturnType<typeof workOf>;
 /** 有编号、认得准的 */
@@ -32,14 +32,18 @@ export function sameWork(a: Work, b: Work): boolean {
   if (a.op && b.op) return a.op === b.op && (!a.of || !b.of || a.of === b.of); if (a.cat && b.cat) return a.cat === b.cat;
   if (!a.kind || a.kind !== b.kind || a.tool && b.tool && a.tool !== b.tool) return false; return a.no && b.no ? a.no === b.no : !a.no && !b.no || a.kind === 'concerto' && !!a.tool && a.tool === b.tool && !a.no !== !b.no;
 }
-const ORDER: [RegExp, number][] = [[/^(first|erster|premier|1st|1er)\b/i, 1], [/^(second|zweiter|deuxi[eè]me|2nd)\b/i, 2], [/^(third|dritter|troisi[eè]me|3rd)\b/i, 3], [/^(fourth|vierter|quatri[eè]me|4th)\b/i, 4], [/^(fifth|5th)\b/i, 5]];
-/** 第几乐章：“: 2. ”“: II. ”“First Movement”“3. Satz” 的那个数，没有就是 0 */
+const ORDER = [/^(first|erster?s?|premier|1st|1er|prim(o|er))$/i, /^(second|zweiter?s?|deuxi[eè]me|2nd|2e|secondo|segundo)$/i, /^(third|dritter?s?|troisi[eè]me|3rd|3e|terzo|tercer)$/i, /^(fourth|vierter?s?|quatri[eè]me|4th|4e|[qc]uarto)$/i, /^(fifth|5th|quinto)$/i];
+const MOVE = '(?:movement|satz|mouvement|mvmt|mvt|mov|movimiento|movimento|tempo)\\b';
+const roman = (x: string) => /^\d+$/.test(x) ? +x : /^[IVX]+$/.test(x) ? [...x].reduce((k, c, i) => { const v = { I: 1, V: 5, X: 10 } as Record<string, number>; return k + (v[c] < (v[x[i + 1]] ?? 0) ? -v[c] : v[c]); }, 0) : 0;
+/** 第几乐章：“: 2. ”“: II. ”“First Movement”“3. Satz”“I Mov.” 的那个数，没有就是 0 */
 export function movement(s: string): number {
-  const by = /(?:^|: ?)((\w+) (?:movement|satz|mouvement|mvt))/i.exec(s)?.[1], n = by && ORDER.find(([r]) => r.test(by))?.[1]; if (n) return n;
-  const x = /(?:^|: ?)(\d{1,2}|[IVX]+)[.)] /.exec(s)?.[1]; return !x ? 0 : /\d/.test(x) ? +x : [...x].reduce((k, c, i) => { const v = { I: 1, V: 5, X: 10 } as Record<string, number>; return k + (v[c] < (v[x[i + 1]] ?? 0) ? -v[c] : v[c]); }, 0);
+  const by = new RegExp(`(?:^|: ?|[.)] )([\\w]+)[.°]? ${MOVE}`, 'i').exec(s)?.[1], n = by ? ORDER.findIndex(r => r.test(by)) + 1 || roman(by) : 0;
+  return n || roman(/(?:^|: ?)(\d{1,2}|[IVX]+)[.)] /.exec(s)?.[1] ?? '');
 }
+/** 变奏曲的第几变奏；“Variations 16-30” 从第 16 段起 */
+const variation = (s: string) => +(/\bvar(?:iat\w*|\.)?\s*(?:n[ro]s?\.? ?)?(\d{1,2})\b/i.exec(s)?.[1] ?? 0);
 /** 去掉第几乐章，只剩速度、标题 */
-export const tempo = (s: string) => fold(s.replace(/^\s*(\d{1,2}|[ivx]+)[.:)]\s*(satz|movement|mouvement)?/i, '').replace(/^(\w+ (movement|satz|mouvement))/i, ''));
+export const tempo = (s: string) => fold(s.replace(new RegExp(`^\\s*(?:(?:\\d{1,2}|[ivx]+)[.:)]\\s*)?(?:\\w+[.°]? ${MOVE})?(?:${MOVE.replace('|tempo', '')})?`, 'i'), ''));
 
 interface Song { trackName?: string; artistName: string; collectionName: string; collectionId?: number; collectionViewUrl: string; previewUrl?: string; trackTimeMillis?: number; releaseDate?: string }
 interface Part { title: string; head?: string; duration?: number; assumed?: boolean }
@@ -58,11 +62,11 @@ export function worksOn(a: Pick<Album, 'title' | 'artist'>, parts: Part[]): Grou
 }
 /** 写着“Recorded 1977”“Recordings from 1961-62” 的才是录音的年份；releaseDate 多半是再版那年 */
 const madeIn = (s: Song) => +(/record(?:ed|ing)s?\D{0,14}((?:19|20)\d\d)/i.exec(`${s.trackName} ${s.collectionName}`)?.[1] ?? 0);
-/** 是不是这张唱片上的那次录音：对得上时长，或年份挨着，是；写明了别的年份，不是；只是上架的年份晚，说不准 */
+/** 是不是这张唱片上的那次录音：写明了哪年录的看年份；时长对得很准，或上架的年份挨着，是；只是上架的年份晚，说不准。唱片背面印的时长多是约数（20:00），差得多不能当证据 */
 function rate(s: Song, t: Part, year: number): { other: boolean | 'maybe'; worth: number } {
-  const ms = s.trackTimeMillis ?? 0, near = t.duration && !t.assumed && ms ? Math.abs(ms / 1000 - t.duration) / t.duration : -1, made = madeIn(s), out = +(s.releaseDate ?? '').slice(0, 4), close = (y: number) => !!y && !!year && y >= year - 3 && y <= year + 1;
-  if (made && year && !close(made)) return { other: true, worth: 0 }; if (near >= 0 && near < 0.02) return { other: false, worth: 4 }; if (near > 0.08) return { other: true, worth: 0 };
-  if (close(made)) return { other: false, worth: 3 }; if (close(out)) return { other: false, worth: 2 }; return out && year && out < year - 3 ? { other: true, worth: 0 } : { other: 'maybe', worth: 1 };
+  const ms = s.trackTimeMillis ?? 0, near = !!t.duration && !t.assumed && t.duration % 30 > 0 && Math.abs(ms / 1000 - t.duration) < Math.max(2, t.duration * 0.01), made = madeIn(s), out = +(s.releaseDate ?? '').slice(0, 4), close = (y: number) => !!y && !!year && y >= year - 3 && y <= year + 1;
+  if (made && year) return close(made) ? { other: false, worth: 3 } : { other: true, worth: 0 }; if (near) return { other: false, worth: 4 };
+  return close(out) ? { other: false, worth: 2 } : out && year && out < year - 3 ? { other: true, worth: 0 } : { other: 'maybe', worth: 1 };
 }
 /** 从搜到的曲目里挑：同一位演奏者、同一部作品。同一张里对得上最多、最像那次录音的先用，缺的乐章从别张补 */
 export function pickWork(songs: Song[], a: Pick<Album, 'artist' | 'year'>, parts: Part[], g: Group): { at: number; song: Song; /** 不是这次录音；maybe 是说不准 */ other: boolean | 'maybe' }[] {
@@ -71,11 +75,10 @@ export function pickWork(songs: Song[], a: Pick<Album, 'artist' | 'year'>, parts
     if (g.words.length ? !g.words.every(x => all.includes(` ${x}`)) : !sameWork(g.work, w) || !(g.work.op && w.op || g.work.cat && w.cat) && g.composers.length > 0 && !g.composers.some(c => all.includes(` ${fold(c)} `))) continue;
     const k = String(s.collectionId ?? s.collectionName), l = by.get(k); if (l) l.push(s); else by.set(k, [s]); }
   const sets = [...by.values()].map(l => {
-    const used = new Set<Song>(), hit = mine.map(t => { const m = movement(t.title), text = tempo(t.title), s = l.find(x => !used.has(x) && (m ? movement(x.trackName!) === m : text.length > 5 && fold(x.trackName!).includes(text))); if (s) used.add(s); return s; });
+    const used = new Set<Song>(), hit = mine.map(t => { const m = movement(t.title), v = /^aria\b/i.test(t.title) ? -1 : variation(t.title), text = tempo(t.title), s = l.find(x => !used.has(x) && (v ? v < 0 ? /\baria\b/i.test(x.trackName!) : variation(x.trackName!) === v : m ? movement(x.trackName!) === m : text.length > 5 && fold(x.trackName!).includes(text))); if (s) used.add(s); return s; });
     // 曲数一样的按次序补；整部作品登记成一首的，放第一乐章
     if (l.length === mine.length) hit.forEach((s, i) => { if (!s && !used.has(l[i])) { hit[i] = l[i]; used.add(l[i]); } }); else if (!hit[0] && !movement(mine[0].title) && !used.has(l[0])) hit[0] = l[0];
-    // 整部作品一条的，时长是整部的，不能拿来和一个乐章比
-    const seen = hit.map((s, i) => s && { at: g.at[i], song: s, ...rate(s, mine.length === 1 && l.length > 1 ? { title: '' } : mine[i], +a.year || 0) }), n = seen.filter(x => !!x); return { seen, score: n.length ? n.length / mine.length * 2 + n.reduce((k, x) => k + x.worth, 0) / n.length : -1 };
+    const seen = hit.map((s, i) => s && { at: g.at[i], song: s, ...rate(s, mine[i], +a.year || 0) }), n = seen.filter(x => !!x); return { seen, score: n.length ? n.length / mine.length * 2 + n.reduce((k, x) => k + x.worth, 0) / n.length : -1 };
   }).sort((x, y) => y.score - x.score);
   return mine.flatMap((_, i) => { const x = sets.map(s => s.seen[i]).find(Boolean); return x ? [{ at: x.at, song: x.song, other: x.other }] : []; });
 }
