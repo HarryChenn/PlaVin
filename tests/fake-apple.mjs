@@ -67,6 +67,6 @@ getCurrentTime(){return this.said}getDuration(){return window.LEN(this.id)}setVo
 export async function fakeTube(ctx, id) {
   const { gzipSync } = await import('node:zlib'), t = PICKS.find(a => a.id === id).sets[0].flat().map(x => x[0]), hits = { n: 0 };
   const cols = [[id], [1], [1], [1], [''], [''], [''], [''], ['1||LP'], [0], [''], [t.length], t.map(() => ''), t, t.map(() => ''), t.map(() => ''), [2], ['videoAAAAAA', 'videoBBBBBB'], [216, 283], t.map((_, i) => i < 2 ? i : '')];
-  await ctx.route('**/find/**', r => { const f = r.request().url().split('/find/')[1]; return f === 'meta.json' ? r.fulfill({ json: { rows: 0, total: 1, per: 512, bins: 1, ids: 1, albums: 1 } }) : f === 'a/0.z' ? r.fulfill({ contentType: 'application/octet-stream', body: gzipSync(cols.map(c => c.join('\n')).join('\x02')) }) : r.fulfill({ status: 404, body: '' }); });
+  await ctx.route('**/find/**', r => { const f = r.request().url().split('/find/')[1]; return f === 'meta.json' ? r.fulfill({ json: { rows: 0, total: 1, per: 512, bins: 1, ids: 1, albums: 1 } }) : f === 'a/0.z' ? r.fulfill({ contentType: 'application/octet-stream', body: gzipSync(cols.map(c => c.join('\n')).join('\x02')) }) : r.fulfill({ contentType: 'text/html', body: '' }); });
   await ctx.route('https://www.youtube.com/**', r => { hits.n++; return hits.dead ? r.abort() : r.fulfill({ contentType: 'text/javascript', body: TUBE }); }); return hits;
 }

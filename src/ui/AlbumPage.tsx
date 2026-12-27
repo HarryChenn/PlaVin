@@ -2,8 +2,9 @@ import type React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, Heart, MonitorPlay, Play } from 'lucide-react';
 import { byYear, getAlbum, getPressing, peekAlbum, type Source } from '../catalog';
+import { fold } from '../catalog/all';
 import { loadCovers } from '../catalog/apple';
-import { deepSpot, deepVideos } from '../catalog/deep';
+import { deepSpot, deepVideos, findLabel } from '../catalog/deep';
 import { withLinks } from '../catalog/linked';
 import { picks } from '../catalog/picks';
 import type { Album, Pressing, Holo } from '../catalog/types';
@@ -23,6 +24,11 @@ import { consent } from '../audio/tube';
 
 /** 署名里的每个名字都能点，去看这个人的其他唱片；合辑和佚名没有这样的一页 */
 const Credit = ({ a }: { a: Album }) => <>{credits(a.artist).map((x, i) => i % 2 || nobody(x) ? x : <a key={i} href={`#/by/${encodeURIComponent(x.trim())}`}>{x}</a>)}</>;
+/** 厂牌的名字能点，去看这一家出的其他唱片；只出过几张的小厂牌没有这样的一页 */
+function Maker({ name }: { name: string }) {
+  const [has, set] = useState(''); useEffect(() => { let on = true; findLabel(name, false).then(l => { if (on) set(l?.name ?? ''); }, () => {}); return () => { on = false; }; }, [name]);
+  return has ? <a href={`#/label/${encodeURIComponent(has)}`}>{name}</a> : <>{name}</>;
+}
 /** 看上去一样的压片放在一起：胶色、尺寸、外形、盘面图案都相同 */
 const alike = (p: Pressing) => [p.look.style, p.look.colors, p.look.drops, p.size, p.shape, p.holo?.kind, p.looks?.map(l => [l.style, l.colors])].join('|');
 const many = (n: number) => L(`${n} 个版本`, `${n} ${n === 1 ? 'pressing' : 'pressings'}`), MORE = 12;
@@ -63,7 +69,9 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
   useEffect(() => { let on = true; if (a?.source === 'picks') void picks().then(loadCovers).then(() => { if (on) setTick(n => n + 1); }); return () => { on = false; }; }, [a]);
   useEffect(() => { let on = true; setBusy(true); setErr(''); getAlbum(src, id, true).then(x => { if (on) { setA(x); setBusy(false); } }, e => { if (on) { setErr(errText(e)); setBusy(false); } }); return () => { on = false; }; }, [src, id, again]);
   useOnline(!!err || !!bad, () => setAgain(n => n + 1));
+  const maker = useRef(place.label); useEffect(() => { place.label = ''; }, []);
   const choose = (p: string) => { setSel(p); settle(`#/album/${src}/${encodeURIComponent(id)}/${encodeURIComponent(p)}`); };
+  useEffect(() => { const l = fold(maker.current); if (busy || !a || !l) return; maker.current = ''; const p = !sel && byYear(a.pressings).find(p => fold(p.label).includes(l)); if (p) choose(p.id); }, [a, busy]);
   const rows = useMemo(() => byYear(a?.pressings ?? []).filter(p => !land || p.country === land), [a, land, tick]);
   const picked = a?.pressings.find(p => p.id === sel) ?? rows.find(p => p.id === a?.star) ?? rows[0], want = !busy && picked && !picked.sides.length ? picked.id : '';
   // 哪几首有整首的视频，和版本资料存在一起
@@ -95,7 +103,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
       <section className="about"><div className="head-info"><h1 className="title">{a.title}</h1><p className="by"><Credit a={a} /></p><p className="meta">{[calledOf(a) && L(`又叫 ${calledOf(a)}`, `aka ${calledOf(a)}`), a.year, tr(a.genre)].filter(Boolean).join(' · ')}{a.link && <a href={a.link} target="_blank" rel="noreferrer">{a.source === 'archive' ? 'Internet Archive' : a.source === 'musicbrainz' ? 'MusicBrainz' : 'Discogs'}<ExternalLink /></a>}{a.source === 'picks' && <a href={`#/album/discogs/${id}`}>{L('全部版本', 'All pressings')}</a>}</p>
         {picked && <div className="pick"><a className="go" href={href} aria-label={play} title={play} onClick={() => prime()}><Play /></a><IconBtn label={kept ? L('取消收藏', 'Remove from collection') : L('收藏', 'Save')} on={kept} onClick={() => { toggleSaved(a, picked); setTick(n => n + 1); }}><Heart /></IconBtn><Follow href={href!} p={picked} a={a} /></div>}
         {cur && <div className="spec" ref={spec}><h2>{lookText(cur.look.text)}</h2>
-          <p>{[cur.year, countryName(cur.country), [cur.label, cur.catno].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p>
+          <p>{[cur.year, countryName(cur.country)].filter(Boolean).map(x => `${x} · `)}{cur.label.split(', ').map((x, i) => <span key={i}>{i > 0 && ', '}<Maker name={x} /></span>)} {cur.catno}</p>
           <p>{[discs > 1 && L(`${discs} 张`, `${discs} discs`), `${cur.inch ?? cur.size}″`, cur.shape && L(...SHAPE[cur.shape]), L(`${rpmText(cur.spin ?? cur.rpm)} 转`, `${rpmText(cur.spin ?? cur.rpm)} rpm`), `${cur.weight} g`, packName(cur.packaging)].filter(Boolean).join(' · ')}</p>
           {cur.look.text === 'Diamond Disc' && <p>{L('Edison 的钻石唱片约 6 毫米厚，木粉压的芯，外面一层酚醛树脂，规定放 80 转。', 'Edison Diamond Discs are about 6 mm thick, with a wood-flour core under a phenolic surface, and were made to play at 80 rpm.')}</p>}
           {a.source === 'archive' && <p>{L('能从头放到尾。1925 年中以前的录音，在美国已进入公有领域；录音和标芯照片来自 Internet Archive。', 'Plays from start to finish. Recorded before mid-1925 and in the public domain in the United States. Recording and label photo from the Internet Archive.')}</p>}

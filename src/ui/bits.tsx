@@ -11,7 +11,7 @@ import { note, patience } from '../pics';
 import { pending, quickCover } from '../catalog/quick';
 
 /** 首页滚到了哪里：从专辑页退回来还在原处，点左上角的标志才回到顶上 */
-export const place = { y: 0, /** 上次在找什么：放大镜回到那里，标志回到干净的首页 */ find: '#/', /** 从歌曲点进专辑页的：是哪首 */ song: '', /** 在专辑页点了哪首：进唱机页后就放它 */ cue: undefined as { pid: string; side: number; track: number } | undefined };
+export const place = { y: 0, /** 上次在找什么：放大镜回到那里，标志回到干净的首页 */ find: '#/', /** 从歌曲点进专辑页的：是哪首 */ song: '', /** 从厂牌点进专辑页的：先看这一家出的那版 */ label: '', /** 在专辑页点了哪首：进唱机页后就放它 */ cue: undefined as { pid: string; side: number; track: number } | undefined };
 /** 已经显示出来的封面：画胶的盘面就是这张图 */
 const faces = new WeakMap<Album, HTMLImageElement>(), waiting = new Set<(a: Album) => void>();
 /** seek：封面库里没有图时去 Apple 找一张；slow 用在长列表里，看得见的才排队慢慢问 */

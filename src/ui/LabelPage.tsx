@@ -1,0 +1,29 @@
+import { useEffect, useRef, useState } from 'react';
+import { type Entry, keep } from '../catalog/all';
+import { findLabel, type Label, labelRows } from '../catalog/deep';
+import { L, useLang } from '../i18n';
+import { errText, Nav, place, Sleeve, useOnline } from './bits';
+import { useTitle } from './media';
+
+const STEP = 48;
+/** 看过的厂牌留着：退回来还是原来那么长，能滚回原处 */
+const seen = new Map<string, { l?: Label; list: Entry[] }>();
+/** 一家厂牌的唱片，热门的在前。名单分批取，翻到哪里取到哪里 */
+export function LabelPage({ name }: { name: string }) {
+  useLang(); const [memo] = useState(() => { const m = seen.get(name) ?? { list: [] }; seen.set(name, m); return m; }), [, redraw] = useState(0), [state, setState] = useState<'busy' | 'done' | 'none' | Error>(memo.list.length ? 'done' : 'busy'), [again, setAgain] = useState(0), end = useRef<HTMLDivElement>(null), at = useRef(false), { l, list } = memo;
+  useTitle(l?.name ?? name); useOnline(state instanceof Error, () => setAgain(n => n + 1));
+  const more = async () => {
+    if (at.current || memo.l && memo.list.length >= memo.l.rows.length) return; at.current = true; setState('busy');
+    try { memo.l ??= await findLabel(name, false); if (!memo.l) return setState('none'); const n = memo.list.length; memo.list = [...memo.list, ...keep(await labelRows(memo.l, n, n + STEP))]; setState('done'); redraw(n); } catch (e) { setState(e as Error); } finally { at.current = false; }
+  };
+  useEffect(() => { if (!memo.list.length || again) void more(); }, [again]);
+  useEffect(() => { const el = end.current; if (!el || !l || list.length >= l.rows.length) return; const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) void more(); }, { rootMargin: '1400px' }); o.observe(el); return () => o.disconnect(); }, [list.length]);
+  const n = (x: number) => x.toLocaleString(L('zh-CN', 'en'));
+  return <main><Nav /><h1 className="title">{l?.name ?? name}</h1>
+    {l && <p className="lead">{l.total > l.rows.length ? L(`厂牌，名下 ${n(l.total)} 张黑胶唱片，这里是最热门的 ${n(l.rows.length)} 张。`, `Label with ${n(l.total)} vinyl records. These are the ${n(l.rows.length)} most collected.`) : L(`厂牌，名下 ${n(l.total)} 张黑胶唱片。`, `Label with ${n(l.total)} vinyl records.`)}</p>}
+    <ul className="crate">{list.map(({ a }) => <li key={a.id}><a href={`#/album/discogs/${encodeURIComponent(a.id)}`} onClick={() => { place.song = ''; place.label = l!.name; }}><Sleeve seek="slow" a={a} p={a.pressings[0]} /><strong>{a.title}</strong><span>{[a.artist, a.year].filter(Boolean).join(' · ')}</span></a></li>)}</ul>
+    <div ref={end} />
+    {state === 'busy' && !list.length && <p className="note" role="status">{L('正在取名单…', 'Loading the list…')}</p>}
+    {state === 'none' && <p className="note">{L('没有这家厂牌的名单。', 'No list for this label.')}</p>}
+    {state instanceof Error && <p className="note bad" role="alert">{errText(state)}<button className="text" onClick={() => setAgain(k => k + 1)}>{L('再试一次', 'Try again')}</button></p>}</main>;
+}

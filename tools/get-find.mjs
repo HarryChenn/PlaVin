@@ -1,5 +1,5 @@
 // 构建前确认 public/find 在：整份名单、版本、曲目和曲名索引太大，不进代码分支，打成包（切成几段，按顺序接起来）放在 tools/find.json 的 urls 写的地方，取来解开。
-// 包由 tools/dump（提取）、tools/pack-find.mjs（切片）、tools/pack-songs.mjs（曲名）、tools/pack-codes.mjs（编号）和 tools/pack-videos.mjs（整首视频的补丁）做出来；换新的时候改 find.json。解开哪一包，就在那个文件夹里留下它的校验码，一样就不用再取。
+// 包由 tools/dump（提取）、tools/pack-find.mjs（切片）、tools/pack-songs.mjs（曲名）、tools/pack-codes.mjs（编号）、tools/pack-labels.mjs（厂牌）和 tools/pack-videos.mjs（整首视频的补丁）做出来；换新的时候改 find.json。解开哪一包，就在那个文件夹里留下它的校验码，一样就不用再取。
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';

@@ -112,6 +112,18 @@ async function marked(code: string): Promise<number[]> {
   const [s, mark] = slotOf(code), b = await bin(`c/${s}`); if (!b) return []; const r = new Bytes(b), n = r.int(), out: number[] = []; let from = -1, to = 0;
   for (let i = 0, p = 0; i < n; i++) { p += r.int(); if (p === mark) { if (from < 0) from = i; to = i + 1; } } for (let i = from; i >= 0 && i < to; i++) out.push(b[r.at + i] << 16 | b[r.at + n + i] << 8 | b[r.at + n * 2 + i]); return out;
 }
+/** 一家厂牌：共出过几张，手里有的是名单里的第几张，热门的在前 */
+export interface Label { name: string; total: number; rows: number[] }
+const PLAIN = new Set('records record recordings recording music label labels sound lab productions discos disques discs entertainment group ltd limited inc musik schallplatten'.split(' '));
+/** 按名字找厂牌。loose：少打了 Records 这类字也认，“ecm”就是 ECM Records。索引由 tools/pack-labels.mjs 生成 */
+export async function findLabel(q: string, loose = true): Promise<Label | undefined> {
+  const t = fold(q), m = t ? await deepMeta() : undefined; if (!m) return; const n = binOf(t, 1024);
+  const all = await once('label' + n, async () => { const b = await bin(`l/${n}`); if (!b) return []; const r = new Bytes(b), l = Array.from({ length: r.int() }, () => { const name = r.text(); return { name, key: fold(name), total: r.int(), kept: r.int(), len: r.int(), from: 0 }; }); let p = r.at; for (const x of l) { x.from = p; p += x.len; } return l.map(x => ({ ...x, b })); });
+  const x = all.filter(x => x.key === t || loose && x.key.startsWith(t + ' ') && x.key.slice(t.length + 1).split(' ').every(w => PLAIN.has(w))).sort((a, b) => b.total - a.total)[0]; if (!x) return;
+  const r = new Bytes(x.b), l: [number, number][] = []; r.at = x.from; for (let i = 0, p = 0; i < x.kept; i++) { const v = r.int(); p += Math.floor(v / 16); l.push([p, v % 16]); } return { name: x.name, total: x.total, rows: l.sort((a, b) => b[1] - a[1]).map(y => y[0]) };
+}
+/** 厂牌名下的第几张到第几张 */
+export async function labelRows(l: Label, from: number, to: number): Promise<Entry[]> { const m = await deepMeta(); return m ? (await Promise.all(l.rows.slice(from, to).map(i => row(m, i)))).filter(e => !!e) : []; }
 /** 按编号取一张 */
 export async function deepRow(id: string): Promise<Album | undefined> {
   const m = await deepMeta(), k = keyOf(id); if (!m || !Number.isFinite(k)) return; const b = await bin(`i/${Math.floor(k / 2) % m.ids}`); if (!b) return;

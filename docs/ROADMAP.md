@@ -244,6 +244,8 @@
 - [x] “Brown Gatefold”“Red Target”“Yellow Parlophone”这类说封套、标芯颜色的，不再当成彩胶画出来（`discogs.ts` 的 NOT_DISC_EITHER）；最热的 1,500 张、13.8 万个版本里，胶色说法没翻成中文的只剩 0.4%，不用再加词
 - [x] 收藏还空着时不再是一片白：摆八张好看的彩胶，点进去就能收；封面一次请求全取来。英文首页的分类在 1280 宽的屏幕上一行放得下（Chinese、Japanese）
 - [x] 按唱片编号找：打封套上的编号（SHVL 804、blp1577、Columbia CL 1355、ECM 1064）约 0.3 秒就到那一版，点开正好选中它；首页和唱片柜都行。索引 `public/find/c`（`tools/pack-codes.mjs`，366 万条，14 MB），收有两个以上版本的和有人收藏的单版。整站到了 994 MB，再加数据要先腾地方
+- [x] 按厂牌逛：专辑页上厂牌的名字能点，搜“ecm”“blue note”也有一行带过去；`#/label/…` 列出这家最热门的 480 张，点进去先看这一家出的那一版。索引 `public/find/l`（`tools/pack-labels.mjs`，5 万家，4.2 MB）
+- [ ] 换下一期数据（每月初出新的）时先腾地方，整站已到 998 MB：切片改用 zopfli 压（`pip install zopfli`，估计能省 3% 上下，二十多 MB，先抽样量）；`catalog/{rest,more,old}.json` 改成压缩后再放（省约 5 MB）；还不够就去掉没人收藏、只有一个版本又没有曲目的
 - [x] 封面编号 `apple.json` 补全：各类前 144 张从 1,154 张配到 2,336 张，华语、日本也有了；群星的原声、合辑改按片名去找（`fetch-apple.mjs` 的 mix，下次联网跑时生效）
 
 ## 等用户决定（不阻塞）
