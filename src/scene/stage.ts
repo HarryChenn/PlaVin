@@ -375,7 +375,7 @@ export class Stage {
   };
   private empty: [number, number] | null = null; private tapRoom = '';
   /** 手里东西那个深度上，一个像素是多少世界单位 */
-  private wpp() { const c = this.cam, R = dimsOf(this.pressing!).far, v = new THREE.Vector3(0, HELD.y, HELD.z + (1.508 - R) * 2.6).sub(c.position); return 2 * v.dot(c.getWorldDirection(new THREE.Vector3())) * Math.tan(c.fov * Math.PI / 360) / this.el.clientHeight; }
+  private wpp() { const c = this.cam, R = dimsOf(this.pressing!).far, v = new THREE.Vector3(0, HELD.y, HELD.z + (1.508 - R) * 2.6).sub(c.position); return 2 * v.dot(c.getWorldDirection(new THREE.Vector3())) * Math.tan(c.fov * Math.PI / 360) / c.zoom / this.el.clientHeight; }
   private onMove = (e: PointerEvent) => {
     if (this.empty && Math.hypot(e.clientX - this.empty[0], e.clientY - this.empty[1]) > 5) { this.tapDeck = false; this.tapRoom = ''; if (this.view !== 'free') this.setView('free'); }
     const d = this.drag; if (!d) { if (e.pointerType === 'mouse' && !this.empty) { const id = this.pick(e), h = this.hot(id) ? id : ''; this.r.domElement.style.cursor = !h ? '' : /^(start|rpm|cue|power|store|mate|deck|lamp|shelf|wall)/.test(h) ? 'pointer' : 'grab'; this.setHover(h, e.clientX, e.clientY); } return; }
@@ -571,7 +571,7 @@ export class Stage {
   }
   /** 屏幕够宽时让一点位置给功放和左边的音箱 */
   private camera(dt: number) {
-    this.yieldTo(dt);
+    this.yieldTo(dt); let zoom = 1;
     const asp = this.cam.aspect, room = asp * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), g = this.camGoal, k = Math.min(1, Math.max(0, (this.T - 2.1) / 0.8)), wide = Math.min(3.7, Math.max(1, (asp < 1 ? 1.2 : 1.45) / asp, 1.2 / room, tall)), sm = THREE.MathUtils.smoothstep, 
       // 窄屏上往外抽时让出右边一点地方，抽好了再靠近，不然手里的东西太小。竖屏（up）装不下并排两件：不退后，镜头跟着抽出来的那件走
       up = (1 - sm(asp, 0.62, 0.95)), pair = Math.max(this.gate, (1 - 0.86 * up) * sm(this.T, 0, 0.5) * (1 - sm(this.T, 1.5, 2)) * (0.3 + 0.45 * sm(Math.abs(this.T - 1), 0, 0.35)));
@@ -583,10 +583,11 @@ export class Stage {
     }
     else if (this.view === 'needle') { const p = this.rig.stylus.getWorldPosition(new THREE.Vector3()); g.t.copy(p).add(new THREE.Vector3(0, 0.03, 0)); g.p.copy(p).add(new THREE.Vector3(-0.9, 0.55, 1.75)); }
     else if (this.view === 'room') {
-      const { x, w, top } = this.wall.size, W = Math.max(w + 0.5, asp < 0.8 ? 5.6 : 12), lo = -1.1, H = Math.max(top, 4.4) + 0.3 - lo, h = this.span.y, free = Math.max(0.3, 1 - (2 * Math.abs(this.pad.y) + /* 上下给按钮留的地方；横着拿的手机，按钮都在角上，少留一点 */ (asp < 0.8 ? 235 : Math.min(235, Math.max(110, h * 0.31)))) / h), t17 = Math.tan(this.cam.fov * Math.PI / 360), d = Math.min(27, Math.max(H / 2 / (t17 * free), W / 2 / (t17 * room))), cy = lo + H / 2 - (this.pad.y > 8 ? 0 : 10) * 2 * t17 * d / h; g.t.set(x, cy, -1.2); g.p.set(x, cy + d * 0.13, -1.2 + d);
+      const { x, w, top } = this.wall.size, W = Math.max(w + 0.5, asp < 0.8 ? 5.6 : 12), lo = -1.1, H = Math.max(top, 4.4) + 0.3 - lo, h = this.span.y, free = Math.max(0.3, 1 - (2 * Math.abs(this.pad.y) + /* 上下给按钮留的地方；横着拿的手机，按钮都在角上，少留一点 */ (asp < 0.8 ? 150 : Math.min(235, Math.max(110, h * 0.31)))) / h), t17 = Math.tan(this.cam.fov * Math.PI / 360), need = Math.max(H / 2 / (t17 * free), W / 2 / (t17 * room)), d = Math.min(27, need), cy = lo + H / 2 - (this.pad.y > 8 ? 0 : asp < 0.8 ? 4 : 10) * 2 * t17 * d / h; /* 退到后墙还不够，就把镜头放广 */ zoom = Math.max(0.78, d / need); g.t.set(x, cy, -1.2); g.p.set(x, cy + d * 0.13, -1.2 + d);
     }
     else { const pan = up * 0.7 * (1 - sm(this.T, 2.1, 2.7)) * (this.record?.position.x ?? 0), low = up * (1 - Math.min(1, Math.abs(this.pad.y) / (0.1 * this.span.y))), held = new THREE.Vector3(pan, HELD.y + 0.05, HELD.z), hp = new THREE.Vector3(pan, 3.7, HELD.z + 7.6 * Math.max(1, 1.55 / room * (0.6 + 0.4 * pair), tall)), hi = this.hifi?.knob ? sm(room, 1.35, 2) : 0, /* 没有功放的桌面往右让一点，露出靠墙的封套 */ side = this.hifi?.knob ? 0 : sm(room, 1.2, 1.7), /* 竖屏：唱机放低到曲名上面，机位也低一点，上半截让给墙上的收藏 */ drop = low * Math.min(0.2 * this.span.y, Math.max(0, this.span.y / 2 - 110 - 0.29 * this.span.x)) / this.span.y * 5.8 * wide, dt0 = new THREE.Vector3(0.5 - 1.15 * hi + 0.6 * side - 0.08 * up, 0.95 - 0.05 * hi + drop, 0.1), far = wide * (1 + 0.16 * hi + 0.08 * side), dp = new THREE.Vector3(0.1 - 0.75 * hi + 0.5 * side + 0.32 * up, 1 + (4.5 - 0.7 * low) * far, 0.1 + (6.1 + 0.5 * low) * far); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k); }
     const e = this.camInit && !this.calm ? 1 - Math.exp(-dt * 3.2) : 1; this.camInit = true; this.cam.position.lerp(g.p, e); this.ctl.target.lerp(g.t, e); this.cam.lookAt(this.ctl.target);
+    if (Math.abs(this.cam.zoom - zoom) > 1e-4) { this.cam.zoom += (zoom - this.cam.zoom) * e; this.cam.updateProjectionMatrix(); }
   }
   private span = new THREE.Vector2(1, 1);
   private resize() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.span.set(w, h); this.r.setPixelRatio(location.search.includes('debug=fast') ? 0.4 : this.keen.ratio(devicePixelRatio, w, h)); this.r.setSize(w, h); this.cam.aspect = w / h; this.wall.shape(w < h * 0.8); if (this.cam.view?.enabled) this.cam.setViewOffset(w, h, this.pad.x, this.pad.y, w, h); this.cam.updateProjectionMatrix(); }
