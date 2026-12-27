@@ -1,21 +1,119 @@
 # 黑胶模拟器
-挑一张唱片、挑一个版本，把它从封套里取出来，放上唱机，落针播放。
+
+中文 · [English](README.en.md)
+
+在网页里放黑胶。挑一张唱片、挑一个版本，把它从封套里抽出来，放上唱机，拖唱针落下去，开始听。
+
+**打开就能用：https://harrychenn.github.io/Vinyl_Player_Simulator/**
+
+![胡桃木唱机上放着一张橙色大理石纹的唱片](public/share.jpg)
+
+## 怎么玩
+
+| 往右拖出内袋 | 再往右抽出唱片 | 放上唱机，拖唱针落下 |
+| :-: | :-: | :-: |
+| ![封套和抽出来的内袋](docs/step-1.jpg) | ![内袋和抽出来的唱片](docs/step-2.jpg) | ![唱针落在转动的唱片上](docs/step-3.jpg) |
+
+操作都在唱片和唱机上：
+
+- 拖封套、内袋、唱片，拖到哪它就到哪；点一下唱片翻面。
+- 按唱机上的键开机、换转速，拖唱臂落针，拖功放的旋钮调音量。
+- 不想动手，就按左下角的播放键：它从封套一直演到落针，一面放完自动翻面，套装自动换碟。
+
+键盘也行：
+
+| 键 | 做什么 |
+| :-- | :-- |
+| 空格 | 做下一步；放着的时候是抬针、落针 |
+| ← → | 上一首、下一首 |
+| ↑ ↓ | 音量 |
+| 1–9 | 直接放这一面的第几首 |
+| S | 开、停转盘 |
+| F | 翻面 |
+| / | 在首页开始搜索 |
+
+## 有哪些东西
+
+**唱片。** 能搜到 439 万张出过黑胶的专辑、860 万个版本，资料来自 [Discogs 每月公开的数据](https://data.discogs.com/)。可以搜艺人、专辑和歌名，中文艺人用拼音也能搜。
+
+**版本。** 每张专辑列出不同的压片：年份、国家、厂牌、编号、尺寸、转速、胶色和封套。彩胶、透明胶、大理石纹、泼溅、画胶、异形和全息都会照着资料画出来。资料没写的会标明，不编。
+
+**声音。** 按这个顺序找，前一样没有就用后一样：
+
+1. 你自己的音频文件，或者你贴的 YouTube 链接。
+2. YouTube 上的整首，在唱机旁的小视频窗里放，第一次用会先问你。
+3. Apple Music 的 30 秒试听。
+
+首页的“整首”里另有 4,000 张 1925 年中以前的 78 转老唱片，录音来自 [Internet Archive](https://archive.org/details/georgeblood)，不用 YouTube 也能听完整首。
+
+**桌面和唱机。** 四套桌面、六台唱机，随便搭配。白天黑夜跟着你当地的时间走，“深夜”那套一直是晚上。
+
+| 原木 | 胡桃 | 纯白 | 深夜 |
+| :-: | :-: | :-: | :-: |
+| ![原木](src/ui/rooms/oak.webp) | ![胡桃](src/ui/rooms/walnut.webp) | ![纯白](src/ui/rooms/white.webp) | ![深夜](src/ui/rooms/night.webp) |
+
+| 直驱 | 胡桃木 | 玻璃盘 | 手提箱 | 全自动 | 留声机 |
+| :-: | :-: | :-: | :-: | :-: | :-: |
+| ![直驱](src/ui/tt/direct.webp) | ![胡桃木](src/ui/tt/walnut.webp) | ![玻璃盘](src/ui/tt/glass.webp) | ![手提箱](src/ui/tt/case.webp) | ![全自动](src/ui/tt/auto.webp) | ![留声机](src/ui/tt/horn.webp) |
+| 33⅓ 45 78 | 33⅓ 45 | 33⅓ 45 | 33⅓ 45 78 | 33⅓ 45 | 78 |
+
+**其他。** 界面有中文和英文，也适配手机，可以当应用装到桌面。收藏、播放记录和你加的音频只存在自己的设备上，没有账号；收藏能生成一条链接发给别人。
+
+## 在本地跑
+
+需要 Node.js 22.12 或更新的 22 版本，24 也行。
 
 ```bash
-npm install && npm run dev
+npm install
 ```
 
-规划和进度见 [docs/ROADMAP.md](docs/ROADMAP.md)。首页精选是真实唱片：版本资料来自 Discogs 的公开目录，封面和 30 秒试听在打开时向 Apple 取，不放进仓库。
+```bash
+npm run dev
+```
 
-增减精选：改 `tools/picks-list.mjs`，再运行 `DISCOGS_TOKEN=… node tools/fetch-picks.mjs`。
+这样就能搜、能看版本、能播放，只是搜索改走 MusicBrainz，也没有歌名搜索和配好的 YouTube 整首。要和线上一样，再把整份数据取下来（下载约 1.1 GB，只需一次）：
 
-## 网站
+```bash
+node tools/get-find.mjs
+```
 
-推送到默认分支后，`.github/workflows/pages.yml` 会测试、构建并更新 GitHub Pages：
-https://harrychenn.github.io/Vinyl_Player_Simulator/
+其他命令：
 
-首次使用要在仓库 Settings → Pages → Source 选 “GitHub Actions”。
+| 命令 | 做什么 |
+| :-- | :-- |
+| `npm test` | 单元测试 |
+| `npm run build` | 取数据（没取过的话）、检查类型、构建到 `dist/`，约 1 GB |
+| `npm start` | 运行构建好的网站，默认端口 8080，用 `PORT` 改 |
+| `npm run smoke` | 用真浏览器走一遍全部流程；先构建，并装好全局的 Playwright 和 Chromium |
 
-自己托管：`npm run build` 后把 `dist/` 放到任何静态托管，或用 `npm start`（端口用 `PORT` 指定，默认 8080）。后者会转发 Discogs 的图片，搜索到的唱片能在 3D 里用该版本自己的封面；静态托管上改用 Apple 的同名专辑封面。
+## 自己部署
 
-字体、程序库和拼音数据的许可见网站上的 `licenses.txt`（构建时由各自的许可文件合成）。
+`dist/` 是纯静态文件，放到任何静态托管都行，注意它有约 1 GB。
+
+- **GitHub Pages：** 仓库 Settings → Pages → Source 选 “GitHub Actions”，之后推送到默认分支就会测试、构建并发布，见 `.github/workflows/pages.yml`。
+- **自己的服务器：** 用 `npm start`。它会转发 Discogs 的图片，填了 Discogs token 的人能在 3D 里看到每一版自己的封面；纯静态托管上改用 Apple 的同名专辑封面。
+
+token 是可选的，由用的人自己在页面里填，只存在他的浏览器里。不要把 token 写进代码或构建产物。
+
+## 代码在哪
+
+| 目录 | 内容 |
+| :-- | :-- |
+| `src/scene/` | 3D：唱片、封套、唱机、房间、镜头，以及“封套 → 落针”的整条动作 |
+| `src/audio/` | 播放、唱针位置和曲目时间的换算、YouTube 小窗 |
+| `src/catalog/` | 搜索、版本、胶色识别，以及各个数据来源 |
+| `src/ui/` | React 界面 |
+| `src/models/` | Blender 脚本生成的模型和烤好的光照，不手改 |
+| `tools/` | 生成目录、数据包、模型和字体的脚本 |
+| `tests/` | 单元测试和浏览器测试 |
+
+用的是 TypeScript、React、Three.js 和 Vite，没有后端，也没有数据库。做过什么、为什么这么做、接下来做什么，都在 [docs/ROADMAP.md](docs/ROADMAP.md)；脚本怎么用写在各自的文件开头。
+
+## 资料来源和版权
+
+- 唱片资料来自 Discogs 每月公开的数据（CC0）和 [MusicBrainz](https://musicbrainz.org/)。
+- 封面在打开时向 Apple、[Cover Art Archive](https://coverartarchive.org/) 和 Discogs 取，试听来自 Apple，整首由 YouTube 自己的播放器播放。仓库里没有录音，也没有真实封面。
+- 唱机、音响和房间的造型都是原创，不是任何真实品牌的产品。本页图里的唱片是虚构的。
+- 字体、程序库和拼音数据的许可写在网站的 [licenses.txt](https://harrychenn.github.io/Vinyl_Player_Simulator/licenses.txt)。
+- 本项目和 Discogs、MusicBrainz、Apple、YouTube、Internet Archive 都没有从属关系。
+- 仓库目前没有附开源许可证。想把代码用在别处，请先开 issue 问一声。

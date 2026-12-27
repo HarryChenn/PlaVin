@@ -211,10 +211,10 @@ if OAK or WAL:
         for k in range(n):
             t = .22 + .78 * (k + 1) / n; q = b.lerp(mid, t * 2) if t < .5 else mid.lerp(top_, t * 2 - 1); a = k * 2.4 + si; el = .15 + .95 * t ** 2; d = Vector((math.cos(a) * math.cos(el), math.sin(el), math.sin(a) * math.cos(el))); L = R.uniform(1.7, 2.35) * (1.05 - .35 * t); g = R.uniform(.75, 1.15); e = q + d * .35; tube([q, q + d * .17 - Vector((0, .035, 0)), e + d * .02], lambda t: .036 - .010 * t, M['leaf'], 8, 4, tint=(1, 1, .72)); leaf(e, d, L, L * .30, R.uniform(.12, .5), (g * R.uniform(.85, 1.2), g, g * .8))
 
-# ---------- 桌上的摆设：一间最多一样，放在唱机左后方 ----------
+# ---------- 桌上的摆设：一间最多一样，放在功放后面 ----------
 if OAK:      # 粗陶瓶，插几枝桉树叶
-    VX, VZ = -4.5, -1.95; lathe([(0, 0)] + curve([(.36, 0), (.56, .18), (.64, .55), (.55, .95), (.26, 1.22), (.17, 1.42), (.2, 1.62)], 8) + [(.19, 1.64), (.15, 1.6), (.13, 1.42), (0, 1.38)], M['white-n'], (VX, 0, VZ), n=80, angle=70, tint=(.98, .95, .89), **near); r_ = random.Random(12)
-    for bx, by, bz, n in ((-1.15, 2.5, .25, 8), (.5, 3.1, .35, 9), (1.2, 1.9, -.1, 7)):
+    VX, VZ = -5.35, -2.25; lathe([(0, 0)] + curve([(.36, 0), (.56, .18), (.64, .55), (.55, .95), (.26, 1.22), (.17, 1.42), (.2, 1.62)], 8) + [(.19, 1.64), (.15, 1.6), (.13, 1.42), (0, 1.38)], M['white-n'], (VX, 0, VZ), n=80, angle=70, tint=(.98, .95, .89), **near); r_ = random.Random(12)
+    for bx, by, bz, n in ((-.7, 2.9, .3, 8), (.5, 3.2, .35, 9), (1.25, 2.1, 0, 7)):
         a = Vector((VX, 1.35, VZ)); b = a + Vector((bx, by, bz)); mid = a.lerp(b, .5) + Vector((-bx * .28, .25, 0)); pts_ = [Vector(q) for q in spline([a, mid, b], 12)]; tube([a, mid, b], lambda t: .028 - .018 * t, M['clay-n'], 8, 8, tint=(.75, .66, .48), **near)
         for k in range(n):
             t = .24 + .76 * (k + 1) / n; q = pts_[min(len(pts_) - 1, int(t * (len(pts_) - 1)))]; d_ = (pts_[-1] - pts_[-4]).normalized()
