@@ -49,9 +49,9 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
   } else root.add(board(front, face, die));
   const lid: THREE.Object3D = flap ? flap.children[0] : root, over: Lift = flap ? level : (x, y) => gap + T / 2 + swell(x, y);
   if (p.packaging !== 'paper' && p.look.style !== 'black') {
-    // 封面上的胶色贴纸
-    const [c, g] = canvas(360); g.fillStyle = '#d6452b'; g.beginPath(); g.arc(180, 180, 176, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 40px ${FONT}`; const ws = p.look.text.split(/\s+/), ls: string[] = []; for (const x of ws) { const l = ls.length - 1; if (l >= 0 && (ls[l] + ' ' + x).length < 13) ls[l] += ' ' + x; else ls.push(x); } ls.slice(0, 4).forEach((l, i) => g.fillText(l, 180, 196 + (i - (Math.min(4, ls.length) - 1) / 2) * 46));
-    lid.add(new THREE.Mesh(lay(new THREE.CircleGeometry(0.25, 40), over, h - 0.36, 0.36 - h, 0.0022), paper({ map: canvasTex(c), roughness: 0.3 })));
+    // 封面上的胶色贴纸；比 7 寸小的封套，贴纸跟着小
+    const q = Math.min(1, w / 1.87), at = h - 0.36 * q, [c, g] = canvas(360); g.fillStyle = '#d6452b'; g.beginPath(); g.arc(180, 180, 176, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 40px ${FONT}`; const ws = p.look.text.split(/\s+/), ls: string[] = []; for (const x of ws) { const l = ls.length - 1; if (l >= 0 && (ls[l] + ' ' + x).length < 13) ls[l] += ' ' + x; else ls.push(x); } ls.slice(0, 4).forEach((l, i) => g.fillText(l, 180, 196 + (i - (Math.min(4, ls.length) - 1) / 2) * 46));
+    lid.add(new THREE.Mesh(lay(new THREE.CircleGeometry(0.25 * q * q, 40), over, at, -at, 0.0022), paper({ map: canvasTex(c), roughness: 0.3 })));
   }
   if (obi) {
     // 侧标：一条纸绕过书脊

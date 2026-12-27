@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Album, Pressing, Side } from '../catalog/types';
 import { fmt } from '../audio/groove';
 import { L } from '../i18n';
+import { rpmText } from './turntables';
 import { rng } from '../rng';
 import { brief, canvas, type Ctx, fit, FONT, linesOf, lum, paletteOf, rgb } from './art';
 
@@ -104,7 +105,7 @@ const yearOf = (p: Pressing) => +/^\d{4}/.exec(p.year)?.[0]! || 9000;
 
 export function drawLabel(a: Album, p: Pressing, side: Side, force?: string): HTMLCanvasElement {
   const [c, g] = canvas(S), y = yearOf(p), era = ERA.findIndex(e => y < e[0]), name = p.label.replace(/\s*\(\d+\)$/, '') || L('自主发行', 'Self-released'), R = rng(`${name}${era}`), list = ERA[era][1].filter(k => !p.largeHole || !['rim', 'paper', 'horizon'].includes(k)), pal = paletteOf(a), kind = force ? force : p.rpm === 78 ? 'classic' : list[Math.floor(R() * list.length)];
-  wide = !!p.largeHole; g.save(); g.beginPath(); g.arc(H, H, H, 0, TAU); g.clip(); LOOKS[kind]({ g, name, cat: p.catno, year: /^\d{4}/.test(p.year) ? p.year.slice(0, 4) : '', rpm: p.rpm === 33 ? '33⅓' : String(p.rpm), side: side.name, title: a.title, artist: a.artist, tracks: side.tracks, pal, R });
+  wide = !!p.largeHole; g.save(); g.beginPath(); g.arc(H, H, H, 0, TAU); g.clip(); LOOKS[kind]({ g, name, cat: p.catno, year: /^\d{4}/.test(p.year) ? p.year.slice(0, 4) : '', rpm: rpmText(side.rpm ?? (p.rpm === 33 && p.spin || p.rpm)), side: side.name, title: a.title, artist: a.artist, tracks: side.tracks, pal, R });
   // 纸的颗粒，和印刷时墨色的深浅
   const N = rng(p.id + side.name); for (let i = 0; i < 5200; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.055)'; const q = 1 + N() * 2.4; g.fillRect(N() * S, N() * S, q, q); }
   g.restore(); return c;

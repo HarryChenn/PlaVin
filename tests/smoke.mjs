@@ -268,7 +268,9 @@ const PARTS = {
   await st(() => window.stage.doNext()); ck(await run('s.T === 0 && !s.auto') && await page.waitForSelector('.panel .crates li').then(() => true, () => false), '整套放完、收回封套，柜子自己打开，挑下一张');
   // 第二张换成附带的 7 寸：封套按 LP，第二张小、放 45 转，针落在小盘的边上
   await open(play(556257, p => p.q === 2)); const d = () => st(() => { const s = window.stage; return [s.plate.size, s.plate.rpm, s.deck.speed, +s.sleeve.userData.w.toFixed(1), +s.deck.armR.toFixed(2)]; }), one = await d(); await st(async () => { const s = window.stage; await s.load(s.album, { ...s.pressing, plates: [{ size: 12, rpm: 33, weight: 140 }, { size: 7, rpm: 45, weight: 40, largeHole: true }] }); }); await until(() => window.stage.held === 1); ck((await d()).join() === one.join(), 'LP 附带 7 寸的套装：先拿到的是 LP');
-  await st(() => void window.stage.playAt(2)); ck(await run('s.side === 2 && s.deck.down && s.deck.rpm > 40'), '点 C 面，换上那张 7 寸'); { const e = await d(); ck(e[0] === 7 && e[1] === 45 && e[2] === 45 && e[3] === one[3] && e[4] < 0.86 && e[4] > 0.7, '小盘 45 转，唱针落在小盘的外圈，封套还是 LP 的' + ` ${e}`); await shot('bonus'); }
+  await st(() => void window.stage.playAt(2)); ck(await run('s.side === 2 && s.deck.down && s.deck.rpm > 40'), '点 C 面，换上那张 7 寸'); { const e = await d(); ck(e[0] === 7 && e[1] === 45 && e[2] === 45 && e[3] === one[3] && e[4] < 0.86 && e[4] > 0.7, '小盘 45 转，唱针落在小盘的外圈，封套还是 LP 的' + ` ${e}`); ck(!/唱片是/.test(await page.locator('.player').innerText()), '转速对得上，不提示“唱片是 33 转”'); await shot('bonus'); }
+  // 一面 45、一面 33 的单张：翻过去自己换档
+  await st(async () => { const s = window.stage, t = s.pressing.sides[0].tracks; await s.load(s.album, { ...s.pressing, plates: undefined, mixed: [45, 33], sides: [{ name: 'A', tracks: t.slice(0, 1), rpm: 45 }, { name: 'B', tracks: t.slice(1), rpm: 33 }] }); }); await until(() => window.stage.held === 1); await st(() => void window.stage.playAt(0)); ck(await run('s.side === 0 && s.deck.down && s.deck.speed === 45 && s.deck.rpm > 44'), 'A 面 45 转'); await end(); ck(await run('s.side === 1 && s.deck.down && s.deck.speed === 33 && s.deck.rpm < 34'), '翻到 B 面，自己换到 33⅓ 转');
  },
  async dots() {
   // 光点一直是“下一步”：不拖，一路点下去也放得出来；拿在手里时点标芯才翻面

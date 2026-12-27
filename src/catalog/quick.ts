@@ -20,7 +20,7 @@ export function quickCover(a: Album): Promise<void> {
   return new Promise(ok => { const s = line.get(a.id) ?? new Set(); s.add(() => { use(a); ok(); }); line.set(a.id, s); timer ||= setTimeout(flush, 30) as unknown as number; });
 }
 function flush() {
-  timer = 0; const by = new Map<string, string[]>(); for (const id of line.keys()) { const s = ids.get(id)!.store; by.set(s, [...by.get(s) ?? [], id]); } const now = new Map(line); line.clear();
+  timer = 0; const by = new Map<string, string[]>(); const now = new Map(line); line.clear(); /* 排着队的时候，前一批刚说这张下架了：直接算完 */ for (const [id, fs] of now) { const s = ids.get(id)?.store; if (s) by.set(s, [...by.get(s) ?? [], id]); else for (const f of fs) f(); }
   for (const [store, all] of by) for (let i = 0; i < all.length; i += 100) { const l = all.slice(i, i + 100), back = new Map(l.map(id => [ids.get(id)!.id, id]));
     void fetch(`https://itunes.apple.com/lookup?id=${[...back.keys()].join(',')}&country=${store}`).then(async r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); for (const x of (await r.json() as { results: { collectionId: number; artworkUrl100?: string }[] }).results) { const id = back.get(x.collectionId); if (id && x.artworkUrl100) urls.set(id, x.artworkUrl100.replace(/\d+x\d+bb/, '600x600bb')); } for (const id of l) /* 店里下架了 */ if (!urls.has(id)) ids.delete(id); }).catch(() => { rest = performance.now() + 60000; }).finally(() => { for (const id of l) for (const f of now.get(id) ?? []) f(); }); }
 }

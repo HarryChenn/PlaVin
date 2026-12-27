@@ -57,10 +57,11 @@ export interface Track {
 }
 
 /** label：真标芯的照片，只有老唱片有 */
-export interface Side { name: string; tracks: Track[]; label?: string }
+/** rpm：两面转速不同的碟，这一面自己的 */
+export interface Side { name: string; tracks: Track[]; label?: string; rpm?: Rpm }
 
-/** 套装里一张碟自己的大小和转速 */
-export interface Plate { size: DiscSize; rpm: Rpm; inch?: string; weight: number; largeHole?: boolean }
+/** 套装里一张碟自己的大小、转速和外形 */
+export interface Plate { size: DiscSize; rpm: Rpm; mixed?: Rpm[]; inch?: string; shape?: Shape; weight: number; largeHole?: boolean }
 
 export interface Pressing {
   id: string;
@@ -77,7 +78,9 @@ export interface Pressing {
   holo?: Holo;
   /** 唱机上用哪一档 */
   rpm: Rpm;
-  /** 老唱片规定的转速不是 78 时（Edison 80，早年的有 70 到 90 多），照实写，唱盘按它转 */
+  /** 一面 33、一面 45 的：资料里写的先后。每一面用哪个在 Side.rpm */
+  mixed?: Rpm[];
+  /** 老唱片规定的转速不是 78 时（Edison 80，早年的有 70 到 90 多），照实写，唱盘按它转；16（16⅔）、8（8⅓）是慢速的，唱机没有这一档，按 33 转 */
   spin?: number;
   weight: number;
   /** 厚几毫米：只有不按克重算的才写 */

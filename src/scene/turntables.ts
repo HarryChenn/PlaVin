@@ -13,7 +13,7 @@ export interface TurntableSpec {
   speeds: Rpm[]; /** 放完自己收回去、停机 */ autoReturn: boolean; /** 按一下就自己起臂、落针 */ autoPlay: boolean;
   /** 加速、减速（转/分/秒） */ up: number; down: number;
 }
-export const rpmText = (r: number) => r === 33 ? '33⅓' : String(r);
+export const rpmText = (r: number) => ({ 33: '33⅓', 16: '16⅔', 8: '8⅓' } as Record<number, string>)[r] ?? String(r);
 /** 写在句子里的叫法 */
 export const deckName = (t: TurntableSpec) => t.id === 'horn' ? L('Victor V 留声机', 'Victor V gramophone') : t.name;
 export const TURNTABLES: TurntableSpec[] = [

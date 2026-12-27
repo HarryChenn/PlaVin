@@ -121,11 +121,11 @@ export function parseVinylLook(raw: string | undefined): VinylLook {
 export function parseSize(s: string): DiscSize {
   if (/\b7\s*(?:"|''|″|inch)/i.test(s)) return 7;
   if (/\b10\s*(?:"|''|″|inch)/i.test(s)) return 10;
-  const n = Number(parseInch(s)?.replace('½', '.5')); return n ? n < 8 ? 7 : n < 11 ? 10 : 12 : 12;
+  const n = Number(parseInch(s)?.replace('½', '.5')); return n ? n < 8 ? 7 : n < 12 ? 10 : 12 : 12;
 }
-/** 7、10、12 寸以外的尺寸，如 8″、6½″ */
+/** 7、10、12 寸以外的尺寸，如 8″、6½″、16″。引号括着的数字（标芯上印的 "4"）不是尺寸 */
 export function parseInch(s: string): string | undefined {
-  const m = /(?<![\d.])(\d{1,2} ?½?)\s*(?:"|″)/.exec(s.replace(/\d+\s*[x×]\s*(?=\d)/g, '')), v = m?.[1].replace(' ', ''); return v && !['7', '10', '12'].includes(v) && parseFloat(v) >= 5 && parseFloat(v) <= 12 ? v : undefined;
+  const m = /(?<![\d."″-])(\d{1,2} ?½?)\s*(?:"|″)/.exec(s.replace(/\d+\s*[x×]\s*(?=\d)/g, '')), v = m?.[1].replace(' ', ''); return v && !['7', '10', '12'].includes(v) && parseFloat(v) >= 2 && parseFloat(v) <= 16 ? v : undefined;
 }
 
 /** 78 转一类的老唱片，资料写明不是 78 的转速 */
@@ -137,6 +137,11 @@ export function parseRpm(s: string, size: DiscSize): Rpm {
   if (/\b33\b/.test(s)) return 33;
   return size === 7 ? 45 : 33;
 }
+
+/** 一张碟上两种转速都有：按写的先后 */
+export const parseMixed = (s: string): Rpm[] | undefined => { const l = [...s.matchAll(/\b(33|45)\b[^,]*RPM/gi)].map(m => Number(m[1]) as Rpm); return new Set(l).size > 1 ? [...new Set(l)] : undefined; };
+/** 有声书、广播用的慢转速：16⅔、8⅓ */
+export const parseCrawl = (s: string) => /\b16 ?⅔ ?RPM/i.test(s) ? 16 : /\b8 ?⅓ ?RPM/i.test(s) ? 8 : undefined;
 
 export function parseWeight(s: string): number | undefined {
   const m = /\b(1[0-9]0|200)\s*-?\s*(g|gr|gram|grams)\b/i.exec(s);

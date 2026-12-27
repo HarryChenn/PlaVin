@@ -17,6 +17,10 @@ test('一屏封面合成一个请求，每个地区一次；原来的地址留�
 test('店里下架的照旧用原来的，以后不再等', async () => {
   answer = () => art(101); const { quickCover, pending } = await load(), a = album('3'); await Promise.all([quickCover(album('1')), quickCover(a)]); expect(a.coverUrl).toBe('https://caa/3'); expect(pending(a)).toBe(false);
 });
+test('排着队的时候前一批说它下架了：这张直接算完，后面的照取', async () => {
+  let reply: (r: Response) => void = () => {}; answer = u => u.includes('=103&') ? new Promise<Response>(ok => { reply = ok; }) : art(101); const { quickCover } = await load(), one = quickCover(album('3')); await vi.waitFor(() => expect(asked.length).toBe(1));
+  const b = album('3'), c = album('1'), rest = Promise.all([quickCover(b), quickCover(c)]); reply(art()); await one; await rest; expect([b.coverUrl, c.coverUrl, asked.length]).toEqual(['https://caa/3', 'https://a/101/600x600bb.jpg', 2]);
+});
 test('被拒时照旧用原来的，歇一阵再问', async () => {
   answer = () => new Response('', { status: 403 }); const { quickCover, pending } = await load(), a = album('1'); await quickCover(a); expect(a.coverUrl).toBe('https://caa/1'); expect(pending(a)).toBe(false); await quickCover(album('2')); expect(asked.length).toBe(1);
   const now = performance.now(); vi.spyOn(performance, 'now').mockReturnValue(now + 61000); expect(pending(a)).toBe(true); vi.restoreAllMocks();

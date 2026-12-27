@@ -10,6 +10,7 @@ const PHRASE: [RegExp, string][] = [[/ultra[ -]?clear/i, '高透明'], [/milky c
 const EXTRA = /\b(exclusive|slipmat|poster|edition|bundle|version|insert|signed|autographed|numbered|indie|store|tour|variant|gatefold|pressing|limited|vinyl)\b/i;
 const CJK = /[\u3040-\u9fff]/;
 function part(s: string): string | undefined {
+  const cut = /^([\w ]+?)[ -](heart|star)(?:[ -]shaped)?$/i.exec(s.trim()), hue = cut && part(cut[1]); if (hue) return (cut[2].toLowerCase() === 'heart' ? '心形' : '星形') + hue;
   let t = s.replace(/[()]/g, ' ').replace(/\b\w+[- ]spokes?\b/gi, ' ').replace(/\b\d+ ?(g|gr|grams?)\b/gi, ' ').trim(); const fix: string[] = []; for (const [re, zh] of PHRASE) if (re.test(t)) { fix.push(zh); t = t.replace(re, ' '); }
   const tail = /^(双色|三色|多色|套色|双拼|交融|再生料混色)$/, a: string[] = [], c = fix.filter(x => !tail.test(x)), z = fix.filter(x => tail.test(x));
   for (const w of t.toLowerCase().split(/[\s-]+/).filter(Boolean)) { if (w in COLOR) { if (c.at(-1)?.at(-1) !== COLOR[w]) c.push(COLOR[w]); } else if (w in BEFORE) a.push(BEFORE[w]); else if (w in AFTER) z.push(AFTER[w]); else return; }

@@ -7,7 +7,7 @@ from fontTools.ttLib import TTFont
 DIR = 'node_modules/@fontsource-variable/noto-sans-sc/'
 HAN = re.compile('[\u2014\u2018-\u201d\u2026\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]')
 strip = lambda s: re.sub(r'(?m)(^|\s)//.*$', '', re.sub(r'/\*[\s\S]*?\*/', '', s))
-SKIP = ('words.ts', 'sound.ts')  # 里面是整张的字表，不是文案
+SKIP = ('words.ts', 'sound.ts', 'nick.ts')  # 里面是整张的字表、几百个人名，不是文案
 files = sorted(f for f in glob.glob('src/**/*.ts*', recursive=True) if not f.endswith(SKIP))
 HOME = ('Browse.tsx', 'bits.tsx', 'App.tsx')
 group = lambda f: 'home' if f.endswith(HOME) else 'ui' if f.startswith(('src/ui/', 'src/scene/')) else 'data'

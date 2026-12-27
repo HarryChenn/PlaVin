@@ -1,9 +1,10 @@
-import type { Album, DiscSize, Plate, Pressing, Side } from './types';
+import type { Album, Plate, Pressing, Side } from './types';
 import { getJson } from './musicbrainz';
 import { fold, genreName } from './all';
 import { splitSides } from './guess';
+import { inchOf, share } from '../audio/groove';
 import { holoNotes, parseHolo, parseShape } from './shape';
-import { parseInch, parsePackaging, parseRpm, parseSpin, parseSize, parseVinylLook, parseWeight } from './parseVinyl';
+import { parseCrawl, parseInch, parseMixed, parsePackaging, parseRpm, parseSpin, parseSize, parseVinylLook, parseWeight } from './parseVinyl';
 
 const API = 'https://api.discogs.com', KEY = 'discogs-token';
 export const discogsToken = { get: () => localStorage.getItem(KEY) ?? '', set: (t: string) => t ? localStorage.setItem(KEY, t.trim()) : localStorage.removeItem(KEY) };
@@ -41,19 +42,19 @@ export const withQty = (q: number, s?: string) => [q > 1 ? `${q} ×` : '', s].fi
 function perDisc(t: string, n: number): string[] {
   const l = n > 1 && n < 9 ? colorWords(t).split(/\s*(?:,|;|&|\+|\band\b)\s*/i).filter(Boolean) : []; return l.length === n && !/\/|[ab][ -]side/i.test(t) && l.every(x => ['solid', 'translucent', 'clear'].includes(parseVinylLook(x).style) || /^black$/i.test(x)) ? l : Array<string>(n).fill(t);
 }
-type Cut = Pick<Plate, 'size' | 'rpm' | 'inch'>;
+type Cut = Pick<Plate, 'size' | 'rpm' | 'inch' | 'shape' | 'mixed'>;
 /** 第 i 张碟：大小转速不一样的套装，每张是自己的 */
-export const discOf = (p: Pressing, i: number): Pressing => { const d = p.plates?.[i]; return d ? { ...p, inch: undefined, largeHole: undefined, ...d } : p; };
+export const discOf = (p: Pressing, i: number): Pressing => { const d = p.plates?.[i]; return d ? { ...p, inch: undefined, largeHole: undefined, mixed: undefined, ...d } : p; };
 /** 一个版本的格式：全部文字、专写胶色工艺的那段、张数；几张碟大小转速不同时，各张的 */
 export function readFormats(all: Fmt[]) { const fs = all.filter(x => /vinyl|shellac/i.test(x.name)), text = [...new Set(fs.map(x => x.text?.trim()).filter(Boolean))].join(', '); // 画胶写在类型里，不在说明里；一套里只有几张是画胶时，分到每张碟上
-  const pic = (x: Fmt) => !!x.descriptions?.includes('Picture Disc'), some = fs.some(pic) && !fs.every(pic), discs = fs.flatMap(x => perDisc(!some ? x.text?.trim() ?? '' : pic(x) ? 'Picture Disc' : x.text?.trim() || 'Black', Number(x.qty) || 1)); const old = fs.some(x => x.name === 'Shellac'), plates = fs.flatMap(x => { const d = (x.descriptions ?? []).join(', '), size = parseSize(d); return Array<Cut>(Math.min(60, Number(x.qty) || 1)).fill({ size, rpm: old ? 78 : parseRpm(d, size), inch: parseInch(d) }); });
-  return { text, discs: new Set(discs).size > 1 ? discs : undefined, plates: new Set(plates.map(x => `${x.size}/${x.rpm}`)).size > 1 ? plates : undefined, full: [...new Set([text, ...fs.flatMap(x => x.descriptions ?? []).map((d, _, l) => { const n = l.filter(e => e === 'Shape').length; return d === 'Shape' && n < fs.length ? `Shape (${n} of ${fs.length})` : d; }), ...fs.filter(x => x.name === 'Shellac').map(x => x.name)].filter(Boolean))].join(', '), qty: fs.reduce((n, x) => n + (Number(x.qty) || 1), 0) }; }
+  const pic = (x: Fmt) => !!x.descriptions?.includes('Picture Disc'), some = fs.some(pic) && !fs.every(pic), discs = fs.flatMap(x => perDisc(!some ? x.text?.trim() ?? '' : pic(x) ? 'Picture Disc' : x.text?.trim() || 'Black', Number(x.qty) || 1)); const old = fs.some(x => x.name === 'Shellac'), odd = !fs.every(x => x.descriptions?.includes('Shape')), plates = fs.flatMap(x => { const d = (x.descriptions ?? []).join(', '), size = parseSize(d), cut = odd && x.descriptions?.includes('Shape') ? parseShape(`${x.text ?? ''}, Shape`) : undefined; return Array<Cut>(Math.min(60, Number(x.qty) || 1)).fill({ size, rpm: old ? 78 : parseRpm(d, size), inch: parseInch(d), mixed: old ? undefined : parseMixed(d), ...(cut && cut !== 'unknown' ? { shape: cut } : {}) }); });
+  return { text, discs: new Set(discs).size > 1 ? discs : undefined, plates: new Set(plates.map(x => `${x.inch ?? x.size}/${x.mixed ? 'mixed' : x.rpm}/${x.shape ?? ''}`)).size > 1 ? plates : undefined, full: [...new Set([text, ...fs.flatMap(x => x.descriptions ?? []).map((d, _, l) => { const n = l.filter(e => e === 'Shape').length; return d === 'Shape' && n < fs.length ? `Shape (${n} of ${fs.length})` : d; }), ...fs.filter(x => x.name === 'Shellac').map(x => x.name)].filter(Boolean))].join(', '), qty: fs.reduce((n, x) => n + (Number(x.qty) || 1), 0) }; }
 type Base = Pick<Pressing, 'id' | 'title' | 'year' | 'country' | 'label' | 'catno'>;
 /** f 是完整格式文字；detail 是版本详情里专写胶色和工艺的那一段；discs 是每张碟各自的说明 */
 export function fromFormat(b: Base, f: string, detail?: string, discs?: string[], cuts?: Cut[]): Pressing {
-  const size = cuts ? Math.max(...cuts.map(x => x.size)) as DiscSize : parseSize(f), w = parseWeight(f), old = /shellac/i.test(f), shape = parseShape(f), holo = parseHolo(f), pic = /\bpicture disc\b/i.test(f), said = colorWords(detail ?? f), words = pic && !/pic/i.test(said) ? [said, 'Picture Disc'].filter(Boolean).join(', ') : said, look = parseVinylLook(words), spin = old ? parseSpin(f) : undefined, rpm = old && (spin || /\b78\b/.test(f) || !/\b(33|45)\b[^,]*RPM/i.test(f)) ? 78 : cuts?.find(x => x.size === size)?.rpm ?? parseRpm(f, size), told = discs?.map(colorWords), /* 分开登记、只有这一张没写颜色的，是黑胶 */ each = told?.some(Boolean) ? told.map(x => x || 'Black') : told, looks = each && new Set(each).size > 1 && each.every(Boolean) ? each.map(parseVinylLook) : undefined;
-  const heft = (z: number) => w ?? (old ? 200 : z === 7 ? 40 : 140), wide = (z: number, r: number) => z === 7 && r === 45 && BIG_HOLE.test(b.country);
-  return { ...b, size, rpm, ...(spin ? { spin } : {}), weight: heft(size), ...(cuts ? { plates: cuts.map(x => ({ size: x.size, rpm: x.rpm, weight: x.size === 7 && !old ? 40 : heft(x.size), ...(x.inch ? { inch: x.inch } : {}), ...(wide(x.size, x.rpm) ? { largeHole: true } : {}) })) } : {}), look: looks ? { ...looks[0], text: look.text } : words ? look : { ...look, text: old ? 'Shellac' : 'Black' }, ...(looks ? { looks } : {}), packaging: old ? 'paper' : parsePackaging(f), inner: old ? 'kraft' : 'white', ...(wide(size, rpm) && !shape ? { largeHole: true } : {}), inch: cuts ? cuts.find(x => x.size === size)?.inch : parseInch(f), ...(shape && shape !== 'unknown' ? { shape } : {}), holo, notes: f, sides: [], assumed: [shape === 'unknown' ? '外形' : '', old || words ? !looks && look.loose || '' : '胶色', w || old || size === 7 ? '' : '克重'].filter(Boolean) };
+  const big = cuts?.reduce((m, x) => inchOf(x) > inchOf(m) ? x : m), size = big?.size ?? parseSize(f), inch = big ? big.inch : parseInch(f), w = parseWeight(f), old = /shellac/i.test(f), shape = parseShape(f), holo = parseHolo(f), pic = /\bpicture disc\b/i.test(f), said = colorWords(detail ?? f), words = pic && !/pic/i.test(said) ? [said, 'Picture Disc'].filter(Boolean).join(', ') : said, look = parseVinylLook(words), spin = old ? parseSpin(f) : parseCrawl(f), mixed = old ? undefined : big ? big.mixed : parseMixed(f), rpm = old && (spin || /\b78\b/.test(f) || !/\b(33|45)\b[^,]*RPM/i.test(f)) ? 78 : big?.rpm ?? parseRpm(f, size), told = discs?.map(colorWords), /* 分开登记、只有这一张没写颜色的，是黑胶 */ each = told?.some(Boolean) ? told.map(x => x || 'Black') : told, looks = each && new Set(each).size > 1 && each.every(Boolean) ? each.map(parseVinylLook) : undefined;
+  const heft = (z: number, i?: string) => w ?? (i && parseFloat(i) < 10 ? Math.round((old ? 90 : 40) * (parseFloat(i) / 7) ** 2) : old ? 200 : z === 7 ? 40 : 140), wide = (z: number, r: number, inch?: string) => z === 7 && !inch && r === 45 && BIG_HOLE.test(b.country);
+  return { ...b, size, rpm, ...(mixed ? { mixed } : {}), ...(spin ? { spin } : {}), weight: heft(size, inch), ...(cuts ? { plates: cuts.map(x => ({ size: x.size, rpm: x.rpm, ...(x.mixed ? { mixed: x.mixed } : {}), weight: x.size === 7 && !x.inch && !old ? 40 : heft(x.size, x.inch), ...(x.inch ? { inch: x.inch } : {}), ...(x.shape ? { shape: x.shape } : {}), ...(wide(x.size, x.rpm, x.inch) && !x.shape ? { largeHole: true } : {}) })) } : {}), look: looks ? { ...looks[0], text: look.text } : words ? look : { ...look, text: old ? 'Shellac' : 'Black' }, ...(looks ? { looks } : {}), packaging: old ? 'paper' : parsePackaging(f), inner: old ? 'kraft' : 'white', ...(wide(size, rpm, inch) && !shape ? { largeHole: true } : {}), inch, ...(shape && shape !== 'unknown' ? { shape } : {}), holo, notes: f, sides: [], assumed: [shape === 'unknown' ? '外形' : '', old || words ? !looks && look.loose || '' : '胶色', w || old || size === 7 ? '' : '克重'].filter(Boolean) };
 }
 /** 从格式文字里留下真正说胶色和工艺的几段 */
 const colorWords = (t: string) => t.split(',').map(x => x.replace(PRINTED, '').trim()).map(x => NOT_DISC.test(x) && DISC.test(x) ? discOnly(x) : x).filter(x => x && !NOT_COLOR.test(x) && !NOT_DISC.test(x) && !NOT_DISC_EITHER.test(x) && (/black|\b(noire?|schwarz\w*|negro|nero|blk)\b/i.test(x) || parseVinylLook(x).style !== 'black')).join(', ');
@@ -134,9 +135,15 @@ export function fromDump(v: string[], list: string[][] = []): Pressing {
 }
 /** 俄文、希腊文的 А、В 和拉丁字母长得一样 */
 const latin = (s: string) => s.replace(/^[АΑ]/, 'A').replace(/^[ВΒБ]/, 'B');
+/** 一面 33、一面 45 的，资料只说两种都有：长的那些面是 33，短的是 45；差不多长就按写的先后 */
+function pace(sides: Side[], p: Pick<Pressing, 'plates' | 'mixed'>): Side[] {
+  const both = (i: number) => p.plates ? p.plates[i >> 1]?.mixed : p.mixed, len = sides.map(s => s.tracks.reduce((n, t) => n + (t.assumed ? 210 : t.duration), 0)), on = sides.flatMap((_, i) => both(i) && len[i] ? [i] : []); if (on.length < 2) return sides;
+  const l = on.map(i => len[i]).sort((a, b) => b - a), gaps = l.slice(1).map((x, i) => l[i] / x), top = Math.max(...gaps), least = top > 1.08 ? l[gaps.indexOf(top)] : 0;
+  return sides.map((s, i) => { const k = on.indexOf(i), o = both(i); return k < 0 || !o ? s : { ...s, rpm: least ? len[i] >= least ? 33 : 45 : o[k < on.length / 2 ? 0 : 1] }; });
+}
 /** 没登记时长的曲目先按 3 分半估；一面装不下时，把剩下的时间平分给它们 */
-export function fitSides(sides: Side[], p: Pick<Pressing, 'size' | 'plates'>): Side[] {
-  return sides.map((s, i) => { const room = { 12: 1320, 10: 840, 7: 330 }[p.plates?.[i >> 1]?.size ?? p.size]; const u = s.tracks.filter(t => t.assumed).length, known = s.tracks.reduce((n, t) => n + (t.assumed ? 0 : t.duration), 0), d = u ? Math.max(30, Math.min(210, Math.round((room - known) / u))) : 210; return d === 210 ? s : { ...s, tracks: s.tracks.map(t => t.assumed ? { ...t, duration: d } : t) }; });
+export function fitSides(sides: Side[], p: Pick<Pressing, 'size' | 'plates' | 'inch' | 'mixed'>): Side[] {
+  return pace(sides, p).map((s, i) => { const d0 = p.plates?.[i >> 1] ?? p, room = { 12: 1320, 10: 840, 7: 330 }[d0.size] * (d0.inch ? share(d0) : 1); const u = s.tracks.filter(t => t.assumed).length, known = s.tracks.reduce((n, t) => n + (t.assumed ? 0 : t.duration), 0), d = u ? Math.max(30, Math.min(210, Math.round((room - known) / u))) : 210; return d === 210 ? s : { ...s, tracks: s.tracks.map(t => t.assumed ? { ...t, duration: d } : t) }; });
 }
 /** 版本详情 → 规格、曲目、封面 */
 function detail(b: Base, r: Release, p?: Pressing): Pressing {
