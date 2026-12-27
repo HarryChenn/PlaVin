@@ -4,6 +4,7 @@ import { standard } from './guess';
 import { codeOf } from './country';
 import { almost, forms, heardAs, listen, squash } from './sound';
 import { tongues } from './words';
+import { isClassic, known as numbered, movement, pickWork, sameWork, tempo, workOf, worksOn } from './classic';
 import { appleAt } from './quick';
 import { dubsOf } from './nick';
 /** 封面和 30 秒官方试听，附商店链接。每次向 Apple 现取，不随应用分发。 */
@@ -30,15 +31,6 @@ export function loadCovers(albums: Album[]): Promise<void> {
 }
 
 const n = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), bare = (s: string) => n(s.replace(/\(.*?\)|\[.*?\]|（.*?）/g, '').replace(/ [-–] [^-–]*\b(version|mix|remix|edit|dub|instrumental|live|remaster(ed)?|demo|mono|stereo)\b.*$/i, ''));
-/** 第几乐章：曲名里 “: 2. ” 或 “: II. ” 的那个数，没有就是 0 */
-const movement = (s: string) => { const x = /(?:^|: ?)(\d{1,2}|[IVX]+)\. /.exec(s)?.[1]; return !x ? 0 : /\d/.test(x) ? +x : [...x].reduce((k, c, i) => { const v = { I: 1, V: 5, X: 10 } as Record<string, number>; return k + (v[c] < (v[x[i + 1]] ?? 0) ? -v[c] : v[c]); }, 0); };
-/** 古典曲名里说的是哪部作品：“Symphonie Nr. 3 Es-dur Op. 55”“Symphony No. 3 in E-Flat, Op. 55” 都是 op55、symphony3 */
-export const workOf = (s: string) => {
-  const t = ` ${fold(s)} `.replace(/ \S*(symphon|sinfon|konzert|concert|sonat|quart[eu])\S*/g, (_, k: string) => ' ' + (/^s[yi].*fon|^symph/.test(k) ? 'symphony' : /^[kc]on/.test(k) ? 'concerto' : k === 'sonat' ? 'sonata' : 'quartet')).replace(/ (nr|nos|number|n[oº]?) ?(?=\d)/g, ' no '), x = / op(?:us)? ?(\d+)(?: ?no (\d+))?/.exec(t), c = / (bwv|kv?|hwv|rv|hob|d) ?(\d+)/.exec(t), m = / (symphony|concerto|sonata|quartet) (?:\D* )?no (\d+)/.exec(t);
-  return { op: x && x[1], of: x?.[2], cat: c && c[1][0] + c[2], no: m && m[1] + m[2] };
-};
-type Work = ReturnType<typeof workOf>;
-const sameWork = (a: Work, b: Work) => a.op && b.op ? a.op === b.op && (!a.of || !b.of || a.of === b.of) : a.cat && b.cat ? a.cat === b.cat : !!a.no && a.no === b.no;
 /** 括号里或横线后面写的是哪个版本：混音、现场、伴奏……；重制、单曲版、电台版之类还是同一个录音，不算 */
 const version = (s: string) => [...s.matchAll(/[([（]([^)\]）]*)[)\]）]| [-–] (.+)$/g)].map(x => x[1] ?? x[2]).filter(x => /\b(re-?mix|mix|rmx|dub|instrumental|live|acoustic|demo|a ?cap+el+a|extended|reprise|take|version|edit)\b|现场|現場|伴奏|ライブ/i.test(x) && !/remaster|\b(original|album|single|radio|lp|mono|stereo|7")\b/i.test(x)).map(x => n(x)).join('');
 /** 只收曲名真正对得上的。exact：songs 就是这张专辑，曲数一样时允许按顺序补上写法不同的曲名；'any'：songs 是这位艺人的歌，哪张专辑里的都行 */
@@ -49,7 +41,7 @@ export function pickPreviews(songs: (Pick<Row, 'trackTimeMillis'> & Pick<Row, 't
   const near = (a: string, b: string) => (a.startsWith(b) && (exact !== 'any' || b.length > 5)) || (b.length > 5 && a.includes(b)) || (a.length > 5 && b.startsWith(a)), want = titles.map(t => ({ // Discogs 的双语曲名写成 “原名 = 译名”
     names: tongues(t).flatMap(x => [n(x), bare(x)]).filter(Boolean), way: version(t) }));
   // 一套里好几部交响曲都有“1. Allegro”：先认是哪部作品，再认第几乐章
-  if (exact === true) { const works = pool.map(s => workOf(s.trackName!)); titles.forEach((t, k) => { const full = heads[k] ? `${heads[k]}: ${t}` : t, w = workOf(full), m = movement(full), text = bare(t.replace(/^\s*(\d{1,2}|[ivx]+)[.:)]\s*(satz|movement|mouvement)?/i, '')); if (!w.op && !w.cat && !w.no) return; const l = works.flatMap((x, i) => !used.has(i) && sameWork(w, x) && (m ? movement(pool[i].trackName!) === m : text.length > 5 && called[i][0].includes(text)) ? [i] : []); if (l.length) { hit[k] = l[0]; used.add(l[0]); } }); }
+  if (exact === true) { const works = pool.map(s => workOf(s.trackName!)); titles.forEach((t, k) => { const full = heads[k] ? `${heads[k]}: ${t}` : t, w = workOf(full), m = movement(t) || movement(full), text = tempo(t); if (!numbered(w)) return; const l = works.flatMap((x, i) => !used.has(i) && sameWork(w, x) && (m ? movement(pool[i].trackName!) === m : text.length > 5 && fold(pool[i].trackName!).includes(text)) ? [i] : []); if (l.length) { hit[k] = l[0]; used.add(l[0]); } }); }
   // 就是这张专辑时，曲名没写 Live、对方写了也算同一首；从别处找来的，版本要一样
   const alike = (k: number, i: number) => want[k].way === way[i] || !!want[k].way && !!way[i] && (way[i].includes(want[k].way) || want[k].way.includes(way[i])) || exact === true && !want[k].way;
   for (const [f, strict] of [[(a: string, b: string) => a === b, true], [near, true], [(a: string, b: string) => a === b, false], [near, false]] as const) want.forEach((w, k) => { if (hit[k] >= 0) return; let i = strict ? called.findIndex(([a], i) => !used.has(i) && a === w.names[0]) : -1; if (i < 0) i = called.findIndex((l, i) => !used.has(i) && (!strict || alike(k, i)) && w.names.some(x => l.some(a => f(a, x)))); if (i >= 0) { hit[k] = i; used.add(i); other[k] = !alike(k, i); } });
@@ -67,8 +59,11 @@ export async function loadPreviews(a: Album, p: Pressing): Promise<ReturnType<ty
   const titles = p.sides.flatMap(s => s.tracks.map(t => t.title)), wait = 60000; if (untitled(p)) return { urls: titles.map(() => undefined), lens: [], other: [] };
   // 编号早就配好的，不用再搜
   const known = a.source === 'discogs' ? appleAt(a.id) : undefined; if (known?.store === 'us') a.apple ??= known;
+  // 古典按作品找：同一张很少原样上架，那次录音多半在别的唱片里
+  if (!a.apple && isClassic(a)) { const r = await classicPreviews(a, p, wait); if (r.urls.some(Boolean)) return r; }
   const found = a.apple ? undefined : await findAlbum(a, p, wait), at = a.apple ??= found?.at, song = (l: Row[]) => l.filter(r => r.wrapperType === 'track');
   const r = pickPreviews(at ? song(await get(`lookup?id=${at.id}&entity=song&limit=200&country=${at.store}`, wait)) : [], a, titles, true, titles.some(native) ? await listen(at?.store === 'jp') : undefined, p.sides.flatMap(s => s.tracks.map(t => t.head))), left = titles.flatMap((_, i) => r.urls[i] ? [] : [i]); if (!left.length) return r;
+  if (isClassic(a)) { const x = await classicPreviews(a, p, wait, left); left.forEach(i => { r.urls[i] = x.urls[i]; r.lens[i] ??= x.lens[i]; r.other[i] = x.other[i]; }); return { ...r, link: r.link ?? x.link }; }
   // 这张里没有的（或者整张都没上架），在同一家店里找这位艺人的同名歌；两面各一位艺人的，两位都找；合辑按每首写的艺人找，最多问六位
   const store = at?.store ?? found?.home?.store ?? shopsOf(a, p)[0], sure = at?.who ?? found?.home?.who, two = singers(a), bys = p.sides.flatMap(s => s.tracks.map(t => t.by ?? '')), whos = two.length > 1 ? two.slice(0, 3) : VARIOUS.test(two[0]) ? [...new Set(left.map(i => bys[i]).filter(Boolean))].slice(0, 6) : [sure ?? two[0]], each = whos.length > 1 || VARIOUS.test(two[0]); let todo = left, { link, cover } = r;
   for (const who of whos) {
@@ -80,6 +75,12 @@ export async function loadPreviews(a: Album, p: Pressing): Promise<ReturnType<ty
     }
   }
   return { urls: r.urls, lens: r.lens, other: r.other, link, cover };
+}
+/** 古典：每部作品搜一次“指挥或独奏的姓 + 作曲家 + 作品”；一套里好几部的，先不带编号搜一次 */
+async function classicPreviews(a: Album, p: Pressing, wait: number, need?: number[]): ReturnType<typeof loadPreviews> {
+  const parts = p.sides.flatMap(s => s.tracks), n = parts.length, r = { urls: Array<string | undefined>(n), lens: Array<number | undefined>(n), other: Array<boolean>(n).fill(false), link: undefined as string | undefined }, all = worksOn(a, parts).filter(g => !need || g.at.some(i => need.includes(i))), pool: Row[] = [];
+  const ask = async (term: string) => { pool.push(...(await get(`search?term=${encodeURIComponent(term)}&entity=song&limit=200&country=us`, wait)).filter(x => x.wrapperType === 'track')); }, fill = (g: typeof all[number]) => { const l = pickWork(pool, a, parts, g); for (const { at, song, other } of l) { r.urls[at] = song.previewUrl; r.other[at] = other; r.lens[at] = other || !song.trackTimeMillis ? undefined : song.trackTimeMillis / 1000; r.link ??= song.collectionViewUrl; } return l.length > 0; };
+  let todo = all; if (all.length > 3) { for (const t of [...new Set(all.map(g => g.term.replace(/ (op )?\d+$/, '')))].slice(0, 2)) await ask(t); todo = todo.filter(g => !fill(g)); } for (const g of todo.slice(0, 4)) { await ask(g.term); fill(g); } return r;
 }
 /** 先问哪个地区的店：中文歌手去香港、台湾，日本的去日本，其余去美国 */
 export function storesOf(as: Pick<Album, 'title' | 'artist' | 'genre' | 'home'>[]): string[] {
