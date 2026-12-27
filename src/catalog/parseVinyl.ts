@@ -46,6 +46,8 @@ function findColors(t: string): string[] {
   return [...out.filter(o => o.base), ...out.filter(o => !o.base)].map(o => o.hex);
 }
 
+/** 一小段英文里说到的颜色 */
+export const colorsOf = (s: string) => findColors(s.toLowerCase());
 /** 只写了一种颜色的花纹：用同色的深浅，不另编一种颜色 */
 const shade = (hex: string) => '#' + rgb(hex).map(v => Math.round(v * 0.5).toString(16).padStart(2, '0')).join('');
 /** 溅在上面的点子，和它底下那层分开写：“Red / Black Merge with White Splatter” */
