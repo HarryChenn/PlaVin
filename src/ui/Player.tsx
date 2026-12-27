@@ -209,7 +209,7 @@ async function seekCover(x: ShelfItem): Promise<string | undefined> {
 /** 柜子里的唱片：收藏的、最近放过的，再加上精选；打字就在全部唱片里找，点哪张就换哪张 */
 function Crate({ now, by = '', go, seeking }: { now: string; by?: string; go: () => void; /** 在打字、在看搜索结果：手机上面板要占满，不被键盘挡住 */ seeking: (on: boolean) => void }) {
   const [pk, setPk] = useState<Album[]>([]), [q, setQ] = useState(''), [got, setGot] = useState<Found>(), [busy, setBusy] = useState(''), [bad, setBad] = useState(''), [focus, setFocus] = useState(false), field = useRef<HTMLInputElement>(null), alive = useRef(true), text = q.trim(), typing = focus || !!q;
-  useEffect(() => { let on = true; void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); alive.current = true; const t = setTimeout(ready, 600); return () => { on = alive.current = false; clearTimeout(t); }; }, []);
+  useEffect(() => { let on = true; void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); alive.current = true; const t = setTimeout(ready, 200); return () => { on = alive.current = false; clearTimeout(t); }; }, []);
   useEffect(() => { seeking(typing); return () => seeking(false); }, [typing]);
   // 手机键盘盖住多高，列表底下就多留多高
   useEffect(() => { const v = window.visualViewport, e = document.documentElement.style; if (!v) return; const f = () => e.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - v.height - v.offsetTop))}px`); f(); v.addEventListener('resize', f); v.addEventListener('scroll', f); return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f); e.removeProperty('--kb'); }; }, []);

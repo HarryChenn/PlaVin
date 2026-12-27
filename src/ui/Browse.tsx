@@ -7,7 +7,7 @@ import { discogsToken, listCovers } from '../catalog/discogs';
 import { joined } from '../catalog/near';
 import { OLD_KINDS, oldRecords } from '../catalog/old';
 import { picks } from '../catalog/picks';
-import { type Fix, mend, merge } from '../catalog/seek';
+import { type Fix, heard, mend, merge, ready } from '../catalog/seek';
 import type { Album } from '../catalog/types';
 import { split, tongues } from '../catalog/words';
 import { useTitle } from './media';
@@ -49,7 +49,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
   const known = async (id: number) => {
     // 歌曲排在唱片上面，两样都有了才一起露出来，免得把正在看的往下推
     const songs = by ? Promise.resolve([]) : findSongs(text).catch(() => []), show = async (part: Entry[]) => { const l = await songs; if (id !== run.current) return; setTunes({ of: text, l }); if (part.length) setDeep(part); };
-    const rows = await deeper(text, l => void show(l)); await show(rows); await loadAll(deepMeta()); if (id !== run.current || by) return rows; const f = await mend(text, rows, pk, t => deeper(t)); if (id === run.current) setFix(f); return rows;
+    const rows = await deeper(text, l => void show(l)); await show(rows); if (!by) void heard(text, rows, t => deeper(t)).then(f => { if (f && id === run.current) setFix(o => o?.of === text ? o : f); }, () => {}); await loadAll(deepMeta()); if (id !== run.current || by) return rows; const f = await mend(text, rows, pk, t => deeper(t)); if (id === run.current) setFix(f); return rows;
   };
   const online = async () => { clearTimeout(timer.current); const id = ++run.current; if (text.length < 2 && !/[^\x00-\x7f]/.test(text)) return; setNet('busy'); const rows = await known(id); if (id !== run.current) return; setDeep(rows);
     // 打的正好是一位艺人的名字，前面这些又没列完：把他其余的唱片接在后面
@@ -76,7 +76,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
   const name = (t: Tab) => t === 'all' ? L('全部', 'All') : t === 'picks' ? L('精选', 'Picks') : t === 'old' ? L('整首', 'Full songs') : SHORT[t] ? L(...SHORT[t]) : tr(GENRES[t]), count = list.length.toLocaleString(getLang() === 'zh' ? 'zh-CN' : 'en'), waiting = aged ? !old.length && !lost : !all.done && tab !== 'picks', whole = !text && tab === 'all' && !dec && total > list.length; useTitle(by ? tongues(who)[0] : text || (tab === 'all' ? '' : name(tab)));
   return <main><Nav on="find" /><h1 className="sr">{L('找唱片', 'Find records')}</h1>
     <form className="search" role="search" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); void online(); }}>
-      <input ref={field} type="search" value={q} onChange={e => { if (!text) setDec(''); setQ(e.target.value); setTab('all'); setN(STEP); }} placeholder={L('唱片、艺人或歌名', 'Album, artist or song')} aria-label={L('搜索唱片、艺人或歌曲', 'Search albums, artists or songs')} />
+      <input ref={field} type="search" value={q} onFocus={ready} onChange={e => { if (!text) setDec(''); setQ(e.target.value); setTab('all'); setN(STEP); }} placeholder={L('唱片、艺人或歌名', 'Album, artist or song')} aria-label={L('搜索唱片、艺人或歌曲', 'Search albums, artists or songs')} />
       <div className="tabs" role="tablist" aria-label={L('分类', 'Categories')} onKeyDown={e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, l = [...e.currentTarget.children] as HTMLElement[], i = l.indexOf(document.activeElement as HTMLElement); if (d && i >= 0) { e.preventDefault(); l[(i + d + l.length) % l.length].focus(); } }}>{TABS.map(t => <button type="button" role="tab" key={t} tabIndex={tab === t ? 0 : -1} aria-selected={!text && tab === t} onClick={() => { setTab(t); setQ(''); setN(STEP); }}>{name(t)}</button>)}</div>
     </form>
     {text && tunes.of === text && tunes.l.length > 0 && <section className="tunes"><h2>{L('歌曲', 'Songs')}</h2><ul>{tunes.l.map(x => <li key={x.a.id + x.title}><a href={`#/album/discogs/${x.a.id}`} onClick={() => { leave(); place.song = x.title; }}><Cover a={x.a} size={160} seek="slow" /><span><strong>{x.title}</strong><small>{tongues(x.artist)[0]} · {tongues(x.a.title)[0]}</small></span></a></li>)}</ul></section>}

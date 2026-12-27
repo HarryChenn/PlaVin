@@ -1,7 +1,8 @@
 import { type Entry, find, fold, isBy, keep, loadAll, state } from './all';
 import { deepMeta, findDeep, findSongs, type Song } from './deep';
 import { matchPick, searchOnline } from './index';
-import { joined, sounded, spelled } from './near';
+import { joined, sounded, spelled, warm } from './near';
+import { getLang } from '../i18n';
 import { matchOld, oldRecords } from './old';
 import { picks } from './picks';
 import type { Album } from './types';
@@ -13,6 +14,10 @@ export interface Fix { of: string; to: string; same: boolean; also: boolean; /**
 /** 手里有的几份名单 */
 export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]; old: Album[]; fix?: Fix }
 
+/** 打的是拼音就不用等整份名单：分片里没几张时马上去认，认出来先列 */
+export async function heard(text: string, rows: Entry[], deeper: (t: string) => Promise<Entry[]>): Promise<Fix | undefined> {
+  const to = rows.length > 12 ? '' : await sounded(text, rows.length > 0).catch(() => ''); return to ? { of: text, to, same: false, also: rows.length > 0, han: true, rows: await deeper(to) } : undefined;
+}
 /** 看看打的字是不是换个写法更对。rows 是照原样搜到的 */
 export async function mend(text: string, rows: Entry[], pk: Album[], deeper: (t: string) => Promise<Entry[]>): Promise<Fix | undefined> {
   const near = joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), said = near || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
@@ -28,14 +33,16 @@ export function merge(text: string, { pk, all, deep, more, old, fix }: Piles): {
 }
 
 /** 先把搜索要用的名单取好，打字时就不用等 */
-export const ready = () => { void picks(); void loadAll(deepMeta()).catch(() => {}); };
+export const ready = () => { if (getLang() === 'zh') warm(); void picks(); void loadAll(deepMeta()).catch(() => {}); };
 export interface Found { of: string; list: Album[]; songs: Song[]; fix?: Fix; guess: boolean; /** 都找过了 */ done: boolean }
 /** 唱片柜里的搜索：有多少先给多少，live 变成假就停。自己的名单里一张都没有时，才去网上的数据库问 */
 export async function searchAll(text: string, put: (f: Found) => void, live: () => boolean): Promise<void> {
   const p: Piles = { pk: [], all: [], deep: [], more: [], old: [] }, meta = deepMeta(), tunes = findSongs(text).catch(() => []); let songs: Song[] = [], n = 0;
   const show = (done = false) => { if (!live()) return; const { list, guess } = merge(text, { ...p, all: state.list }); n = list.length; if (n || songs.length || done) put({ of: text, list, songs, fix: p.fix, guess, done }); };
   const rows = findDeep(text, undefined, l => { p.deep = keep(l); void tunes.then(() => show()); }).then(keep).catch(() => []), old = text.length > 1 ? oldRecords().then(l => { p.old = l; }, () => {}) : undefined;
+  const deeper = async (t: string) => keep(await findDeep(t).catch(() => []));
+  void rows.then(async l => { const f = await heard(text, l, deeper); if (f && !p.fix) { p.deep = l; p.fix = f; show(); } }).catch(() => {});
   [p.pk, songs] = await Promise.all([picks(), tunes]); show(); p.deep = await rows; show(); await Promise.all([loadAll(meta).catch(() => {}), old]); if (!live()) return;
-  p.fix = await mend(text, p.deep, p.pk, async t => keep(await findDeep(t).catch(() => []))).catch(() => undefined); show(); if (n || !live() || text.length < 2 && !/[^\x00-\x7f]/.test(text)) return show(true);
+  p.fix = await mend(text, p.deep, p.pk, deeper).catch(() => p.fix); show(); if (n || !live() || text.length < 2 && !/[^\x00-\x7f]/.test(text)) return show(true);
   await searchOnline(text, l => { p.more = l; show(); return live(); }, p.deep).catch(() => {}); show(true);
 }
