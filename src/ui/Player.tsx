@@ -20,13 +20,14 @@ import { deckName, turntable } from '../scene/turntables';
 import { ROOMS, roomSays, savedRoom, type RoomSpec } from '../scene/rooms';
 import { roomTiles } from '../scene/room';
 import { caa } from '../catalog/all';
-import { credits, nobody, tongues } from '../catalog/words';
+import { nobody, tongues } from '../catalog/words';
 import { L, tr, useLang } from '../i18n';
 import { useMedia } from './media';
 import { Cover, errText, IconBtn, Moving, place, rpmText, useOnline } from './bits';
 import { leave, settle } from './trail';
 import { frontOf, pic } from '../pics';
 import { quickCover } from '../catalog/quick';
+import { type Row, rowLink, rowName, rowsFor } from './Others';
 
 const VIEWS: View[] = ['auto', 'room', 'top', 'needle'];
 const THUMB = import.meta.glob<string>('./rooms/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -140,7 +141,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
     {err && <div className="sheet" role="alert"><p>{err}</p>{st && <button onClick={() => setAgain(n => n + 1)}><RotateCw />{L('再试一次', 'Try again')}</button>}</div>}
     {panel === 'crate' && <aside ref={box} className={typing ? 'panel tall' : 'panel'} aria-label={L('换唱片', 'Records')}>
       <div className="head"><h2>{L('换一张', 'Pick another')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
-      <Crate now={`${src}/${id}`} by={a?.artist} go={() => setPanel('')} seeking={setTyping} />
+      <Crate now={`${src}/${id}`} a={a} label={p?.label.split(', ')[0]} go={() => setPanel('')} seeking={setTyping} />
     </aside>}
     {panel === 'table' && p && s && <aside ref={box} className="panel" aria-label={L('场景', 'Scene')}>
       <div className="head"><h2>{L('场景', 'Scene')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
@@ -208,16 +209,17 @@ async function seekCover(x: ShelfItem): Promise<string | undefined> {
 }
 
 /** 柜子里的唱片：收藏的、最近放过的，再加上精选；打字就在全部唱片里找，点哪张就换哪张 */
-function Crate({ now, by = '', go, seeking }: { now: string; by?: string; go: () => void; /** 在打字、在看搜索结果：手机上面板要占满，不被键盘挡住 */ seeking: (on: boolean) => void }) {
-  const [pk, setPk] = useState<Album[]>([]), [q, setQ] = useState(''), [got, setGot] = useState<Found>(), [busy, setBusy] = useState(''), [bad, setBad] = useState(''), [focus, setFocus] = useState(false), field = useRef<HTMLInputElement>(null), alive = useRef(true), text = q.trim(), typing = focus || !!q;
+function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱机上这张 */ a?: Album; label?: string; go: () => void; /** 在打字、在看搜索结果：手机上面板要占满，不被键盘挡住 */ seeking: (on: boolean) => void }) {
+  const [pk, setPk] = useState<Album[]>([]), [q, setQ] = useState(''), [got, setGot] = useState<Found>(), [busy, setBusy] = useState(''), [bad, setBad] = useState(''), [like, setLike] = useState<Row[]>([]), [focus, setFocus] = useState(false), field = useRef<HTMLInputElement>(null), alive = useRef(true), text = q.trim(), typing = focus || !!q;
   useEffect(() => { let on = true; void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); alive.current = true; const t = setTimeout(ready, 200); return () => { on = alive.current = false; clearTimeout(t); }; }, []);
+  useEffect(() => { let on = true; if (cur) rowsFor(cur, label).then(r => { if (on) setLike(r); }, () => {}); return () => { on = false; }; }, [cur?.id, label]);
   useEffect(() => { seeking(typing); return () => seeking(false); }, [typing]);
   // 手机键盘盖住多高，列表底下就多留多高
   useEffect(() => { const v = window.visualViewport, e = document.documentElement.style; if (!v) return; const f = () => e.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - v.height - v.offsetTop))}px`); f(); v.addEventListener('resize', f); v.addEventListener('scroll', f); return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f); e.removeProperty('--kb'); }; }, []);
   useEffect(() => { setBad(''); if (!text) return setGot(undefined); let on = true; const t = setTimeout(() => void searchAll(text, x => { if (on) setGot(x); }, () => on).catch(() => {}), 200); return () => { on = false; clearTimeout(t); }; }, [text]);
   const words = fold(text).split(' ').filter(Boolean), seen = new Set([text ? '' : now]), once = (k: string) => !seen.has(k) && !!seen.add(k);
   const mine = [...readShelf('saved'), ...readShelf('recent')].filter(x => words.every(w => fold(`${x.artist} ${x.title}`).includes(w)) && once(`${x.src}/${x.id}`)).slice(0, text ? 6 : 30).map(x => ({ a: { ...x, source: x.src, year: '', genre: '', pressings: [] } as Album, pid: x.pid, url: x.pressing.coverUrl })), had = new Set(mine.map(x => x.a.id));
-  const rest = text ? [] : pk.filter(a => once(`picks/${a.id}`)).map(a => ({ a, pid: a.star ?? a.pressings[0].id, url: undefined })), hit = got && text ? got : undefined, songs = hit?.songs ?? [], list = hit?.list.filter(a => !had.has(a.id)).slice(0, 60) ?? [];
+  const mark = (a: Album) => fold(`${tongues(a.artist)[0]} ${tongues(a.title)[0]}`), rest = text ? [] : pk.filter(a => once(`picks/${a.id}`) && !(cur && mark(a) === mark(cur))).map(a => ({ a, pid: a.star ?? a.pressings[0].id, url: undefined })), hit = got && text ? got : undefined, songs = hit?.songs ?? [], list = hit?.list.filter(a => !had.has(a.id)).slice(0, 60) ?? [];
   // 搜到的还不知道有哪些版本：先取资料，用最早的（精选用指定的）那一版。从歌曲点进来的，放上去就落到那首
   const take = async (a: Album, song?: string, pid?: string) => {
     const k = a.id + (song ?? ''); setBusy(k); setBad('');
@@ -227,9 +229,9 @@ function Crate({ now, by = '', go, seeking }: { now: string; by?: string; go: ()
     } catch (e) { if (alive.current) { setBusy(''); setBad(errText(e)); } }
   };
   const no = new Map(hit?.of === text ? hit.nos.map(x => [x.e.a.id, x]) : []), open = (a: Album, song?: string) => ({ href: `#/album/${a.source}/${encodeURIComponent(a.id)}`, 'aria-busy': busy === a.id + (song ?? ''), onClick: (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (!busy) void take(a, song, song ? undefined : no.get(a.id)?.p.id); } });
-  const who = credits(by).filter((x, i) => i % 2 === 0 && !nobody(x)).slice(0, 2);
   return <><form className="seek" role="search" onSubmit={e => { e.preventDefault(); field.current?.blur(); }}><Search /><input ref={field} type="search" enterKeyHint="search" value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} placeholder={L('唱片、艺人、歌名或编号', 'Album, artist, song or catalog no.')} aria-label={L('搜索唱片、艺人、歌曲或唱片编号', 'Search albums, artists, songs or catalog numbers')} />{q && <IconBtn label={L('清空', 'Clear')} onClick={() => { setQ(''); field.current?.focus(); }}><X /></IconBtn>}</form>
-    {!text && <p className="more">{who.map(x => <a key={x} href={`#/by/${encodeURIComponent(x.trim())}`}>{L(`${tongues(x)[0]} 的其他唱片`, `More by ${tongues(x)[0]}`)}</a>)}<a href="#/">{L('全部唱片', 'All records')}</a></p>}
+    {!text && like.map(r => <section className="like" key={rowLink(r)}><h3>{rowName(r)}<a href={rowLink(r)}>{L('全部', 'See all')}</a></h3><ul>{r.list.map(({ a }) => <li key={a.id}><a {...open(a)}><Cover a={a} size={240} seek="slow" /><strong>{a.title}</strong><span>{r.by ? a.year : a.artist}</span></a></li>)}</ul></section>)}
+    {!text && <h3>{mine.length ? L('收藏、最近放过的和精选', 'Saved, recent and picks') : L('精选', 'Picks')}<a href="#/">{L('全部唱片', 'All records')}</a></h3>}
     {bad && <p className="bad" role="alert">{bad}</p>}
     {text && <p role="status">{hit?.of !== text ? L('正在找…', 'Searching…') : hit.guess && hit.fix ? hit.fix.han ? L(`下面是 ${hit.fix.to}`, `Showing ${hit.fix.to}`) : L(`没有“${text}”，下面是 ${hit.fix.to}`, `Nothing for “${text}”. Showing ${hit.fix.to}`) : hit.done && !list.length && !songs.length && !mine.length ? L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.') : !hit.done && !list.length ? L('正在找…', 'Searching…') : ''}</p>}
     <ul className="crates">{[...mine, ...rest].map(({ a, pid, url }) => <li key={a.source + a.id}><a href={`#/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(pid)}`} onClick={go}><Cover a={a} size={240} url={url} /><strong>{a.title}</strong><span>{a.artist}</span></a></li>)}
