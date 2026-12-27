@@ -87,5 +87,8 @@ export async function getPressing(a: Album, id: string): Promise<Pressing> {
   const p = a.pressings.find(x => x.id === id); if (!p) throw new Error('没有这个版本'); if (p.sides.length) return p;
   const f = await (a.source === 'archive' ? fillOld(a, p) : a.source === 'musicbrainz' ? fillMusicBrainz(p) : discogsToken.get() ? fillDiscogs(p) : borrow(a, p)), i = a.pressings.findIndex(x => x.id === id); if (f.borrowed !== 'missed') a.pressings[i] = f; return f;
 }
+export const byYear = (l: Pressing[]) => [...l].sort((x, y) => (x.year || '9999').localeCompare(y.year || '9999'));
+/** 没挑版本时用哪一版：精选指定的，或最早的 */
+export const leadOf = (a: Album) => a.pressings.find(p => p.id === a.star) ?? byYear(a.pressings)[0];
 /** 精选连厂牌、编号、胶色一起搜 */
 export const matchPick = (a: Album, q: string) => [a.title, a.artist, a.alias, a.genre, a.year, ...a.pressings.flatMap(p => [p.label, p.catno, p.look.text])].join(' ').toLowerCase().includes(q.trim().toLowerCase());

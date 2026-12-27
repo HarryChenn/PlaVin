@@ -25,7 +25,7 @@ const LOOKS: Record<string, Look> = {
   wool: { map: 'rug', color: '#f4eee0', rough: 1, double: true }, cloth: { map: 'cloth', color: '#8f9a86', rough: 1 }, linen: { map: 'cloth', color: '#d9cdb6', rough: 1 }, leaf: { map: 'leaf', color: '#547a47', rough: 0.34, double: true, small: true }, clay: { color: '#b9a48c', rough: 0.85, small: true }, soil: { color: '#2b241d', rough: 1 }, art: { map: 'art', rough: 0.75 }, brass: { color: '#c09a5a', metal: 1, rough: 0.28 }, white: { color: '#efece5', rough: 0.45, small: true },
 };
 
-export interface Room { root: THREE.Group; /** 给反射环境用的一份：同样的形体，最省的材质，窗按真实亮度 */ mirror: THREE.Group; light(l: Light, on: number, bulb?: number): void; dispose(): void; /** 窗和灯比白墙亮多少倍：给眼睛看时压低，给反射用时放开 */ expose(k: number): void }
+export interface Room { root: THREE.Group; /** 桌子后面那面墙上一点在光照图里的位置 */ wallUv(x: number, y: number): [number, number]; /** 挂上墙的东西用的材质：光读墙上那一处 */ skin(k: Look, map?: THREE.Texture): THREE.Material; /** 给反射环境用的一份：同样的形体，最省的材质，窗按真实亮度 */ mirror: THREE.Group; light(l: Light, on: number, bulb?: number): void; dispose(): void; /** 窗和灯比白墙亮多少倍：给眼睛看时压低，给反射用时放开 */ expose(k: number): void }
 
 /** 这间房用到哪些平铺贴图 */
 export const roomTiles = (r: RoomSpec) => { const all = { ...LOOKS, ...Object.fromEntries(Object.entries(r.looks).map(([k, v]) => [k, { ...LOOKS[k], ...v }])) }, has = (k: string) => k === 'leaf' ? r.tall.length > 0 : k === 'slat' ? r.id === 'night' : true; return [...new Set(['cloth', 'outside', ...Object.keys(all).filter(has).map(k => all[k].map ?? '')])].filter(Boolean); };
@@ -42,10 +42,10 @@ export async function loadRoom(stain: Stain, spec: RoomSpec): Promise<Room> {
     vec3 baked() { vec3 a = tap(bakeDay), b = tap(bakeLamp), c = tap(bakeFloor); return a * a * dayC + b * b * lampC + c * c * floorC; }`;
   const VERT = `attribute vec2 uv1; varying vec2 vBake;`;
   // 普通材质：漫反射全用烤好的光，主光只管影子和日光；高光仍取自反射环境，暗角里的高光压掉
-  const make = (name: string, k: Look, near: boolean) => {
-    const m = new THREE.MeshStandardMaterial({ color: k.color ?? '#ffffff', ...(k.map ? { map: files[k.map] } : {}), roughness: k.rough ?? 0.8, metalness: k.metal ?? 0, vertexColors: true, dithering: true, side: k.double ? THREE.DoubleSide : THREE.FrontSide }); m.name = name; m.userData.stain = true;
+  const make = (name: string, k: Look, near: boolean, map?: THREE.Texture) => {
+    const m = new THREE.MeshStandardMaterial({ color: k.color ?? '#ffffff', ...(map ? { map } : k.map ? { map: files[k.map] } : {}), roughness: k.rough ?? 0.8, metalness: k.metal ?? 0, vertexColors: true, dithering: true, side: k.double ? THREE.DoubleSide : THREE.FrontSide }); m.name = name; m.userData.stain = true;
     // 柜子的隔板和里面唱片的侧面正好和视线平行时，深度算不准，会从桌面里透出一条线：越斜的面越往后推
-    if (near || name.startsWith('spine')) { m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 1; }
+    if (near && name || name.startsWith('spine')) { m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 1; }
     // 墙的上沿和窗台面齐平，不让一步会互相抢像素，窗台上多出一排小点
     if (name === 'wall') { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = 1; }
     m.onBeforeCompile = s => {
@@ -69,6 +69,12 @@ export async function loadRoom(stain: Stain, spec: RoomSpec): Promise<Room> {
   const mats: Record<string, THREE.Material> = { curtain, paper, shade, outside, globe }, root = scene, mirror = new THREE.Group(), cheap: Record<string, THREE.Material> = {};
   const soft = (name: string, k: Look) => new THREE.ShaderMaterial({ uniforms: { ...u, map: { value: k.map ? files[k.map] : null }, tint: { value: new THREE.Color(k.color ?? '#ffffff') } }, side: k.double ? THREE.DoubleSide : THREE.FrontSide, vertexColors: true, defines: k.map ? { USE_PIC: 1 } : {},
     vertexShader: `${VERT} varying vec2 vU; varying vec3 vC; void main() { vBake = uv1; vU = uv; vC = color.rgb; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, fragmentShader: `${BAKED} uniform sampler2D map; uniform vec3 tint; varying vec2 vU; varying vec3 vC; void main() { vec3 a = tint * vC;\n#ifdef USE_PIC\na *= texture2D(map, vU).rgb;\n#endif\ngl_FragColor = vec4(a * baked(), 1.); }`, name });
+  // 墙是一整块平面：由三个角推出任何一点在光照图上的位置
+  let wallUv: Room['wallUv'] = () => [0, 0];
+  root.traverse(o => {
+    const m = o as THREE.Mesh; if (!m.isMesh || (m.material as THREE.Material).name !== 'wall-n') return; m.updateWorldMatrix(true, false); const p = m.geometry.attributes.position, t = m.geometry.attributes.uv1, at = [...Array(p.count).keys()].map(i => ({ v: new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld), u: t.getX(i), w: t.getY(i) })), a = at[0], b = at.reduce((q, x) => Math.abs(x.v.x - a.v.x) - Math.abs(x.v.y - a.v.y) > Math.abs(q.v.x - a.v.x) - Math.abs(q.v.y - a.v.y) ? x : q), c = at.reduce((q, x) => Math.abs(x.v.y - a.v.y) - Math.abs(x.v.x - a.v.x) > Math.abs(q.v.y - a.v.y) - Math.abs(q.v.x - a.v.x) ? x : q);
+    wallUv = (x, y) => { const i = (x - a.v.x) / (b.v.x - a.v.x), j = (y - a.v.y) / (c.v.y - a.v.y); return [a.u + (b.u - a.u) * i + (c.u - a.u) * j, a.w + (b.w - a.w) * i + (c.w - a.w) * j]; };
+  });
   root.traverse(o => {
     const m = o as THREE.Mesh; if (!m.isMesh) return; const id = (m.material as THREE.Material).name, near = id.endsWith('-n'), base = id.replace(/-n$/, ''), k = LOOKS[base] && { ...LOOKS[base], ...spec.looks[base] }; if (!k && !mats[id]) throw new Error('没有这种材质：' + id);
     const n = new THREE.Mesh(m.geometry, k ? cheap[base] ??= soft(base, k) : mats[id]); m.updateWorldMatrix(true, false); n.matrixAutoUpdate = false; n.matrix.copy(m.matrixWorld); mirror.add(n);
@@ -76,7 +82,7 @@ export async function loadRoom(stain: Stain, spec: RoomSpec): Promise<Room> {
   });
   let gone = false; if (!night) void laid().then(() => lit(true)).then(([a, b]) => { if (gone) { a.dispose(); b.dispose(); return; } u.bakeLamp.value = a; u.bakeFloor.value = b; none.dispose(); }, () => {});
   const set = (t: { value: THREE.Vector3 }, c: THREE.Color, k: number) => t.value.set(c.r, c.g, c.b).multiplyScalar(k), warm = new THREE.Color('#ffddb6'), warmer = new THREE.Color('#ffcd98'), tmp = new THREE.Color(), gain = spec.gain ?? 1;
-  return { root, mirror, dispose() { for (const t of [day, none, u.bakeLamp.value, u.bakeFloor.value]) t.dispose(); gone = true; root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const m of Object.values(cheap)) m.dispose(); root.removeFromParent(); mirror.removeFromParent(); }, expose(k) { u.boost.value = k; }, light(l, on, bulb = 0) {
+  return { root, mirror, wallUv, skin: (k, map) => make('', k, true, map), dispose() { for (const t of [day, none, u.bakeLamp.value, u.bakeFloor.value]) t.dispose(); gone = true; root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const m of Object.values(cheap)) m.dispose(); root.removeFromParent(); mirror.removeFromParent(); }, expose(k) { u.boost.value = k; }, light(l, on, bulb = 0) {
     // 关灯：夜里只灭灯，留着窗外的月光；白天等于拉上窗帘
     const out = on + (1 - on) * l.lamp, day = l.winI / 9 * out, lamp = Math.max(l.lamp, bulb * 0.75) * Math.max(0, (on - 0.035) / 0.965), moon = 1 + l.lamp * 0.6; tmp.copy(l.win).lerp(new THREE.Color('#ffffff'), 0.4);
     set(u.dayC, tmp, scale.day * day * 1.04 * moon); set(u.lampC, warm, scale.lamp * lamp * 0.78 * gain); set(u.floorC, warmer, scale.floor * lamp * 1.25 * gain); u.sun.value = (1 - l.lamp) * on; u.dusk.value = l.lamp;

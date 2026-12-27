@@ -178,11 +178,7 @@ for k, (h, c, d) in enumerate(((.28, (.3, .34, .36), 2.4), (.22, (.86, .82, .74)
 # 靠在架子上的一张小画
 fr = rot('z', -9); box(SX1 - .75, SX1 - .55, ST, ST + 4.4, 13.2, 16.6, M['dark'], .02, turn=fr, about=(SX1 - .65, ST, 15)); a0 = quad((SX1 - .765, ST + .3, 13.5), (SX1 - .765, ST + .3, 16.3), (SX1 - .765, ST + 4.1, 16.3), (SX1 - .765, ST + 4.1, 13.5), M['art'], uv=lambda u, v: (.36 + u * .44, .1 + v * .85)); c = Matrix.Translation(P(SX1 - .65, ST, 15)); a0.data.transform(c @ fr @ c.inverted())
 
-# ---------- 墙上的画 ----------
-ax, ay, aw, ah = .35, 11, 8.8, 6.19
-if OAK or WAL:
-    for x0, x1, y0, y1 in ((ax - aw / 2 - .16, ax - aw / 2, ay - ah / 2 - .16, ay + ah / 2 + .16), (ax + aw / 2, ax + aw / 2 + .16, ay - ah / 2 - .16, ay + ah / 2 + .16), (ax - aw / 2, ax + aw / 2, ay - ah / 2 - .16, ay - ah / 2), (ax - aw / 2, ax + aw / 2, ay + ah / 2, ay + ah / 2 + .16)): oak(x0, x1, y0, y1, WF, WF + .26, 'x' if x1 - x0 > 1 else 'y', .015)
-    quad((ax - aw / 2, ay - ah / 2, WF + .1), (ax + aw / 2, ay - ah / 2, WF + .1), (ax + aw / 2, ay + ah / 2, WF + .1), (ax - aw / 2, ay + ah / 2, WF + .1), M['art'], uv=lambda u, v: (u, v), **near)
+# 唱机上方那面墙空着：挂收藏的唱片，没有收藏时挂一幅画，都由网页来（`src/scene/wall.ts`）
 
 # ---------- 吊灯：纸灯笼 ----------
 GX, GY, GZ, GR = 4.4, 14.4, 6.8, 2.1; pts = []

@@ -20,12 +20,15 @@ import { before, FAR, over, walled } from './roam';
 import { INSIDE, loadRoom, roomSpots, shy, type Room } from './room';
 import { ROOMS, savedRoom, saveRoom, type RoomSpec } from './rooms';
 import { laid } from './models';
+import { Wall } from './wall';
+import type { ShelfItem } from '../catalog/shelf';
 import { daylight, hourGap, hourNow, wrapHour, type Light } from './day';
 import { bagsOf, HELD, matePeek, matePose, PULL, reach, ritualPose, slotZ, unease, WALL_Z } from './ritual';
 import { canvas, loadArtFont, paletteFrom } from './art';
 import { GRADE } from './grade';
 
-export type View = 'auto' | 'top' | 'needle' | 'free';
+/** room：退后几步，看整张桌子和墙上的收藏 */
+export type View = 'auto' | 'room' | 'top' | 'needle' | 'free';
 export interface StageState {
   T: number; busy: boolean; auto: boolean; sideIndex: number; disc: number; gate: boolean; gatefold: boolean; power: boolean; motor: boolean; speed: Rpm; rpm: number;
   cueUp: boolean; down: boolean; atRest: boolean; moving: boolean; overDisc: boolean; spot: NeedleSpot; plays: number[]; view: View; message: string; held: boolean; dark: boolean; glow: boolean; table: TurntableSpec; /** 房间和桌面的布置，换的时候是新的那套 */ room: RoomSpec; /** 新布置还在下载 */ arranging: boolean; volume: number; hour: number; tube: boolean; /** 小窗该露面：唱针底下的、或者正要落到的那首由它放 */ screen: boolean; /** 小窗的视频还没放出来 */ waiting: DeckAudio['waiting']; /** 唱针底下这首什么都没有；next：待会儿去下一首 */ hush: { next: boolean } | null; /** 还没问过要不要 YouTube，这首又有整首：over 试听放完了在等，none 根本没有试听 */ offer: { track: number; over: boolean; none: boolean } | null; /** 试听放到第几秒、一共几秒 */ clip: { at: number; len: number } | null; /** 唱针底下的，或者正要落到的是第几首 */ aim: number; /** 后面还有没有下一首 */ more: boolean; /** 房间和唱机都搬好了 */ staged: boolean; /** 声音没跟上，唱针在等它缓冲 */ buffering: boolean; /** 新唱机还在下载 */ fetching: boolean;
@@ -47,7 +50,7 @@ export class Stage {
   private T = 0; private Tgoal = 0; private flip = 0; private flipGoal = 0; private gate = 0; private gateGoal = 0; private yaw = 0; private pitchA = 0; private yawGoal = 0; private pitchGoal = 0;
   private discIndex = 0; private side = 0; private power = true; auto = false; private autoRun = 0; private view: View = 'auto'; private message = ''; private msgT = 0;
   private raf = 0; private last = 0; private subs = new Set<(s: StageState) => void>(); private emitT = 0; private dead = false; private loadId = 0; private ro: ResizeObserver;
-  private drag: { id: string; x: number; y: number; T: number; yaw: number; pitch: number; moved: boolean; dp: number; gate: number; off: number; /** 抽的时候：从哪一步开始、已经抽出几成、往哪边抽 */ base: number; a0: number; dir: number; /** 抓起唱片时它已经偏了多少 */ sx: number; sy: number } | null = null; private hitX = 0; private shift = new THREE.Vector2(); private tapDeck = false; private ray = new THREE.Raycaster(); private camGoal = { p: new THREE.Vector3(), t: new THREE.Vector3() }; private camInit = false;
+  private drag: { id: string; x: number; y: number; T: number; yaw: number; pitch: number; moved: boolean; dp: number; gate: number; off: number; /** 抽的时候：从哪一步开始、已经抽出几成、往哪边抽 */ base: number; a0: number; dir: number; /** 抓起唱片时它已经偏了多少 */ sx: number; sy: number; /** 手指此刻在哪、抓的时候镜头在哪 */ px: number; py: number; cx: number } | null = null; private hitX = 0; private shift = new THREE.Vector2(); private tapDeck = false; private ray = new THREE.Raycaster(); private camGoal = { p: new THREE.Vector3(), t: new THREE.Vector3() }; private camInit = false;
 
   constructor(private el: HTMLElement) {
     const r = this.r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -111,21 +114,23 @@ export class Stage {
     try { [m] = await Promise.all([loadRoom(this.stain, r), this.ready]); h = buildHifi(tt, r); await Promise.race([Promise.all([laid(), h?.ready.catch(() => {})]), wait(6000)]); }
     catch (e) { console.warn('房间没能加载', e); drop(); if (this.newPlace === r && !this.dead) { this.newPlace = undefined; saveRoom(this.place.id); this.say(L('这套布置没下载下来，先用原来的', 'That room did not download. Keeping the current one.')); this.emit(); } return; }
     if (this.dead || this.newPlace !== r) return drop(); this.dimGoal = 1; while (!this.calm && !this.debug && this.dim < 0.96 && !this.dead) await wait(16); while (this.old && !this.dead) await wait(40); if (this.dead || this.newPlace !== r) { this.dimGoal = 0; return drop(); }
-    this.space?.dispose(); this.space = m; this.place = r; this.newPlace = undefined; this.spots = roomSpots(r); this.shun = shy(r); this.hour = this.hourGoal = this.now(); this.scene.add(m.root);
+    this.space?.dispose(); this.space = m; this.place = r; this.wall.dress(m, r); this.newPlace = undefined; this.spots = roomSpots(r); this.shun = shy(r); this.hour = this.hourGoal = this.now(); this.scene.add(m.root);
     if (this.hifi) disposeTree(this.hifi.root); if (tt === this.spec) { this.hifi = h; if (h) { this.scene.add(h.root); this.lay(h); } } else { /* 等的时候又换了唱机 */ if (h) disposeTree(h.root); this.wire(); }
     this.cast = []; this.nearAge = 9; this.dimGoal = 0; this.mood(); this.reflect(true); this.emit();
   }
   /** 有的房间永远是晚上 */
   private now() { return this.place.night ? 21.5 : hourNow(); }
   private stain = new Stain(); private space?: Room;
+  /** 墙上挂着的收藏。seek：存下来的封面地址打不开时去找一张 */
+  readonly wall = new Wall(x => this.seekCover?.(x) ?? Promise.resolve(undefined), () => { this.stir(); }); seekCover?: (x: ShelfItem) => Promise<string | undefined>; onWall?: (x: ShelfItem) => void;
   /** 房间没下载完之前不开场；下载不了就只剩一块素桌面 */
-  private ready = loadRoom(this.stain, this.place).then(m => { if (this.dead) return; this.space = m; this.cast = []; this.scene.add(m.root); this.mood(); this.reflect(true); }, e => { console.warn('房间没能加载', e); const t = new THREE.Mesh(new THREE.PlaneGeometry(44, 26), new THREE.MeshStandardMaterial({ color: '#cdb491', roughness: 0.6 })); t.rotation.x = -Math.PI / 2; t.position.z = WALL_Z + 13; t.receiveShadow = true; this.scene.add(t); });
+  private ready = loadRoom(this.stain, this.place).then(m => { if (this.dead) return; this.space = m; this.wall.dress(m, this.place); this.cast = []; this.scene.add(m.root); this.mood(); this.reflect(true); }, e => { console.warn('房间没能加载', e); const t = new THREE.Mesh(new THREE.PlaneGeometry(44, 26), new THREE.MeshStandardMaterial({ color: '#cdb491', roughness: 0.6 })); t.rotation.x = -Math.PI / 2; t.position.z = WALL_Z + 13; t.receiveShadow = true; this.scene.add(t); });
   /** 房间、唱机、音箱、钟连同贴图都摆好，先画过一帧，才拉开幕布；贴图迟迟不来就不等了 */
   private staged = Promise.resolve(); private shownUp = false;
   private room() {
     const s = this.scene; s.background = new THREE.Color('#dddbd5');
     const k = this.key; k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -10.4, right: 10.4, top: 7, bottom: -8, near: 1, far: 26 }); k.shadow.radius = 5; k.shadow.bias = -0.0009; k.shadow.normalBias = 0.016;
-    this.spot.position.set(3.5, 7, -1.5); this.spot.target.position.set(0.6, 1, 0); s.add(k, this.hemi, this.fill, this.spot, this.spot.target); this.mood(); this.reflect(true);
+    this.spot.position.set(3.5, 7, -1.5); this.spot.target.position.set(0.6, 1, 0); s.add(k, this.hemi, this.fill, this.spot, this.spot.target, this.wall.root); this.mood(); this.reflect(true);
   }
   private key = new THREE.DirectionalLight(); private hemi = new THREE.HemisphereLight('#dfe9e4', '#9a8f84'); private fill = new THREE.DirectionalLight(); private spot = new THREE.SpotLight('#ffeedb', 0, 16, 0.55, 0.9, 1.7);
   private hour = this.now(); private hourGoal = this.hour; private light: Light = daylight(this.hour); private lit = this.hour;
@@ -349,21 +354,22 @@ export class Stage {
     if (id === 'sleeve' ? T > 0.9 : id === 'inner') return 'store';
     // 唱片拿在手里时，点一下唱机就放上去
     if (T < 2.9 && this.rig.hits.some(o => o.userData.hit === id)) return T >= 1.9 ? 'deck' : '';
-    // 房间里的灯和柜子里的唱片：转着看的时候才能点，免得误触
-    if (!id && this.view === 'free') return this.ray.intersectObjects(this.spots, false)[0]?.object.userData.hit ?? '';
+    // 房间里的灯和柜子里的唱片：转着看的时候才能点，免得误触。墙上的收藏看得见就能点
+    if (!id && this.view !== 'needle') { const h = this.ray.intersectObjects(this.wall.hits, false)[0]; if (h) return h.object.userData.hit; }
+    if (!id && (this.view === 'free' || this.view === 'room')) return this.ray.intersectObjects(this.spots, false)[0]?.object.userData.hit ?? '';
     return id;
   }
   /** 手指落在唱盘平面上的方向 */
   private platterAngle(e: PointerEvent) { this.aim(e); const q = new THREE.Vector3(); return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -Y0), q) ? Math.atan2(q.z, q.x) : null; }
   private armPoint(e: PointerEvent) { this.aim(e); const q = new THREE.Vector3(); return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.rig.armPlaneY), q) ? this.rig.radiusFromPoint(q) : null; }
   private onDown = (e: PointerEvent) => {
-    if (this.drag) return; this.unlock(); let id = this.pick(e); this.setHover('', 0, 0); this.tapDeck = id === 'deck'; this.tapRoom = id === 'lamp' || id === 'shelf' ? id : ''; if (this.tapDeck || this.tapRoom) id = '';
+    if (this.drag) return; this.unlock(); let id = this.pick(e); this.setHover('', 0, 0); this.tapDeck = id === 'deck'; this.tapRoom = id === 'lamp' || id === 'shelf' || id.startsWith('wall') ? id : ''; if (this.tapDeck || this.tapRoom) id = '';
     if (id.startsWith('mate') && this.T < 0.05) { this.pickDisc(+id.slice(4)); id = 'edge'; }
     // 针在唱片上时按住盘面、或者拨唱盘边：手带着唱盘转
     if (id === 'platter' || (id === 'disc' && this.T > 2.98 && this.deck.down)) { id = 'spin'; this.stopAuto(); this.deck.touch(true); }
     // 空白处拖动就是转视角
     this.ctl.enabled = !id; if (!id) { this.empty = [e.clientX, e.clientY]; return; }
-    this.r.domElement.setPointerCapture(e.pointerId); this.r.domElement.style.cursor = 'grabbing'; this.drag = { id, x: e.clientX, y: e.clientY, T: this.T, yaw: this.yaw, pitch: this.pitchA, moved: false, dp: this.audio.volume, gate: this.gate, off: 0, base: 0, a0: 0, dir: 1, sx: this.shift.x, sy: this.shift.y };
+    this.r.domElement.setPointerCapture(e.pointerId); this.r.domElement.style.cursor = 'grabbing'; this.drag = { id, x: e.clientX, y: e.clientY, T: this.T, yaw: this.yaw, pitch: this.pitchA, moved: false, dp: this.audio.volume, gate: this.gate, off: 0, base: 0, a0: 0, dir: 1, sx: this.shift.x, sy: this.shift.y, px: e.clientX, py: e.clientY, cx: this.cam.position.x };
     if (id === 'arm') { this.stopAuto(); this.drag.off = this.deck.armR - (this.armPoint(e) ?? this.deck.armR); this.deck.grab(); }
     if (id === 'spin') this.drag.a0 = this.platterAngle(e) ?? 0; this.rig.hold(/^(start|rpm|cue|power)/.test(id) ? id : '');
   };
@@ -372,7 +378,7 @@ export class Stage {
   private wpp() { const c = this.cam, R = dimsOf(this.pressing!).far, v = new THREE.Vector3(0, HELD.y, HELD.z + (1.508 - R) * 2.6).sub(c.position); return 2 * v.dot(c.getWorldDirection(new THREE.Vector3())) * Math.tan(c.fov * Math.PI / 360) / this.el.clientHeight; }
   private onMove = (e: PointerEvent) => {
     if (this.empty && Math.hypot(e.clientX - this.empty[0], e.clientY - this.empty[1]) > 5) { this.tapDeck = false; this.tapRoom = ''; if (this.view !== 'free') this.setView('free'); }
-    const d = this.drag; if (!d) { if (e.pointerType === 'mouse' && !this.empty) { const id = this.pick(e), h = this.hot(id) ? id : ''; this.r.domElement.style.cursor = !h ? '' : /^(start|rpm|cue|power|store|mate|deck|lamp|shelf)/.test(h) ? 'pointer' : 'grab'; this.setHover(h, e.clientX, e.clientY); } return; }
+    const d = this.drag; if (!d) { if (e.pointerType === 'mouse' && !this.empty) { const id = this.pick(e), h = this.hot(id) ? id : ''; this.r.domElement.style.cursor = !h ? '' : /^(start|rpm|cue|power|store|mate|deck|lamp|shelf|wall)/.test(h) ? 'pointer' : 'grab'; this.setHover(h, e.clientX, e.clientY); } return; }
     const H = Math.min(this.el.clientHeight, this.el.clientWidth), dx = (e.clientX - d.x) / H, dy = (e.clientY - d.y) / H;
     if (d.id === 'spin') { const a = this.platterAngle(e); if (a !== null) { const k = a - d.a0; this.deck.push(Math.atan2(Math.sin(k), Math.cos(k))); d.a0 = a; } d.moved = true; return; }
     if (!d.moved && Math.hypot(dx, dy) * H > 6) {
@@ -391,16 +397,24 @@ export class Stage {
     else if (d.id === 'inner') {
       // 封套还在往墙边放：等它放好，再从手此刻的位置算起
       if (this.T < d.base) { this.Tgoal = d.base; d.x = e.clientX; return; }
-      const off = reach(dimsOf(this.pressing!).far), a = Math.min(1, Math.max(0, d.a0 + d.dir * (e.clientX - d.x) * this.wpp() / off)); this.T = this.Tgoal = d.base + Math.max(0.001, PULL * unease(a));
-      // 唱片整个出来了还没松手：接着就是拿着它走
-      if (a === 1 && d.base && d.dir > 0) { const sx = d.a0 < 1 ? off : 0; Object.assign(d, { id: 'disc', x: e.clientX, y: e.clientY, T: 2, sx, sy: 0 }); this.shift.set(sx, 0); this.Tgoal = 2; }
+      d.px = e.clientX; d.py = e.clientY; this.tug();
     }
-    else if (d.id === 'disc' && !this.deck.hand) { if (d.T > 2.5 && !this.needleClear) { this.say(L('针还在唱片上，先把唱臂移开', 'Move the arm off the record first')); this.drag = null; return; } // 手到哪唱片到哪；往下就是往唱盘上放
-      const v = d.T + dy * 1.9, k = this.wpp(); if (d.T > 2.5 && v < 2.97 && this.Tgoal === 3) this.goto(2); this.shift.set(d.sx + (e.clientX - d.x) * k, d.T > 2.5 ? Math.max(0, 2 - v) / 1.9 * H * k : d.sy - (e.clientY - d.y) * k); if (this.T >= 2 || d.T > 2.5) this.T = this.Tgoal = Math.min(3, Math.max(2, v)); }
+    else if (d.id === 'disc' && !this.deck.hand) { d.px = e.clientX; d.py = e.clientY; this.lug(); }
   };
+  /** 往外抽：抽出来的那个一直在手指底下。竖屏上镜头也跟着往右移，移了多少一并算进去 */
+  private tug() {
+    const d = this.drag!, off = reach(dimsOf(this.pressing!).far), a = Math.min(1, Math.max(0, d.a0 + d.dir * ((d.px - d.x) * this.wpp() + this.cam.position.x - d.cx) / off)); this.T = this.Tgoal = d.base + Math.max(0.001, PULL * unease(a));
+    // 唱片整个出来了还没松手：接着就是拿着它走
+    if (a === 1 && d.base && d.dir > 0) { const sx = d.a0 < 1 ? off : 0; Object.assign(d, { id: 'disc', x: d.px, y: d.py, T: 2, sx, sy: 0, cx: this.cam.position.x }); this.shift.set(sx, 0); this.Tgoal = 2; }
+  }
+  /** 拿着唱片走：手到哪唱片到哪；往下就是往唱盘上放 */
+  private lug() {
+    const d = this.drag!, H = Math.min(this.el.clientHeight, this.el.clientWidth), dy = (d.py - d.y) / H, k = this.wpp(), v = d.T + dy * 1.9; if (d.T > 2.5 && !this.needleClear) { this.say(L('针还在唱片上，先把唱臂移开', 'Move the arm off the record first')); this.drag = null; return; }
+    if (d.T > 2.5 && v < 2.97 && this.Tgoal === 3) this.goto(2); this.shift.set(d.sx + (d.px - d.x) * k + this.cam.position.x - d.cx, d.T > 2.5 ? Math.max(0, 2 - v) / 1.9 * H * k : d.sy - (d.py - d.y) * k); if (this.T >= 2 || d.T > 2.5) this.T = this.Tgoal = Math.min(3, Math.max(2, v));
+  }
   private onUp = () => {
     // 触屏上手指离开才算点击，浏览器这时才放行声音
-    this.unlock(); const d = this.drag; this.drag = null; this.empty = null; this.rig.hold(''); if (this.tapRoom === 'lamp') this.toggleLamp(); else if (this.tapRoom) this.onShelf?.(); this.tapRoom = ''; if (this.tapDeck) { this.tapDeck = false; this.stopAuto(); if (this.T < 2.5) this.goto(3); } this.ctl.enabled = this.view === 'free'; this.r.domElement.style.cursor = ''; if (!d) return; this.deck.touch(false);
+    this.unlock(); const d = this.drag; this.drag = null; this.empty = null; this.rig.hold(''); if (this.tapRoom === 'lamp') this.toggleLamp(); else if (this.tapRoom === 'shelf') this.onShelf?.(); else if (this.tapRoom) { const x = this.wall.item(this.tapRoom); if (x) this.onWall?.(x); } this.tapRoom = ''; if (this.tapDeck) { this.tapDeck = false; this.stopAuto(); if (this.T < 2.5) this.goto(3); } this.ctl.enabled = this.view === 'free'; this.r.domElement.style.cursor = ''; if (!d) return; this.deck.touch(false);
     if (this.deck.held) { if (d.moved) this.deck.release(); else { /* 光点一直是“下一步”：轮到唱臂时点一下也行，自己落到第一首，或者放完收回去 */ this.deck.held = false; const n = this.next(); if (n === 'arm' || n === 'lift') this.doNext(); else this.say(L('按住唱臂拖到唱片上，松手落针', 'Drag the arm over the record and let go')); } return; }
     if (d.id === 'spin') return;
     if (d.moved) {
@@ -499,6 +513,8 @@ export class Stage {
     this.gate += (this.gateGoal - this.gate) * (1 - Math.exp(-dt * 5)); if (this.drag?.id !== 'sleeve' || !this.drag.moved) { this.yaw += (this.yawGoal - this.yaw) * (1 - Math.exp(-dt * 7)); this.pitchA += (this.pitchGoal - this.pitchA) * (1 - Math.exp(-dt * 7)); }
     for (let left = dt; left > 0; left -= 1 / 60) this.deck.step(Math.min(left, 1 / 60));
     this.held = this.calm ? this.heldGoal : Math.min(1, Math.max(0, this.held + (this.heldGoal ? dt / 0.75 : -dt / 0.5)));
+    // 手指停着，镜头还在跟：手里的东西也要跟着手指
+    if (this.drag?.moved && this.drag.id === 'inner' && this.T >= this.drag.base) this.tug(); else if (this.drag?.moved && this.drag.id === 'disc' && !this.deck.hand && this.T < 2.1) this.lug();
     const settled = this.T >= 3 && this.flip === this.flipGoal && !!this.record; if (settled && !this.deck.groove && this.pressing && this.Tgoal === 3) this.seat(); if (was < 3 && this.T >= 3) this.audio.seat();
     if (!wasRest && this.deck.atRest) this.audio.rest(); if (wasCue !== this.deck.cueUp && !this.deck.held && this.T >= 3) this.audio.lever();
     // 内袋蹭着硬封套，唱片蹭着薄纸；抽出来以后就没声了
@@ -557,8 +573,8 @@ export class Stage {
   private camera(dt: number) {
     this.yieldTo(dt);
     const asp = this.cam.aspect, room = asp * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), g = this.camGoal, k = Math.min(1, Math.max(0, (this.T - 2.1) / 0.8)), wide = Math.min(3.7, Math.max(1, (asp < 1 ? 1.2 : 1.45) / asp, 1.2 / room, tall)), sm = THREE.MathUtils.smoothstep, 
-      // 窄屏上往外抽时让出右边一点地方，抽好了再靠近，不然手里的东西太小
-      pair = Math.max(this.gate, sm(this.T, 0, 0.5) * (1 - sm(this.T, 1.5, 2)) * (0.3 + 0.45 * sm(Math.abs(this.T - 1), 0, 0.35)));
+      // 窄屏上往外抽时让出右边一点地方，抽好了再靠近，不然手里的东西太小。竖屏（up）装不下并排两件：不退后，镜头跟着抽出来的那件走
+      up = (1 - sm(asp, 0.62, 0.95)), pair = Math.max(this.gate, (1 - 0.86 * up) * sm(this.T, 0, 0.5) * (1 - sm(this.T, 1.5, 2)) * (0.3 + 0.45 * sm(Math.abs(this.T - 1), 0, 0.35)));
     if (this.view === 'free') { if (this.roam) this.cam.position.copy(this.roam); this.ctl.update(); this.roam = this.cam.position.clone(); this.indoors(dt); return; } this.roam = null; this.aside.set(0, 0, 0); this.nearAge = 9;
     if (this.view === 'top') {
       // 上边让出按钮、下边让出曲名（开着面板时曲名在面板底下，不用让），唱机上的键不被压住。留声机的喇叭挡在正上方，改从喇叭底下斜着看
@@ -566,11 +582,14 @@ export class Stage {
       if (this.spec.id === 'horn') { g.t.set(0.3, 0.95, 0.2 + up); g.p.set(-1.7, 3.5, 4.5).multiplyScalar(far).add(g.t); } else { g.t.set(0.45, 1.2, 0.02 + up); g.p.set(0.45, 1.2 + 7.6 * far, 0.12 + up); }
     }
     else if (this.view === 'needle') { const p = this.rig.stylus.getWorldPosition(new THREE.Vector3()); g.t.copy(p).add(new THREE.Vector3(0, 0.03, 0)); g.p.copy(p).add(new THREE.Vector3(-0.9, 0.55, 1.75)); }
-    else { const held = new THREE.Vector3(0, HELD.y + 0.05, HELD.z), hp = new THREE.Vector3(0, 3.7, HELD.z + 7.6 * Math.max(1, 1.55 / room * (0.6 + 0.4 * pair), tall)), hi = this.hifi?.knob ? sm(room, 1.35, 2) : 0, /* 没有功放的桌面往右让一点，露出靠墙的封套 */ side = this.hifi?.knob ? 0 : sm(room, 1.2, 1.7), dt0 = new THREE.Vector3(0.5 - 1.15 * hi + 0.6 * side, 0.95 - 0.05 * hi, 0.1), far = wide * (1 + 0.16 * hi + 0.08 * side), dp = new THREE.Vector3(0.1 - 0.75 * hi + 0.5 * side, 1 + 4.5 * far, 0.1 + 6.1 * far); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k); }
+    else if (this.view === 'room') {
+      const { x, w, top } = this.wall.size, W = Math.max(w + 0.5, asp < 0.8 ? 5.6 : 12), lo = -1.1, H = Math.max(top, 4.4) + 0.3 - lo, h = this.span.y, free = Math.max(0.3, 1 - (2 * Math.abs(this.pad.y) + 235) / h), t17 = Math.tan(this.cam.fov * Math.PI / 360), d = Math.min(27, Math.max(H / 2 / (t17 * free), W / 2 / (t17 * room))), cy = lo + H / 2 - (this.pad.y > 8 ? 0 : 10) * 2 * t17 * d / h; g.t.set(x, cy, -1.2); g.p.set(x, cy + d * 0.13, -1.2 + d);
+    }
+    else { const pan = up * 0.7 * (1 - sm(this.T, 2.1, 2.7)) * (this.record?.position.x ?? 0), low = up * (1 - Math.min(1, Math.abs(this.pad.y) / (0.1 * this.span.y))), held = new THREE.Vector3(pan, HELD.y + 0.05, HELD.z), hp = new THREE.Vector3(pan, 3.7, HELD.z + 7.6 * Math.max(1, 1.55 / room * (0.6 + 0.4 * pair), tall)), hi = this.hifi?.knob ? sm(room, 1.35, 2) : 0, /* 没有功放的桌面往右让一点，露出靠墙的封套 */ side = this.hifi?.knob ? 0 : sm(room, 1.2, 1.7), /* 竖屏：唱机放低到曲名上面，机位也低一点，上半截让给墙上的收藏 */ drop = low * Math.min(0.2 * this.span.y, Math.max(0, this.span.y / 2 - 110 - 0.29 * this.span.x)) / this.span.y * 5.8 * wide, dt0 = new THREE.Vector3(0.5 - 1.15 * hi + 0.6 * side - 0.08 * up, 0.95 - 0.05 * hi + drop, 0.1), far = wide * (1 + 0.16 * hi + 0.08 * side), dp = new THREE.Vector3(0.1 - 0.75 * hi + 0.5 * side + 0.32 * up, 1 + (4.5 - 0.7 * low) * far, 0.1 + (6.1 + 0.5 * low) * far); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k); }
     const e = this.camInit && !this.calm ? 1 - Math.exp(-dt * 3.2) : 1; this.camInit = true; this.cam.position.lerp(g.p, e); this.ctl.target.lerp(g.t, e); this.cam.lookAt(this.ctl.target);
   }
   private span = new THREE.Vector2(1, 1);
-  private resize() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.span.set(w, h); this.r.setPixelRatio(location.search.includes('debug=fast') ? 0.4 : this.keen.ratio(devicePixelRatio, w, h)); this.r.setSize(w, h); this.cam.aspect = w / h; if (this.cam.view?.enabled) this.cam.setViewOffset(w, h, this.pad.x, this.pad.y, w, h); this.cam.updateProjectionMatrix(); }
+  private resize() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.span.set(w, h); this.r.setPixelRatio(location.search.includes('debug=fast') ? 0.4 : this.keen.ratio(devicePixelRatio, w, h)); this.r.setSize(w, h); this.cam.aspect = w / h; this.wall.shape(w < h * 0.8); if (this.cam.view?.enabled) this.cam.setViewOffset(w, h, this.pad.x, this.pad.y, w, h); this.cam.updateProjectionMatrix(); }
 
   // ---------- 状态 ----------
   subscribe(f: (s: StageState) => void) { this.subs.add(f); f(this.state()); return () => { this.subs.delete(f); }; }
@@ -579,5 +598,5 @@ export class Stage {
   state(): StageState {
     const d = this.deck, aim = this.audio.ahead(d); /* 手里捏着唱针挪来挪去时先不动它 */ if (!d.held) this.screen = this.T >= 2.98 && !!this.audio.tube && (aim < 0 ? this.screen : this.audio.viaTube(this.songs[aim])); return { T: this.T, busy: this.T !== this.Tgoal || this.flip !== this.flipGoal, auto: this.auto, sideIndex: this.side, disc: this.discIndex, gate: this.gateGoal > 0.5, gatefold: this.pressing?.packaging === 'gatefold', power: this.power, motor: d.motor, speed: d.speed, rpm: d.rpm, cueUp: d.cueUp, down: d.down, atRest: d.atRest, moving: !!d.job || d.held, overDisc: d.overDisc, spot: d.spot, plays: (d.groove?.bands ?? []).map(b => b.play), view: this.view, message: this.message, held: d.held, dark: this.darkGoal > 0, glow: this.pressing?.look.style === 'glow', table: this.spec, room: this.newPlace ?? this.place, arranging: !!this.newPlace, volume: this.audio.volume, hour: this.hourGoal, tube: !!this.audio.tube, screen: this.screen, waiting: this.audio.waiting, hush: this.hush, offer: this.choice(), clip: this.audio.heard(d), aim, more: !d.atRest && (this.after(aim) >= 0 || this.onward >= 0), staged: this.shownUp, buffering: this.audio.buffering, fetching: !!this.old };
   }
-  dispose() { this.dead = true; this.stopAuto(); cancelAnimationFrame(this.raf); this.back?.(); document.removeEventListener('visibilitychange', this.hide); this.ro.disconnect(); removeEventListener('keydown', this.stir); removeEventListener('pointerup', this.onUp); removeEventListener('pointercancel', this.onUp); this.audio.dispose(); this.ctl.dispose(); this.focus.dispose(); this.envRT?.dispose(); this.pm?.dispose(); disposeTree(this.env); disposeTree(this.scene); this.r.dispose(); this.r.domElement.remove(); }
+  dispose() { this.dead = true; this.stopAuto(); cancelAnimationFrame(this.raf); this.back?.(); document.removeEventListener('visibilitychange', this.hide); this.ro.disconnect(); removeEventListener('keydown', this.stir); removeEventListener('pointerup', this.onUp); removeEventListener('pointercancel', this.onUp); this.audio.dispose(); this.ctl.dispose(); this.focus.dispose(); this.envRT?.dispose(); this.pm?.dispose(); this.wall.dispose(); disposeTree(this.env); disposeTree(this.scene); this.r.dispose(); this.r.domElement.remove(); }
 }

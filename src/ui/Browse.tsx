@@ -1,14 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { matchPick, searchOnline, spareCovers } from '../catalog';
-import { addCovers, discogsQuery, type Entry, find, fold, GENRES, isBy, keep, loadAll, loadMore, state, useAll } from '../catalog/all';
+import { searchOnline, spareCovers } from '../catalog';
+import { addCovers, discogsQuery, type Entry, fold, GENRES, isBy, keep, loadAll, loadMore, state, useAll } from '../catalog/all';
 import { loadCovers } from '../catalog/apple';
 import { deepBy, deepMeta, findDeep, findSongs, type Song } from '../catalog/deep';
 import { discogsToken, listCovers } from '../catalog/discogs';
-import { joined, sounded, spelled } from '../catalog/near';
-import { matchOld, OLD_KINDS, oldRecords } from '../catalog/old';
+import { joined } from '../catalog/near';
+import { OLD_KINDS, oldRecords } from '../catalog/old';
 import { picks } from '../catalog/picks';
+import { type Fix, mend, merge } from '../catalog/seek';
 import type { Album } from '../catalog/types';
-import { inYears, split, tongues } from '../catalog/words';
+import { split, tongues } from '../catalog/words';
 import { useTitle } from './media';
 import { getLang, L, tr, useLang } from '../i18n';
 import { Shuffle } from 'lucide-react';
@@ -22,8 +23,6 @@ const TABS: Tab[] = ['all', 'picks', 'old', 15, 16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
 const SHORT: Partial<Record<number, [string, string]>> = { 15: ['华语', 'Chinese pop'], 16: ['日本', 'Japanese pop'], 4: ['灵魂乐', 'Soul'], 7: ['民谣', 'Folk'], 11: ['影视', 'Screen'] };
 const STEP = 48;
 const asked = new Set<string>(), short = (n: number) => new Intl.NumberFormat(getLang() === 'zh' ? 'zh-CN' : 'en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
-/** 换个写法再找：of 是打进去的字，to 是猜的写法。same：只差空格或标点，排在前面；also：字面上也搜到几张，一起列 */
-interface Fix { of: string; to: string; same: boolean; also: boolean; /** 是拼音认出来的 */ han: boolean; rows: Entry[] }
 /** 看完一张退回来，还是原来的列表 */
 const blank = (q: string) => ({ tab: 'all' as Tab, q, dec: '', n: STEP, pk: [] as Album[], more: [] as Album[], deep: [] as Entry[], tunes: { of: '', l: [] as Song[] }, fix: undefined as Fix | undefined, old: [] as Album[], kind: '' }), memos = new Map<string, ReturnType<typeof blank>>();
 /** who：从唱片上点了艺人名字来的，列出他的唱片；改了搜索框里的字就是平常的搜索 */
@@ -50,10 +49,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
   const known = async (id: number) => {
     // 歌曲排在唱片上面，两样都有了才一起露出来，免得把正在看的往下推
     const songs = by ? Promise.resolve([]) : findSongs(text).catch(() => []), show = async (part: Entry[]) => { const l = await songs; if (id !== run.current) return; setTunes({ of: text, l }); if (part.length) setDeep(part); };
-    const rows = await deeper(text, l => void show(l)); await show(rows); await loadAll(deepMeta()); if (id !== run.current || by) return rows; const near = joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), said = near || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
-      // 拼错了又碰巧搜到几张冷门的（micheal jackson、madona）：没有艺人叫这个，改对了又正好是一位有名的，也列出来
-      typo = near || said || hot.length > 3 || rows.filter(e => isBy(e.a, text)).length > 3 ? '' : spelled(state.list, text), to = near || said || (!found || state.list.slice(0, 6000).some(e => e.a.artist === typo) ? typo : ''), more = to ? await deeper(to) : [];
-    if (id === run.current) setFix(to ? { of: text, to, same: !!near, also: !near && found > 0, han: !!said, rows: more } : undefined); return rows;
+    const rows = await deeper(text, l => void show(l)); await show(rows); await loadAll(deepMeta()); if (id !== run.current || by) return rows; const f = await mend(text, rows, pk, t => deeper(t)); if (id === run.current) setFix(f); return rows;
   };
   const online = async () => { clearTimeout(timer.current); const id = ++run.current; if (text.length < 2 && !/[^\x00-\x7f]/.test(text)) return; setNet('busy'); const rows = await known(id); if (id !== run.current) return; setDeep(rows);
     // 打的正好是一位艺人的名字，前面这些又没列完：把他其余的唱片接在后面
@@ -64,10 +60,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
   const { list, guess } = useMemo(() => {
     const mine = new Map(pk.map(a => [a.id, a])), rest = (l: Album[]) => l.filter(a => !mine.has(a.id)); let l: Album[], guess = false;
     if (by) { const ids = new Set<string | undefined>(); l = [...pk.filter(a => isBy(a, text)), ...all.list.filter(e => isBy(e.a, text)).map(e => e.a), ...deep.map(e => e.a), ...[...more, ...old].filter(a => isBy(a, text))].map(a => mine.get(a.id) ?? a).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); }
-    else if (text) {
-      const look = (t: string, d: Entry[]) => find(all.list, t, d).map(x => mine.get(x.id) ?? x), { years } = split(text), f = fix?.of === text ? fix : undefined, near = f ? look(f.to, f.rows) : [], words = fold(text).split(' ').filter(Boolean), ids = new Set<string | undefined>();
-      const got = [...f?.same ? near : [], ...pk.filter(x => matchPick(x, text)), ...look(text, deep), ...more.filter(x => inYears(years, fold(x.title), x.year)), ...words.length ? old.filter(x => matchOld(x, words)) : []]; l = (f?.also ? got.filter(x => isBy(x, text)).length > (f.han ? 3 : 0) ? [...got, ...near] : [...near, ...got] : got.length ? got : near).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); guess = !!f && !got.length && !!near.length;
-    }
+    else if (text) ({ list: l, guess } = merge(text, { pk, all: all.list, deep, more, old, fix }));
     else if (tab === 'picks') l = pk; else if (tab === 'old') return { list: kind ? old.filter(a => a.genre === kind) : old, guess }; else if (tab === 'all') l = [...pk, ...rest(all.list.map(e => e.a))]; else l = all.list.filter(e => e.bits >> tab & 1).map(e => mine.get(e.a.id) ?? e.a);
     return { list: dec ? l.filter(a => dec === '1950' ? a.year && +a.year < 1960 : +a.year >= +dec && +a.year < +dec + 10) : l, guess };
   }, [text, tab, dec, pk, all, more, deep, fix, old, kind]);

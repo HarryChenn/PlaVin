@@ -18,6 +18,7 @@ You work directly on the record and the turntable:
 
 - Drag the cover, inner sleeve or record and it follows your hand. Tap the record to flip it.
 - Press the keys on the turntable to start it or change speed, drag the tonearm to drop the needle, and drag the amplifier knob to set the volume.
+- Records you save with the heart go up on the wall behind the turntable. Tap one there to play it, or open the record shelf and search.
 - To sit back and watch, press play at the bottom left. It goes from the sleeve to the needle drop by itself, then flips sides and changes discs in a set.
 
 The keyboard works too:
@@ -45,6 +46,8 @@ The keyboard works too:
 3. A 30-second preview from Apple Music.
 
 "Full songs" on the home page also has 4,000 78s from before mid-1925. Their recordings come from the [Internet Archive](https://archive.org/details/georgeblood) and play in full without YouTube.
+
+![Eight saved records on the wall above a turntable, amplifier and speakers](docs/wall.jpg)
 
 **Rooms and turntables.** Four rooms and six turntables, in any combination. Daylight follows your local time, except in Late night, where it is always evening.
 

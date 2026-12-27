@@ -30,12 +30,19 @@ export const inkOn = (bg: string, pal: string[]) => { const x = [...pal].sort((a
 
 let sheet = false;
 /** 网页里老唱片纸套用的牛皮纸，全站一张，挂在 --kraft 上 */
-export function kraftSheet() {
-  if (sheet) return; sheet = true; const N = 480, [c, g] = canvas(N), R = rng('kraft'); g.fillStyle = '#c8ab7e'; g.fillRect(0, 0, N, N);
+export function kraftSheet() { if (sheet) return; sheet = true; kraft(480).toBlob(b => { if (b) document.documentElement.style.setProperty('--kraft', `url(${URL.createObjectURL(b)})`); }, 'image/jpeg', 0.85); }
+function kraft(N: number) {
+  const [c, g] = canvas(N), R = rng('kraft'); g.fillStyle = '#c8ab7e'; g.fillRect(0, 0, N, N);
   for (let i = 0; i < 2600; i++) { const x = R() * N, y = R() * N, a = R() * 7, l = 2 + R() * 7; g.strokeStyle = R() < 0.5 ? `rgba(255,255,255,${0.09 * R()})` : `rgba(60,40,20,${0.1 * R()})`; g.lineWidth = 0.5 + R() * 0.7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
   const e = g.createRadialGradient(N / 2, N / 2, N * 0.36, N / 2, N / 2, N * 0.72); e.addColorStop(0, 'rgba(120,80,30,0)'); e.addColorStop(1, 'rgba(110,70,25,.24)'); g.fillStyle = e; g.fillRect(0, 0, N, N);
   for (const [w, k] of [[9, 0.035], [4, 0.05], [1.2, 0.08]]) { g.strokeStyle = `rgba(70,45,20,${k})`; g.lineWidth = w; g.beginPath(); g.arc(N / 2, N / 2, N * 0.482, 0, 7); g.stroke(); }
-  c.toBlob(b => { if (b) document.documentElement.style.setProperty('--kraft', `url(${URL.createObjectURL(b)})`); }, 'image/jpeg', 0.85);
+  return c;
+}
+/** 老唱片的纸套：中间开孔，露出标芯的照片 */
+export function drawBag(g: Ctx, N: number, label?: HTMLImageElement) {
+  g.drawImage(kraft(480), 0, 0, N, N); const c = N / 2, r = N * 0.215; g.save(); g.beginPath(); g.arc(c, c, r, 0, 7); g.clip(); g.fillStyle = '#1a1918'; g.fillRect(0, 0, N, N);
+  if (label) { const k = Math.min(label.naturalWidth, label.naturalHeight), d = r * 2.32; g.drawImage(label, (label.naturalWidth - k) / 2, (label.naturalHeight - k) / 2, k, k, c - d / 2, c - d / 2, d, d); }
+  g.lineWidth = N * 0.012; g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(c, c + N * 0.003, r, 0, 7); g.stroke(); g.restore();
 }
 
 /** 没有封面图时的占位：纯排版，不假装是真封面。inside 是折门内页，只留底色。坐标系 1000×1000 */

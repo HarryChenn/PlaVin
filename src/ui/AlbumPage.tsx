@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, Heart, MonitorPlay, Play } from 'lucide-react';
-import { getAlbum, getPressing, peekAlbum, type Source } from '../catalog';
+import { byYear, getAlbum, getPressing, peekAlbum, type Source } from '../catalog';
 import { loadCovers } from '../catalog/apple';
 import { deepSpot, deepVideos } from '../catalog/deep';
 import { withLinks } from '../catalog/linked';
@@ -63,7 +63,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
   useEffect(() => { let on = true; setBusy(true); setErr(''); getAlbum(src, id, true).then(x => { if (on) { setA(x); setBusy(false); } }, e => { if (on) { setErr(errText(e)); setBusy(false); } }); return () => { on = false; }; }, [src, id, again]);
   useOnline(!!err || !!bad, () => setAgain(n => n + 1));
   const choose = (p: string) => { setSel(p); settle(`#/album/${src}/${encodeURIComponent(id)}/${encodeURIComponent(p)}`); };
-  const rows = useMemo(() => (a?.pressings ?? []).filter(p => !land || p.country === land).sort((x, y) => (x.year || '9999').localeCompare(y.year || '9999')), [a, land, tick]);
+  const rows = useMemo(() => byYear(a?.pressings ?? []).filter(p => !land || p.country === land), [a, land, tick]);
   const picked = a?.pressings.find(p => p.id === sel) ?? rows.find(p => p.id === a?.star) ?? rows[0], want = !busy && picked && !picked.sides.length ? picked.id : '';
   // 哪几首有整首的视频，和版本资料存在一起
   const [find, setFind] = useState<{ id: string; f: Find; spot?: Spot }>(); useEffect(() => { let on = true; Promise.all([src === 'discogs' || src === 'picks' ? deepVideos(id).catch(() => undefined) : undefined, place.song ? deepSpot(id, place.song) : undefined]).then(([f, spot]) => { if (on) setFind({ id, f: withLinks(`${src}/${id}`, f), spot }); }, () => {}); return () => { on = false; }; }, [src, id]); const vids = find?.id === id ? find.f : undefined, spot = find?.id === id ? find.spot : undefined;

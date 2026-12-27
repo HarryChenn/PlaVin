@@ -1,0 +1,39 @@
+import { type Entry, find, fold, isBy, keep, loadAll, state } from './all';
+import { deepMeta, findDeep, findSongs, type Song } from './deep';
+import { matchPick, searchOnline } from './index';
+import { joined, sounded, spelled } from './near';
+import { matchOld, oldRecords } from './old';
+import { picks } from './picks';
+import type { Album } from './types';
+import { inYears, split } from './words';
+// 搜索的规则：首页和唱机页的唱片柜用同一套
+
+/** 换个写法再找：of 是打进去的字，to 是猜的写法。same：只差空格或标点，排在前面；also：字面上也搜到几张，一起列 */
+export interface Fix { of: string; to: string; same: boolean; also: boolean; /** 是拼音认出来的 */ han: boolean; rows: Entry[] }
+/** 手里有的几份名单 */
+export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]; old: Album[]; fix?: Fix }
+
+/** 看看打的字是不是换个写法更对。rows 是照原样搜到的 */
+export async function mend(text: string, rows: Entry[], pk: Album[], deeper: (t: string) => Promise<Entry[]>): Promise<Fix | undefined> {
+  const near = joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), said = near || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
+    // 拼错了又碰巧搜到几张冷门的（micheal jackson、madona）：没有艺人叫这个，改对了又正好是一位有名的，也列出来
+    typo = near || said || hot.length > 3 || rows.filter(e => isBy(e.a, text)).length > 3 ? '' : spelled(state.list, text), to = near || said || (!found || state.list.slice(0, 6000).some(e => e.a.artist === typo) ? typo : ''), more = to ? await deeper(to) : [];
+  return to ? { of: text, to, same: !!near, also: !near && found > 0, han: !!said, rows: more } : undefined;
+}
+/** 几份名单并成一份，同一张只列一次。guess：照原样一张都没有，列的是猜的写法 */
+export function merge(text: string, { pk, all, deep, more, old, fix }: Piles): { list: Album[]; guess: boolean } {
+  const mine = new Map(pk.map(a => [a.id, a])), look = (t: string, d: Entry[]) => find(all, t, d).map(x => mine.get(x.id) ?? x), { years } = split(text), f = fix?.of === text ? fix : undefined, near = f ? look(f.to, f.rows) : [], words = fold(text).split(' ').filter(Boolean), ids = new Set<string | undefined>();
+  const got = [...f?.same ? near : [], ...pk.filter(x => matchPick(x, text)), ...look(text, deep), ...more.filter(x => inYears(years, fold(x.title), x.year)), ...words.length ? old.filter(x => matchOld(x, words)) : []];
+  const list = (f?.also ? got.filter(x => isBy(x, text)).length > (f.han ? 3 : 0) ? [...got, ...near] : [...near, ...got] : got.length ? got : near).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); return { list, guess: !!f && !got.length && !!near.length };
+}
+
+export interface Found { of: string; list: Album[]; songs: Song[]; fix?: Fix; guess: boolean; /** 都找过了 */ done: boolean }
+/** 唱片柜里的搜索：有多少先给多少，live 变成假就停。自己的名单里一张都没有时，才去网上的数据库问 */
+export async function searchAll(text: string, put: (f: Found) => void, live: () => boolean): Promise<void> {
+  const p: Piles = { pk: [], all: [], deep: [], more: [], old: [] }, meta = deepMeta(), tunes = findSongs(text).catch(() => []); let songs: Song[] = [], n = 0;
+  const show = (done = false) => { if (!live()) return; const { list, guess } = merge(text, { ...p, all: state.list }); n = list.length; if (n || songs.length || done) put({ of: text, list, songs, fix: p.fix, guess, done }); };
+  const rows = findDeep(text, undefined, l => { p.deep = keep(l); void tunes.then(() => show()); }).then(keep).catch(() => []), old = text.length > 1 ? oldRecords().then(l => { p.old = l; }, () => {}) : undefined;
+  [p.pk, songs] = await Promise.all([picks(), tunes]); show(); p.deep = await rows; show(); await Promise.all([loadAll(meta).catch(() => {}), old]); if (!live()) return;
+  p.fix = await mend(text, p.deep, p.pk, async t => keep(await findDeep(t).catch(() => []))).catch(() => undefined); show(); if (n || !live() || text.length < 2 && !/[^\x00-\x7f]/.test(text)) return show(true);
+  await searchOnline(text, l => { p.more = l; show(); return live(); }, p.deep).catch(() => {}); show(true);
+}
