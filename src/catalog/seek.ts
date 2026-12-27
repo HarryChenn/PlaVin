@@ -15,6 +15,11 @@ export interface Fix { of: string; to: string; same: boolean; also: boolean; /**
 /** 手里有的几份名单 */
 export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]; old: Album[]; fix?: Fix }
 
+/** 按歌名找；打的是中文译名就连原名一起找，两边都有的（挪威的森林）先列照原样搜到的 */
+export async function findTunes(text: string): Promise<Song[]> {
+  const to = nicked(text), [a, b] = await Promise.all([findSongs(text), to ? findSongs(to) : []]); return [...b.length ? a.slice(0, 3) : a, ...b.filter(x => !a.some(y => y.a.id === x.a.id && y.title === x.title))].slice(0, 6);
+}
+
 /** 按名字到分片里找，每到一批交给 put */
 type Deeper = (t: string, put?: (l: Entry[]) => void) => Promise<Entry[]>;
 /** 打的是拼音就不用等整份名单：分片里没几张时马上去认，认出来先列，到一批列一批 */
@@ -40,7 +45,7 @@ export const ready = () => { if (getLang() === 'zh') warm(); void picks(); void 
 export interface Found { of: string; list: Album[]; songs: Song[]; fix?: Fix; guess: boolean; /** 都找过了 */ done: boolean }
 /** 唱片柜里的搜索：有多少先给多少，live 变成假就停。自己的名单里一张都没有时，才去网上的数据库问 */
 export async function searchAll(text: string, put: (f: Found) => void, live: () => boolean): Promise<void> {
-  const p: Piles = { pk: [], all: [], deep: [], more: [], old: [] }, meta = deepMeta(), tunes = findSongs(text).catch(() => []); let songs: Song[] = [], n = 0;
+  const p: Piles = { pk: [], all: [], deep: [], more: [], old: [] }, meta = deepMeta(), tunes = findTunes(text).catch(() => []); let songs: Song[] = [], n = 0;
   const show = (done = false) => { if (!live()) return; const { list, guess } = merge(text, { ...p, all: state.list }); n = list.length; if (n || songs.length || done) put({ of: text, list, songs, fix: p.fix, guess, done }); };
   const rows = findDeep(text, undefined, l => { p.deep = keep(l); void tunes.then(() => show()); }).then(keep).catch(() => []), old = text.length > 1 ? oldRecords().then(l => { p.old = l; }, () => {}) : undefined;
   const deeper: Deeper = async (t, put) => keep(await findDeep(t, undefined, put && (l => put(keep(l)))).catch(() => [])); let sure = false;

@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { searchOnline, spareCovers } from '../catalog';
 import { addCovers, discogsQuery, type Entry, fold, GENRES, isBy, keep, loadAll, loadMore, state, useAll } from '../catalog/all';
 import { loadCovers } from '../catalog/apple';
-import { deepBy, deepMeta, findDeep, findSongs, type Song } from '../catalog/deep';
+import { deepBy, deepMeta, findDeep, type Song } from '../catalog/deep';
 import { discogsToken, listCovers } from '../catalog/discogs';
 import { joined } from '../catalog/near';
 import { OLD_KINDS, oldRecords } from '../catalog/old';
 import { picks } from '../catalog/picks';
-import { type Fix, heard, mend, merge, ready } from '../catalog/seek';
+import { findTunes, type Fix, heard, mend, merge, ready } from '../catalog/seek';
 import type { Album } from '../catalog/types';
 import { split, tongues } from '../catalog/words';
 import { useTitle } from './media';
@@ -49,7 +49,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
   };
   const known = async (id: number) => {
     // 歌曲排在唱片上面，两样都有了才一起露出来，免得把正在看的往下推
-    const songs = by ? Promise.resolve([]) : findSongs(text).catch(() => []), show = async (part: Entry[]) => { const l = await songs; if (id !== run.current) return; setTunes({ of: text, l }); if (part.length) setDeep(part); };
+    const songs = by ? Promise.resolve([]) : findTunes(text).catch(() => []), show = async (part: Entry[]) => { const l = await songs; if (id !== run.current) return; setTunes({ of: text, l }); if (part.length) setDeep(part); };
     const rows = await deeper(text, l => void show(l)); await show(rows); let sure = false; if (!by) void heard(text, rows, deeper, f => { if (!sure && id === run.current) setFix(f); }).catch(() => {}); await loadAll(deepMeta()); if (id !== run.current || by) return rows; const f = await mend(text, rows, pk, deeper); sure = true; if (id === run.current) setFix(f); return rows;
   };
   const online = async () => { clearTimeout(timer.current); const id = ++run.current; if (text.length < 2 && !/[^\x00-\x7f]/.test(text)) return; setNet('busy'); const rows = await known(id); if (id !== run.current) return; setDeep(rows);

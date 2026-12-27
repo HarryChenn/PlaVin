@@ -15,7 +15,7 @@ test('名字就叫乐队名、或者“无题”的专辑，按大家叫惯的�
 });
 test('外国艺人、作曲家、名盘和电影的中文名换成原名', () => {
   expect(['枪花', '鲍勃·迪伦', '披头士', '甲壳虫乐队', '齊柏林飛船', '月之暗面', '加州旅馆', '老鹰乐队 加州旅馆', '披头士白色专辑', '平克·弗洛伊德的迷墙'].map(nicked)).toEqual(["Guns N' Roses", 'Bob Dylan', 'The Beatles', 'The Beatles', 'Led Zeppelin', 'The Dark Side Of The Moon', 'Hotel California', 'Eagles Hotel California', 'The Beatles White Album', 'Pink Floyd The Wall']);
-  expect(['巴赫 大提琴', '贝多芬第九交响曲', '哥德堡变奏曲', '马友友 巴赫', '银翼杀手 原声', '枪花 1987', '拉赫玛尼诺夫第2号钢琴协奏曲'].map(nicked)).toEqual(['Bach Cello', 'Beethoven Symphony 9', 'Goldberg Variations', 'Yo-Yo Ma Bach', 'Blade Runner Soundtrack', "Guns N' Roses 1987", 'Rachmaninoff Piano Concerto 2']);
+  expect(['巴赫 大提琴', '贝多芬第九交响曲', '哥德堡变奏曲', '马友友 巴赫', '银翼杀手 原声', '枪花 1987', '拉赫玛尼诺夫第2号钢琴协奏曲', '卡朋特 昨日重现'].map(nicked)).toEqual(['Bach Cello', 'Beethoven Symphony 9', 'Goldberg Variations', 'Yo-Yo Ma Bach', 'Blade Runner Soundtrack', "Guns N' Roses 1987", 'Rachmaninoff Piano Concerto 2', 'Carpenters Yesterday Once More']);
   // 中文唱片照原样搜
   expect(['邓丽君', '滚石', '夜曲', '四季', '精选', 'beatles', '王菲 红豆', '罗大佑 之乎者也'].map(nicked).join('')).toBe('');
 });
