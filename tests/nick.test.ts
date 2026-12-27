@@ -16,13 +16,14 @@ test('名字就叫乐队名、或者“无题”的专辑，按大家叫惯的�
 test('外国艺人、作曲家、名盘和电影的中文名换成原名', () => {
   expect(['枪花', '鲍勃·迪伦', '披头士', '甲壳虫乐队', '齊柏林飛船', '月之暗面', '加州旅馆', '老鹰乐队 加州旅馆', '披头士白色专辑', '平克·弗洛伊德的迷墙'].map(nicked)).toEqual(["Guns N' Roses", 'Bob Dylan', 'The Beatles', 'The Beatles', 'Led Zeppelin', 'The Dark Side Of The Moon', 'Hotel California', 'Eagles Hotel California', 'The Beatles White Album', 'Pink Floyd The Wall']);
   expect(['巴赫 大提琴', '贝多芬第九交响曲', '哥德堡变奏曲', '马友友 巴赫', '银翼杀手 原声', '枪花 1987', '拉赫玛尼诺夫第2号钢琴协奏曲', '卡朋特 昨日重现'].map(nicked)).toEqual(['Bach Cello', 'Beethoven Symphony 9', 'Goldberg Variations', 'Yo-Yo Ma Bach', 'Blade Runner Soundtrack', "Guns N' Roses 1987", 'Rachmaninoff Piano Concerto 2', 'Carpenters Yesterday Once More']);
+  expect(['卡拉扬 命运交响曲', '古尔德 哥德堡变奏曲', '波利尼 肖邦 练习曲', '悲怆奏鸣曲', '悲怆交响曲', '自新大陆', '三大男高音', '杜普蕾', '小克莱伯 贝多芬'].map(nicked)).toEqual(['Karajan Beethoven Symphony 5', 'Glenn Gould Goldberg Variations', 'Pollini Chopin Études', 'Beethoven Pathetique', 'Tchaikovsky Symphony 6', 'Dvořák Symphony 9', 'Carreras Domingo Pavarotti', 'Jacqueline Du Pré', 'Carlos Kleiber Beethoven']);
   // 中文唱片照原样搜
   expect(['邓丽君', '滚石', '夜曲', '四季', '精选', 'beatles', '王菲 红豆', '罗大佑 之乎者也'].map(nicked).join('')).toBe('');
 });
 test('换成的原名在目录里真的有', async () => {
   const src = readFileSync('src/catalog/nick.ts', 'utf8'), names = [...src.matchAll(/const (?:WHO|COMPOSERS|TITLES) = `([^`]*)`/g)].flatMap(m => m[1].split(/[|\n]/)).map(x => x.replace(/:[^:]*$/, '')), more = (JSON.parse(readFileSync('public/catalog/more.json', 'utf8')) as Row[]).map(toEntry), l = [...all, ...more];
-  expect(names.length).toBeGreaterThan(250); // 西城男孩出过黑胶，但不在这份热门目录里，在整份名单里
-  expect(names.filter(x => !find(l, x).length)).toEqual(['Westlife']);
+  expect(names.length).toBeGreaterThan(250); // 这几个出过黑胶，但不在这份热门目录里，在整份名单里
+  expect(names.filter(x => !find(l, x).length)).toEqual(['Westlife', 'Celibidache', 'Schubert Winterreise']);
 });
 test('打半个名字、倒着打、打缩写，也先出最可能要的那张', () => {
   for (const [q, who] of [['hendrix', /Hendrix/], ['marley', /^Bob Marley/], ['floyd', /^Pink Floyd/], ['stones', /Rolling Stones/], ['zeppelin', /^Led Zeppelin/]] as const) expect(first(q)).toMatch(who);

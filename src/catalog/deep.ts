@@ -3,7 +3,7 @@ import { own } from '../again';
 import { type Entry, fold, isBy, peekRow, toEntry, type Row } from './all';
 import { fromDump } from './discogs';
 import { STYLES } from './styles';
-import { binOf, Bytes, codeOf, codesOf, inYears, keyOf, loose, rawsOf, slotOf, split, tongues, wordsOf } from './words';
+import { binOf, Bytes, codeOf, codesOf, formsOf, inYears, keyOf, loose, rawsOf, slotOf, split, tongues, wordsOf } from './words';
 // 目录以外的唱片：名单切成小块放在 find/ 里（tools/pack-find.mjs 生成），搜到哪个词才取哪一块，不用登录。
 interface Meta { rows: number; total: number; per: number; bins: number; ids: number; /** 版本和曲目分成几个文件，没有就是没打包 */ albums?: number }
 /** 一个词出现在哪些张里；part 表示太常见，只存了最热门的一部分 */
@@ -19,8 +19,8 @@ export const deepMeta = (at = '') => once(at + 'meta', async () => { const r = a
 const rows = (m: Meta, n: number, at = '') => once(at + 'r' + n, async () => { let who = ''; return ((await (await open(`${at}r/${n}`))?.text()) ?? '').split('\n').map(l => { const [id, title, a, y, bits, mb, kind] = l.split('\t'); who = a || who; const e = toEntry([+id || 0, title, who, +y || 0, parseInt(bits, 36), mb] as Row); if (id[0] === 'r') { e.a.id = id; e.a.link = `https://www.discogs.com/release/${id.slice(1)}`; } if (kind === 's' || kind === 'e') e.a.kind = kind; return e; }); });
 const row = async (m: Meta, i: number, at = '') => (await rows(m, Math.floor(i / m.per), at))[i % m.per];
 
-async function hits(m: Meta, w: string, dir = ''): Promise<Hits> {
-  const [l, ...more] = await Promise.all(rawsOf(w).map(x => listOf(m, x, dir))); if (!more.length) return l;
+async function hits(m: Meta, w: string | string[], dir = ''): Promise<Hits> {
+  const [l, ...more] = await Promise.all([w].flat().flatMap(rawsOf).map(x => listOf(m, x, dir))); if (!more.length) return l;
   const at = new Map(l.at); for (const x of more) for (const [i, v] of x.at) at.set(i, Math.max(at.get(i) ?? 0, v)); return { at, part: [l, ...more].some(x => x.part) };
 }
 async function listOf(m: Meta, w: string, dir: string): Promise<Hits> {
@@ -33,7 +33,7 @@ async function listOf(m: Meta, w: string, dir: string): Promise<Hits> {
 /** 按名字搜，热门的在前；艺人名对上的比专辑名对上的靠前。名字分批取，每到一批就把目前有的交给 put，后来的只接在后面 */
 export async function findDeep(q: string, max = 160, put?: (l: Entry[]) => void): Promise<Entry[]> {
   const s = split(q), years = s.name ? s.years : [], words = wordsOf(fold(s.name || q)), m = words.length ? await deepMeta() : undefined; if (!m) return [];
-  const lists = await Promise.all(words.map(w => hits(m, w))); if (lists.some(l => !l.at.size)) return [];
+  const forms = formsOf(words), lists = await Promise.all(forms.map(w => hits(m, w))); if (lists.some(l => !l.at.size)) return [];
   // 太常见的词名单不全，只用来排序，取到名字以后再核对；在名单里找到的不用核对，那也可能是艺人的另一种写法
   const full = lists.filter(l => !l.part), use = [...full.length ? full : lists].sort((a, b) => a.at.size - b.at.size), found: [number, number][] = [];
   for (const i of use[0].at.keys()) if (use.every(l => l.at.has(i))) { let pop = 0, who = 0, exact = 0; for (const l of lists) { const v = l.at.get(i); if (v === undefined) continue; pop = Math.max(pop, v >> 2); who += v >> 1 & 1; exact += v & 1; } found.push([i, pop + who / lists.length * 5 + exact / lists.length * 4]); }
@@ -43,7 +43,7 @@ export async function findDeep(q: string, max = 160, put?: (l: Entry[]) => void)
     const some = found.slice(k, end); some.forEach(([i]) => asked.add(Math.floor(i / m.per)));
     // 下一批和这一批一起上路，不用等这一批看完
     if (asked.size < 36) for (const [i] of found.slice(end, end === 12 ? 24 : end + 24)) void row(m, i).catch(() => {});
-    for (const [k, e] of (await Promise.all(some.map(([i]) => row(m, i)))).entries()) { if (!e) continue; const doubt = words.filter((_, w) => !lists[w].at.has(some[k][0])); if (years.length && !inYears(years, e.key ||= fold(`${e.a.artist} ${e.a.title}`), e.a.year)) continue; if (doubt.length) { const have = wordsOf(e.key ||= fold(`${e.a.artist} ${e.a.title}`)); if (!doubt.every(w => have.some(h => h === w || loose(w) && h.startsWith(w)))) continue; } out.push(e); }
+    for (const [k, e] of (await Promise.all(some.map(([i]) => row(m, i)))).entries()) { if (!e) continue; const doubt = forms.filter((_, w) => !lists[w].at.has(some[k][0])); if (years.length && !inYears(years, e.key ||= fold(`${e.a.artist} ${e.a.title}`), e.a.year)) continue; if (doubt.length) { const have = wordsOf(e.key ||= fold(`${e.a.artist} ${e.a.title}`)); if (!doubt.every(f => f.some(w => have.some(h => h === w || loose(w) && h.startsWith(w))))) continue; } out.push(e); }
     if (out.length && end < found.length) put?.(out.slice(0, max));
   }
   return out.slice(0, max);

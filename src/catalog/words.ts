@@ -7,6 +7,11 @@ export const folder = (t2s: string, also = '') => { const m = new Map<string, st
 export const ALSO = '妳你邨村迴回廻回甦苏軽轻蛍萤髪发予预歳岁姉姐姊姐牠它';
 /** 一个词在索引里可能是哪几种写法 */
 export function rawsOf(w: string): string[] { let out = ['']; for (const c of w) { const l = [c]; for (let i = 1; i < ALSO.length; i += 2) if (ALSO[i] === c) l.push(ALSO[i - 1]); out = out.flatMap(x => l.map(y => x + y)); } return out; }
+// 古典唱片常照发行地的语言登记：Karajan 的贝多芬是“9 Symphonien”“IX. Symphonie”，钢琴协奏曲是“Klavierkonzert”。写的是开头几个字母
+const KIN: [RegExp, string[]][] = [[/^(symphon(y|ie|ies|ien)|sinfoni(a|e|en))$/, ['symphon', 'sinfon']], [/^(concert(o|os|i)|konzerte?)$/, ['concerto', 'concerti', 'konzert', 'klavierkonzert', 'violinkonzert', 'cellokonzert']], [/^sonat(a|as|e|en)$/, ['sonat', 'klaviersonat', 'violinsonat']], [/^(quartett?s?|quatuor)$/, ['quartet', 'streichquartett', 'quatuor']]],
+  BESIDE: Record<string, string[]> = { piano: ['piano', 'klavier'], violin: ['violin', 'violon'], cello: ['cello', 'violoncel'], string: ['string', 'streich'], ...Object.fromEntries(['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix'].map((r, i) => [i + 1, [String(i + 1), r]])) };
+/** 一个词还能怎么写：曲体、独奏乐器和第几号。没有提到曲体的，照原样 */
+export function formsOf(words: string[]): string[][] { const at = words.map(w => KIN.find(k => k[0].test(w))?.[1]), any = at.some(Boolean); return words.map((w, i) => at[i] ?? (any ? BESIDE[w] : undefined) ?? [w]); }
 const RUN = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}ー々]+|[^\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}ー々 ]+/gu, CJK = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}ー々]/u;
 /** 切词：西文按空格，中日韩文每两个字一组（单独一个字就是它自己）。s 要先 fold */
 export function wordsOf(s: string): string[] { const out = new Set<string>(); for (const r of s.match(RUN) ?? []) { const c = [...r]; if (!CJK.test(r) || c.length === 1) out.add(r); else for (let i = 0; i + 1 < c.length; i++) out.add(c[i] + c[i + 1]); } return [...out]; }
@@ -14,6 +19,11 @@ export function wordsOf(s: string): string[] { const out = new Set<string>(); fo
 export function binOf(w: string, bins: number) { const c = [...w], k = CJK.test(c[0]) ? c[0] : c.slice(0, 3).join(''); let h = 2166136261; for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 16777619); return (h ^ h >>> 15) >>> 0 & bins - 1; }
 /** 西文三个字母起按开头搜，中日韩文一个字起 */
 export const loose = (w: string) => CJK.test(w) ? [...w].length === 1 : w.length > 2;
+/** 一个流派里怎么排。Discogs 给一张唱片标好几个流派，只沾一点边的热门流行会占满前几排：标得越杂，按越靠后算。list 是按热门排的，g 是流派在 GENRES 里的位置；华语、日本（15、16）按地区分，照原来的次序 */
+export function kindFirst<T>(list: T[], g: number, bitsOf: (x: T) => number): T[] {
+  const l: [number, T][] = []; list.forEach((x, i) => { const b = bitsOf(x); if (!(b >> g & 1)) return; let n = 0; for (let k = b & 0x7fff; k; k &= k - 1) n++; if (g === 6 && b >> 11 & 1) n++; /* 古典里的电影原声再往后 */ l.push([g > 14 ? i : (i + 20) * [1, 7, 25, 50][Math.min(n, 4) - 1], x]); });
+  return l.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
 /** 编号 → 一个整数：专辑是偶数，单独发行（编号前有 r）是奇数 */
 export const keyOf = (id: string) => id[0] === 'r' ? +id.slice(1) * 2 + 1 : +id * 2;
 export const idOf = (k: number) => k % 2 ? 'r' + (k - 1) / 2 : String(k / 2);

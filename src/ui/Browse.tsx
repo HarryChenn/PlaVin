@@ -10,7 +10,7 @@ import { picks } from '../catalog/picks';
 import { findTunes, type Fix, heard, mend, merge, ready } from '../catalog/seek';
 import type { Album } from '../catalog/types';
 import { styleName } from '../catalog/styles';
-import { split, tongues } from '../catalog/words';
+import { kindFirst, split, tongues } from '../catalog/words';
 import { useTitle } from './media';
 import { getLang, L, tr, useLang } from '../i18n';
 import { Shuffle } from 'lucide-react';
@@ -25,7 +25,7 @@ const SHORT: Partial<Record<number, [string, string]>> = { 15: ['华语', 'Chine
 const STEP = 48;
 const asked = new Set<string>(), short = (n: number) => new Intl.NumberFormat(getLang() === 'zh' ? 'zh-CN' : 'en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 /** 看完一张退回来，还是原来的列表 */
-const blank = (q: string) => ({ tab: 'all' as Tab, q, dec: '', n: STEP, pk: [] as Album[], more: [] as Album[], deep: [] as Entry[], tunes: { of: '', l: [] as Song[] }, codes: { of: '', l: [] as Coded[] }, maker: { of: '', l: undefined as Label | undefined }, mood: { of: '', s: undefined as Awaited<ReturnType<typeof findStyle>> }, fix: undefined as Fix | undefined, old: [] as Album[], kind: '' }), memos = new Map<string, ReturnType<typeof blank>>();
+const blank = (q: string) => ({ tab: 'all' as Tab, q, dec: '', n: STEP, pk: [] as Album[], more: [] as Album[], deep: [] as Entry[], tunes: { of: '', l: [] as Song[] }, codes: { of: '', l: [] as Coded[] }, maker: { of: '', l: undefined as Label | undefined }, mood: { of: '', s: undefined as Awaited<ReturnType<typeof findStyle>> }, fix: undefined as Fix | undefined, old: [] as Album[], kind: '', /** 目录还没取全时已经列出来的，后来取到的接在后面，不挪它们 */ pin: { of: '', at: 0, l: [] as Album[] } }), memos = new Map<string, ReturnType<typeof blank>>();
 /** who：从唱片上点了艺人名字来的，列出他的唱片；改了搜索框里的字就是平常的搜索 */
 export function Browse({ who = '', at }: { who?: string; /** 地址切开的各段 */ at: string[] }) {
   useLang(); const [memo] = useState(() => { let m = memos.get(who); const w = fromHash(at); if (!m || m.q.trim() !== w.q || m.tab !== w.tab || m.dec !== w.dec || w.tab === 'old' && m.kind !== w.kind) { m = { ...blank(''), ...w, pk: m?.pk ?? [], old: m?.old ?? [] }; if (!who) place.y = 0; } memos.set(who, m); return m; });
@@ -69,9 +69,10 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
     const mine = new Map(pk.map(a => [a.id, a])), rest = (l: Album[]) => l.filter(a => !mine.has(a.id)); let l: Album[], guess = false;
     if (by) { const ids = new Set<string | undefined>(); l = [...pk.filter(a => isBy(a, text)), ...all.list.filter(e => isBy(e.a, text)).map(e => e.a), ...deep.map(e => e.a), ...[...more, ...old].filter(a => isBy(a, text))].map(a => mine.get(a.id) ?? a).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); }
     else if (text) ({ list: l, guess } = merge(text, { pk, all: all.list, deep, more, old, fix, nos: codes.of === text ? codes.l : [] }));
-    else if (tab === 'picks') l = pk; else if (tab === 'old') return { list: kind ? old.filter(a => a.genre === kind) : old, guess }; else if (tab === 'all') l = [...pk, ...rest(all.list.map(e => e.a))]; else l = all.list.filter(e => e.bits >> tab & 1).map(e => mine.get(e.a.id) ?? e.a);
+    else if (tab === 'picks') l = pk; else if (tab === 'old') return { list: kind ? old.filter(a => a.genre === kind) : old, guess }; else if (tab === 'all') l = [...pk, ...rest(all.list.map(e => e.a))]; else { l = kindFirst(all.list, tab, e => e.bits).map(e => mine.get(e.a.id) ?? e.a); const p = memo.pin; if (p.of === tab + dec && Date.now() - p.at > 800) { const had = new Set(p.l.map(a => a.id)); l = [...p.l, ...l.filter(a => !had.has(a.id))]; } }
     return { list: dec ? l.filter(a => dec === '1950' ? a.year && +a.year < 1960 : +a.year >= +dec && +a.year < +dec + 10) : l, guess };
   }, [text, tab, dec, pk, all, more, deep, codes, fix, old, kind]), no = new Map(text && codes.of === text ? codes.l.map(x => [x.e.a.id, x]) : []);
+  useEffect(() => { const p = memo.pin, of = !text && typeof tab === 'number' ? tab + dec : ''; if (p.of !== of) memo.pin = { of, at: Date.now(), l: list.slice(0, n) }; else if (of && (!all.done || all.part)) p.l = list.slice(0, n); }, [list, n]);
   // 按分类、年代筛，或真的翻到底了，才去取排在后面的五万张
   useEffect(() => { if (all.part && !all.bad && !text && tab !== 'picks' && tab !== 'old' && (dec || tab !== 'all' || n >= list.length)) loadMore(); }, [all, text, tab, dec, n]);
   // 搜完以后，排在前面还没有封面的再去补一次
@@ -102,6 +103,6 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
     {text && net === 'busy' && <p className="note" role="status">{L(`正在 ${tok ? 'Discogs' : 'MusicBrainz'} 里找更多…`, `Searching ${tok ? 'Discogs' : 'MusicBrainz'} for more…`)}</p>}
     {text && net && net !== 'busy' && <p className="note bad" role="alert">{net}</p>}
     {text && !net && !list.length && <p className="note">{L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.')}</p>}
-    {n >= list.length && !waiting && !aged && <div className="fine foot"><p>{L('唱片资料来自 Discogs 每月公开的数据，按收藏人数排列。封面来自 Cover Art Archive 和 Apple Music，30 秒试听来自 Apple Music，整首由 YouTube 播放。', 'Record data comes from the monthly Discogs data release, sorted by how many members own each album. Covers from Cover Art Archive and Apple Music; 30-second previews from Apple Music; full songs from YouTube.')}</p><Token onChange={() => setTok(!!discogsToken.get())} /></div>}
+    {n >= list.length && !waiting && !aged && <div className="fine foot"><p>{L('唱片资料来自 Discogs 每月公开的数据，按收藏人数排列；流派里，只属于这一类的往前排。封面来自 Cover Art Archive 和 Apple Music，30 秒试听来自 Apple Music，整首由 YouTube 播放。', 'Record data comes from the monthly Discogs data release, sorted by how many members own each album; within a genre, albums filed only under that genre come first. Covers from Cover Art Archive and Apple Music; 30-second previews from Apple Music; full songs from YouTube.')}</p><Token onChange={() => setTok(!!discogsToken.get())} /></div>}
   </main>;
 }
