@@ -16,6 +16,16 @@ export function fit(g: Ctx, text: string, max: number, size: number, weight = 70
   let s = size; do { g.font = `${weight} ${s}px ${FONT}`; (g as unknown as { fontStretch: string }).fontStretch = stretch < 90 ? 'condensed' : stretch > 110 ? 'expanded' : 'normal'; s *= 0.94; } while (g.measureText(text).width > max && s > 8);
 }
 
+/** 一行放不下时先缩小，缩到六成还放不下（古典唱片常把乐团、指挥、独唱全署上）就只写前几位，后面用省略号；字体同时设好 */
+export function brief(g: Ctx, text: string, max: number, size: number, weight = 500): string {
+  fit(g, text, max, size, weight); if (parseFloat(/([\d.]+)px/.exec(g.font)![1]) >= size * 0.6) return text; g.font = `${weight} ${size * 0.72}px ${FONT}`; return trim(g, text, max);
+}
+/** 用现在的字号，放不下就从后面整个名字、整个词地去掉 */
+export function trim(g: Ctx, text: string, max: number): string {
+  const wide = (s: string) => g.measureText(s).width <= max; if (wide(text)) return text; const cut = (l: string[], by: string) => { let n = l.length; while (n && !wide(l.slice(0, n).join(by) + '…')) n--; return l.slice(0, n).join(by); }, names = text.split(/(?<=[,/&、+]) /);
+  return (cut(names, ' ') || cut(text.split(' '), ' ') || cut([...text], '')).replace(/(?: (?:op|nr|no|vol|pt|in|the|and|for))*[ .,/&、+:;(-]*$/i, '') + '…'; // 不停在“Nr.”“Op.”这种半截上
+}
+
 const PALETTES = [['#e6e1d5', '#22302f', '#b5472f', '#8b9a92'], ['#dfe3e6', '#1d2b45', '#c98a2b', '#8a97a6'], ['#efe6da', '#3a2430', '#2f7a78', '#c0a08a'], ['#e3e6dc', '#26331f', '#a8442f', '#9aa886']];
 /** 封面取色；没有封面时按标题固定挑一组 */
 export const paletteOf = (a?: Pick<Album, 'title' | 'palette' | 'plain'>) => a?.plain ? ['#c4a474', '#3b2a1d', '#7a2a1e', '#e9dcc0'] : a?.palette ?? PALETTES[(a?.title.length ?? 0) % PALETTES.length];
@@ -59,10 +69,10 @@ export function wrap(g: Ctx, text: string, w: number, max = 3): { lines: string[
 }
 /** left：左边被侧标盖住的宽度（按 1000 算），字往右让 */
 export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist' | 'palette' | 'plain'>, inside = false, left = 0) {
-  const pal = paletteOf(a), [p0, p1, p2] = pal, R = rng(a.title + a.artist), ink = inkOn(p0, pal), pair = (y: number, s: number) => { g.fillStyle = ink; const x = Math.max(62, left + 40), w = 938 - x; const t = wrap(g, a.title, w), z = Math.min(s, t.size), top = y - (s - z) * 0.55; g.font = `700 ${z}px ${FONT}`; t.lines.forEach((l, i) => g.fillText(l, x, top + i * z * 1.12)); fit(g, a.artist, w, 46, 500); g.fillText(a.artist, x + 2, top + (t.lines.length - 1) * z * 1.12 + 68); };
+  const pal = paletteOf(a), [p0, p1, p2] = pal, R = rng(a.title + a.artist), ink = inkOn(p0, pal), pair = (y: number, s: number) => { g.fillStyle = ink; const x = Math.max(62, left + 40), w = 938 - x; const t = wrap(g, a.title, w), z = Math.min(s, t.size), top = y - (s - z) * 0.55; g.font = `700 ${z}px ${FONT}`; t.lines.forEach((l, i) => g.fillText(l, x, top + i * z * 1.12)); g.fillText(brief(g, a.artist, w, 46, 500), x + 2, top + (t.lines.length - 1) * z * 1.12 + 68); };
   g.save(); g.scale(size / 1000, size / 1000); g.beginPath(); g.rect(0, 0, 1000, 1000); g.clip(); g.fillStyle = p0; g.fillRect(0, 0, 1000, 1000);
   if (a.plain) { g.strokeStyle = p1; g.lineWidth = 6; g.strokeRect(46, 46, 908, 908); g.strokeRect(62, 62, 876, 876); if (!inside) { // 两面各一首的，歌名分两行
-    const two = a.title.split(' / '), pair = two.length === 2 && a.title.length > 24; g.textAlign = 'center'; g.fillStyle = p2; if (pair) two.forEach((t, i) => { fit(g, t, 780, 50, 800); g.fillText(t, 500, 146 + i * 60); }); else { fit(g, a.title, 760, 84, 800); g.fillText(a.title, 500, 200); } g.fillStyle = p1; fit(g, a.artist, 760, 44, 500); g.fillText(a.artist, 500, 262); g.textAlign = 'left'; } }
+    const two = a.title.split(' / '), pair = two.length === 2 && a.title.length > 24; g.textAlign = 'center'; g.fillStyle = p2; if (pair) two.forEach((t, i) => { fit(g, t, 780, 50, 800); g.fillText(t, 500, 146 + i * 60); }); else { g.fillText(brief(g, a.title, 760, 84, 800), 500, 200); } g.fillStyle = p1; g.fillText(brief(g, a.artist, 760, 44, 500), 500, 262); g.textAlign = 'left'; } }
   else if (!inside) { const q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : ink; disc(g, 690, 690, 250, q); disc(g, 690, 690, 86, p2); disc(g, 690, 690, 10, p0); pair(166, 112); }
   // 纸张颗粒
   g.globalAlpha = 0.05; for (let i = 0; i < 2600; i++) { g.fillStyle = i % 2 ? '#fff' : '#000'; g.fillRect(R() * 1000, R() * 1000, 2.2, 2.2); }
@@ -99,19 +109,19 @@ export function drawBack(g: Ctx, size: number, a: Album, p: Pressing, cover?: Ca
   const pal = paletteOf(a), bg = pal[0], ink = inkOn(bg, pal), R = rng(a.title + 'back'), [d, l] = pairOf(pal), many = p.sides.length > 4 || Math.max(...p.sides.map(s => s.tracks.length), 0) > 9, kind = !cover || many ? 0 : 1 + Math.floor(R() * 3);
   g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = bg; g.fillRect(0, 0, 1000, 1000); const pic = (x: number, y: number, w: number, h: number, zoom: number) => { const c = duotone(cover!, zoom, d, l, w, h); if (c) g.drawImage(c, x, y, w, h); }, foot = () => { g.fillStyle = ink; g.textAlign = 'left'; g.font = `600 20px ${FONT}`; g.fillText(imprint(p), 60, 936); barcode(g, p); };
   if (kind === 1) { // 上半幅配图
-    const four = p.sides.length > 2, u = four ? 400 : 470; pic(0, 0, 1000, u, 1.5); g.fillStyle = ink; fit(g, a.title, 580, 46, 800); g.fillText(a.title, 60, u + 68); fit(g, a.artist, 280, 28, 500); g.textAlign = 'right'; g.fillText(a.artist, 940, u + 68); g.textAlign = 'left'; g.fillRect(60, u + 88, 880, 2); sidesList(g, p, 60, u + 132, 880, 740 - u, 2, ink); foot();
+    const four = p.sides.length > 2, u = four ? 400 : 470; pic(0, 0, 1000, u, 1.5); g.fillStyle = ink; g.fillText(brief(g, a.title, 580, 46, 800), 60, u + 68); g.textAlign = 'right'; g.fillText(brief(g, a.artist, 280, 28, 500), 940, u + 68); g.textAlign = 'left'; g.fillRect(60, u + 88, 880, 2); sidesList(g, p, 60, u + 132, 880, 740 - u, 2, ink); foot();
   } else if (kind === 2) { // 右边一条配图
-    pic(600, 0, 400, 1000, 1.8); g.fillStyle = ink; fit(g, a.title, 480, 64, 800); g.fillText(a.title, 60, 116); fit(g, a.artist, 480, 30, 500); g.fillText(a.artist, 60, 160); sidesList(g, p, 60, 250, 480, 610, 1, ink); g.fillStyle = ink; fit(g, imprint(p), 480, 20, 600); g.fillText(imprint(p), 60, 936); barcode(g, p, 770, 878);
+    pic(600, 0, 400, 1000, 1.8); g.fillStyle = ink; g.fillText(brief(g, a.title, 480, 64, 800), 60, 116); g.fillText(brief(g, a.artist, 480, 30, 500), 60, 160); sidesList(g, p, 60, 250, 480, 610, 1, ink); g.fillStyle = ink; fit(g, imprint(p), 480, 20, 600); g.fillText(imprint(p), 60, 936); barcode(g, p, 770, 878);
   } else if (kind === 3) { // 中间一小幅，四周留白
-    const four = p.sides.length > 2, u = four ? 260 : 340; pic(500 - u / 2, 80, u, u, 1.04); g.fillStyle = ink; g.textAlign = 'center'; fit(g, a.title, 820, 50, 800); g.fillText(a.title, 500, u + 156); fit(g, a.artist, 700, 28, 500); g.fillText(a.artist, 500, u + 196); g.textAlign = 'left'; sidesList(g, p, 130, u + 262, 740, 610 - u, 2, ink); foot();
-  } else { g.fillStyle = ink; fit(g, a.title, 880, 64, 800); g.fillText(a.title, 60, 110); fit(g, a.artist, 880, 34, 500); g.fillText(a.artist, 60, 156); g.fillRect(60, 186, 880, 3); sidesList(g, p, 60, 246, 880, 590, p.sides.length > 6 ? 3 : 2, ink); foot(); }
+    const four = p.sides.length > 2, u = four ? 260 : 340; pic(500 - u / 2, 80, u, u, 1.04); g.fillStyle = ink; g.textAlign = 'center'; g.fillText(brief(g, a.title, 820, 50, 800), 500, u + 156); g.fillText(brief(g, a.artist, 700, 28, 500), 500, u + 196); g.textAlign = 'left'; sidesList(g, p, 130, u + 262, 740, 610 - u, 2, ink); foot();
+  } else { g.fillStyle = ink; g.fillText(brief(g, a.title, 880, 64, 800), 60, 110); g.fillText(brief(g, a.artist, 880, 34, 500), 60, 156); g.fillRect(60, 186, 880, 3); sidesList(g, p, 60, 246, 880, 590, p.sides.length > 6 ? 3 : 2, ink); foot(); }
   g.restore();
 }
 /** 折页打开后的里面：左页铺配图，右页曲目 */
 export function drawGate(g: Ctx, size: number, a: Album, p: Pressing, left: boolean, cover?: CanvasImageSource) {
   const pal = paletteOf(a), [d, l] = pairOf(pal), bg = pal[0], ink = inkOn(bg, pal); g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = bg; g.fillRect(0, 0, 1000, 1000);
   if (left) { const c = cover && duotone(cover, 1.3, d, l); if (c) g.drawImage(c, 0, 0, 1000, 1000); else { const R = rng(a.title); g.fillStyle = pal[1]; for (let i = 0; i < 5; i++) { g.globalAlpha = 0.18; g.beginPath(); g.arc(500, 500, 460 - i * 88 + R() * 20, 0, 7); g.fill(); } g.globalAlpha = 1; } }
-  else { g.fillStyle = ink; fit(g, a.title, 880, 52, 800); g.fillText(a.title, 60, 108); fit(g, a.artist, 880, 28, 500); g.fillText(a.artist, 60, 150); g.fillRect(60, 180, 880, 2); sidesList(g, p, 60, 240, 880, 640, 2, ink); g.fillStyle = ink; g.font = `500 18px ${FONT}`; g.fillText(imprint(p), 60, 940); }
+  else { g.fillStyle = ink; g.fillText(brief(g, a.title, 880, 52, 800), 60, 108); g.fillText(brief(g, a.artist, 880, 28, 500), 60, 150); g.fillRect(60, 180, 880, 2); sidesList(g, p, 60, 240, 880, 640, 2, ink); g.fillStyle = ink; g.font = `500 18px ${FONT}`; g.fillText(imprint(p), 60, 940); }
   g.restore();
 }
 

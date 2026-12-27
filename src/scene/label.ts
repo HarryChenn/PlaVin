@@ -3,7 +3,7 @@ import type { Album, Pressing, Side } from '../catalog/types';
 import { fmt } from '../audio/groove';
 import { L } from '../i18n';
 import { rng } from '../rng';
-import { canvas, type Ctx, fit, FONT, lum, paletteOf, rgb } from './art';
+import { brief, canvas, type Ctx, fit, FONT, lum, paletteOf, rgb } from './art';
 
 /** 标芯：纸贴在唱片中间。版式都是自己画的，按年代换，同一家厂牌同一时期用同一种；颜色跟着封面走 */
 const S = 1024, H = S / 2, TAU = Math.PI * 2;
@@ -40,7 +40,7 @@ function songs(s: Sheet, x: number, y: number, w: number, h: number, ink: string
     const nw = z * 1.35; g.textAlign = 'left'; g.fillText(`${i + 1}`, x, b); g.fillText(cut(g, t.title, room - nw - tw), x + nw, b); g.textAlign = 'right'; g.fillText(time, x + room, b);
   }); g.textAlign = 'left'; return y + lh * tracks.length;
 }
-const line = (g: Ctx, text: string, x: number, y: number, max: number, size: number, weight: number, align: CanvasTextAlign = 'center', stretch = 100) => { fit(g, text, max, size, weight, stretch); g.textAlign = align; g.fillText(text, x, dodge(y)); };
+const line = (g: Ctx, text: string, x: number, y: number, max: number, size: number, weight: number, align: CanvasTextAlign = 'center', stretch = 100) => { fit(g, text, max, size, weight, stretch); /* 特别长的曲名、署名截短；厂牌名再长也写全 */ if (text.replace(/[\u3040-\u9fff]/g, 'xx').length > 40 && parseFloat(/([\d.]+)px/.exec(g.font)![1]) < size * 0.6) text = brief(g, text, max, size, weight); g.textAlign = align; g.fillText(text, x, dodge(y)); };
 const ring = (g: Ctx, r: number, w: number, c: string) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(H, H, r, 0, TAU); g.stroke(); };
 const rim = (g: Ctx, r: number, size: number, c: string) => { g.fillStyle = c; g.font = `500 ${size}px ${FONT}`; const w = [...RIGHTS].reduce((a, x) => a + g.measureText(x).width, 0), n = Math.max(1, Math.round(TAU * r / (w * 1.12))), t = RIGHTS.repeat(n); arc(g, t, r, Math.PI / 2, (TAU * r - w * n) / (t.length)); };
 /** 中间两边：左边编号、年份，右边转速、面 */
