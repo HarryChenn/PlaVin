@@ -82,7 +82,7 @@ describe('版本和曲目', () => {
     const { deepAlbum } = await import('../src/catalog/deep'), { fromDump } = await import('../src/catalog/discogs'), get = async (id: string) => { const d = (await deepAlbum(id))!; return d.rows.map(r => fromDump(r, d.lists[+r[6]])); }, l = await get('38722');
     expect(l.map(p => p.id)).toEqual(['3', '2']); expect(l[0]).toMatchObject({ year: '1977', look: { text: 'Black' } }); expect(l[1]).toMatchObject({ country: 'US', label: 'Warner Records', rpm: 45, look: { style: 'translucent' } }); expect(l[1].notes).toMatch(/^2 ×/);
     expect(l[0].sides.map(s => [s.name, s.tracks.map(t => [t.title, t.by, !!t.assumed])])).toEqual([['A', [['Dreams', undefined, false]]], ['B', [['The Chain', 'Someone', true]]]]);
-    expect(l[1].sides.map(s => [s.name, s.tracks.map(t => t.title)])).toEqual([['A', ['Dreams']], ['C', ['One', 'Two']], ['D', ['The Chain']], ['D', []]].slice(0, 3).concat([['D', []]]));
+    expect(l[1].sides.map(s => [s.name, s.tracks.map(t => t.title)])).toEqual([['A', ['Dreams']], ['B', []], ['C', ['One', 'Two']], ['D', ['The Chain']]]);
     const [r] = await get('r1'); expect(r).toMatchObject({ label: 'RCA', country: 'Japan', size: 7 }); expect(r.sides.map(s => [s.name, s.tracks[0].title, s.tracks[0].duration])).toEqual([['A', 'Раз', 180], ['B', 'Два', 185]]); expect(await deepAlbum('5')).toBeUndefined();
   });
   it('整首的视频按曲名查，标点大小写不同也算；没有这几列的旧数据当作没有', async () => {

@@ -288,7 +288,7 @@ export class Stage {
   setView(v: View) { this.view = v; this.ctl.enabled = v === 'free'; this.emit(); }
   stopAuto() { this.auto = false; this.brisk = false; this.autoRun++; }
   /** 从当前状态一路自动做到落针，放完一面接着放下一面 */
-  autoplay() { return this.playAt(this.side); }
+  autoplay() { const l = this.pressing?.sides ?? [], i = l[this.side]?.tracks.length ? this.side : l.findIndex(s => s.tracks.length); /* 朝上的这面整面空白，就从第一面有声音的放起 */ return this.playAt(i < 0 ? this.side : i); }
   /** 自动播放时，一面放完自己接下一面；brisk：换碟时手脚快一点 */
   private cont = false; private contT = 0; private brisk = false; /** 整套动作已经从头演示过一遍，往后手脚快一点 */ private shown = false;
   private script() { const run = ++this.autoRun, ok = () => run === this.autoRun && !this.dead; this.auto = true; this.brisk = false; return { ok, until: async (f: () => boolean) => { while (ok() && !f()) await wait(40); return ok(); } }; }
