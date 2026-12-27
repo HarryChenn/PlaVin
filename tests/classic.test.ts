@@ -32,4 +32,12 @@ describe('古典唱片去 Apple 上怎么找', () => {
     const b = { title: 'The Goldberg Variations', artist: 'Bach - Glenn Gould', year: '1982' }, q = [{ title: 'Aria & Variations 1-15' }, { title: 'Variations 16-30 & Aria Da Capo' }], gold = ['Aria', 'Variation 1 a 1 Clav.', 'Variation 15 a 1 Clav.', 'Variation 16 a 1 Clav. Ouverture', 'Aria da capo'].map(t => song(`Goldberg Variations, BWV 988: ${t}`, 1982, 7, 'Glenn Gould'));
     expect(pickWork(gold, b, q, worksOn(b, q)[0]).map(x => [x.song.trackName?.split(': ')[1], x.other])).toEqual([['Aria', false], ['Variation 16 a 1 Clav. Ouverture', false]]);
   });
+  it('歌剧一面登记成一幕的一段：从那一幕的头上、中间取；第一位歌手搜不全就换指挥', () => {
+    const a = { title: 'Tosca', artist: 'Giacomo Puccini - Maria Callas, Tito Gobbi, Coro, Victor De Sabata', year: '1953' }, parts = ['Act 1 (Part 1)', 'Act 1 (Conclusion)', 'Act 2', 'Act 3'].map(title => ({ head: 'Tosca', title })), g = worksOn(a, parts); expect(g.map(x => [x.term, x.also])).toEqual([['callas Puccini tosca', 'sabata Puccini tosca']]);
+    const song = (n: number, trackName: string, collectionId = 1, artistName = 'Tito Gobbi, Victor de Sabata & Orchestra del Teatro alla Scala', y = 1953) => ({ trackName, artistName, collectionName: 'Puccini: Tosca', collectionId, collectionViewUrl: '', previewUrl: 'u', releaseDate: `${y}-01-01`, trackNumber: n });
+    const l = [song(3, 'Tosca, Act I: c'), song(1, 'Tosca, Act I: a'), song(4, 'Tosca, Act I: d'), song(2, 'Tosca, Act I: b'), song(5, 'Tosca, Act II: "Vissi d\'arte"'), song(6, 'Tosca, Act III: e'), song(1, 'Tosca, Act I: x', 2, 'Coro & Somebody Else')];
+    expect(pickWork(l, a, parts, g[0]).map(x => [x.song.trackName, x.other])).toEqual([['Tosca, Act I: a', false], ['Tosca, Act I: c', false], ['Tosca, Act II: "Vissi d\'arte"', false], ['Tosca, Act III: e', false]]);
+    // 同一部歌剧几次录音都有这位歌手的：同台的人对上更多的那次
+    const more = [song(1, 'Tosca, Act I: a', 3, 'Tito Gobbi & Georges Prêtre', 2010), song(1, 'Tosca, Act I: a', 4, 'Maria Callas, Tito Gobbi & Victor de Sabata', 2010)]; expect(pickWork(more, a, parts.slice(0, 1), worksOn(a, parts.slice(0, 1))[0])[0].song.collectionId).toBe(4);
+  });
 });

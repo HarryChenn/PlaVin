@@ -80,7 +80,9 @@ export async function loadPreviews(a: Album, p: Pressing): Promise<ReturnType<ty
 async function classicPreviews(a: Album, p: Pressing, wait: number, need?: number[]): ReturnType<typeof loadPreviews> {
   const parts = p.sides.flatMap(s => s.tracks), n = parts.length, r = { urls: Array<string | undefined>(n), lens: Array<number | undefined>(n), other: Array<Track['other']>(n).fill(false), link: undefined as string | undefined }, all = worksOn(a, parts).filter(g => !need || g.at.some(i => need.includes(i))), pool: Row[] = [];
   const ask = async (term: string) => { pool.push(...(await get(`search?term=${encodeURIComponent(term)}&entity=song&limit=200&country=us`, wait)).filter(x => x.wrapperType === 'track')); }, fill = (g: typeof all[number]) => { const l = pickWork(pool, a, parts, g); for (const { at, song, other } of l) { r.urls[at] = song.previewUrl; r.other[at] = other; r.lens[at] = other || !song.trackTimeMillis ? undefined : song.trackTimeMillis / 1000; r.link ??= song.collectionViewUrl; } return l.length > 0; };
-  let todo = all; if (all.length > 3) { for (const t of [...new Set(all.map(g => g.term.replace(/ (op )?\d+$/, '')))].slice(0, 2)) await ask(t); todo = todo.filter(g => !fill(g)); } for (const g of todo.slice(0, 4)) { await ask(g.term); fill(g); } return r;
+  const left = (g: typeof all[number]) => g.at.filter(i => !r.urls[i]).length, short = (t: string) => t.replace(/ (op )?\d+$/, ''); let todo = all; if (all.length > 3) { for (const t of [...new Set(all.map(g => short(g.term)))].slice(0, 2)) await ask(t); todo = todo.filter(g => !fill(g)); } for (const g of todo.slice(0, 4)) { await ask(g.term); fill(g); }
+  // 缺得多的，第一位多半是歌手：换指挥再搜一次
+  const lack = all.filter(g => g.also && left(g) > g.at.length * 0.3); for (const t of [...new Set(lack.map(g => lack.length > 2 ? short(g.also!) : g.also!))].slice(0, 2)) await ask(t); lack.forEach(fill); return r;
 }
 /** 先问哪个地区的店：中文歌手去香港、台湾，日本的去日本，其余去美国 */
 export function storesOf(as: Pick<Album, 'title' | 'artist' | 'genre' | 'home'>[]): string[] {
