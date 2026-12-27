@@ -1,17 +1,16 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { contactShadow } from './extras';
 import { canvas } from './art';
 import { canvasTex } from './record';
 import { mesh, std, TURN } from './turntable';
 import { model, surface, tile, type Look } from './models';
-import type { TurntableSpec } from './turntables';
+import { BACK, bundle, plug as wire, WIRE } from './wires';
 import type { RoomSpec } from './rooms';
 
 export interface Meter { l: number; r: number; kick: number }
 export interface Hifi { root: THREE.Group; /** 立着会挡视线的：两只音箱，有的桌面不放 */ tall: THREE.Object3D[]; ready: Promise<void>; /** 功放的音量旋钮 */ knob: THREE.Object3D; light(k: number): void; update(m: Meter, volume: number, dt: number): void }
 
-/** 三种外壳：胡桃木、白漆、黑。跟着房间走，不跟唱机 */
+/** 三种外壳：胡桃木、白漆、黑。跟着房间走 */
 function looks(shell: 'walnut' | 'white' | 'black'): Record<string, Look> {
   const wood = shell === 'walnut', white = shell === 'white', black = shell === 'black';
   return {
@@ -22,9 +21,9 @@ function looks(shell: 'walnut' | 'white' | 'black'): Record<string, Look> {
   };
 }
 
-/** 功放和一对书架箱。形体来自 `src/models/hifi.glb`（`tools/models/hifi.py`）。手提箱自带喇叭，留声机靠号角发声，不配这一套 */
-export function buildHifi(spec: TurntableSpec, room: RoomSpec): Hifi | null {
-  if (spec.body === 'case' || spec.body === 'horn') return null; const { shell, speakers } = room.hifi;
+/** 功放和一对书架箱。形体来自 `src/models/hifi.glb`（`tools/models/hifi.py`）。换唱机不动它 */
+export function buildHifi(room: RoomSpec): Hifi {
+  const { shell, speakers } = room.hifi;
   const root = new THREE.Group(), MY = 0.52, place = (x: number, z: number, turn: number, w: number, d: number) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn; root.add(g); g.add(contactShadow(w, d, 0.5)); g.updateMatrixWorld(true); return g; };
   // 都摆正：音箱在桌子两头、离唱机一样远；功放往里收一点，默认机位里旋钮不会躲到左下角的播放键后面
   const boxes = speakers ? [place(-7.1, -1.85, 0, 2.7, 2.9), place(7.8, -1.85, 0, 2.7, 2.9)] : [], amp = place(-3.95, -0.35, 0, 3.8, 3.1), cones = boxes.map(b => { const c = new THREE.Group(); b.add(c); return c; });
@@ -38,25 +37,16 @@ export function buildHifi(spec: TurntableSpec, room: RoomSpec): Hifi | null {
   // 音量旋钮
   const knob = new THREE.Group(); knob.position.set(0.92, MY, 1.115); amp.add(knob); const grab = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.5), new THREE.MeshBasicMaterial({ visible: false })); grab.position.z = 0.2; grab.userData.hit = 'vol'; knob.add(grab);
 
-  // ---------- 接线：不在桌面上爬。唱机和音箱的线直着往后，落进桌后的槽；功放的线从它背后的穿线孔下去 ----------
-  const wires = new THREE.Group(), black = std('#1d1d1e', 0, 0.55), gold = std('#c9a052', 1, 0.25), red = std('#8e2a24', 0, 0.5), white = std('#d9d8d3', 0, 0.45), back = new THREE.Vector3(0, 0, -1);
-  /** 一头插着、一头落下去看不见的线。a 是插口，d 是插头朝哪边，then 是后面经过的点 */
-  const drop = (a: THREE.Vector3, d: THREE.Vector3, then: [number, number, number][], r: number, c: THREE.Material) => {
-    const tip = 0.2, g = new THREE.Group(); g.position.copy(a); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); g.add(mesh(new THREE.LatheGeometry([[0, 0], [r * 1.9, 0], [r * 2, 0.01], [r * 2, 0.1], [r * 1.5, 0.12], [r * 1.35, tip]].map(q => new THREE.Vector2(...(q as [number, number]))), 20), black), mesh(new THREE.CylinderGeometry(r * 2.06, r * 2.06, 0.018, 20), c, 0, 0.075), mesh(new THREE.CylinderGeometry(r * 1.6, r * 1.6, 0.03, 20), gold, 0, -0.01)); wires.add(g);
-    wires.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a.clone().addScaledVector(d, 0.12), a.clone().addScaledVector(d, tip + 0.06), ...then.map(q => new THREE.Vector3(...q))], false, 'centripetal'), 60, r, 10), black));
-  };
-  const [jy, jz] = { direct: [0.43, -1.767], walnut: [0.7, -1.812], glass: [1.005, -1.812], auto: [0.46, -1.772] }[spec.id] ?? [0.5, -1.8];
-  for (const i of [0, 1]) { const x = 1.67 + i * 0.17; drop(new THREE.Vector3(x, jy, jz - 0.075), back, [[x - i * 0.08, jy * 0.3 + 0.05, -2.5], [x - i * 0.1, 0.03, -2.84], [x - i * 0.1, 0.02, -3.04], [x - i * 0.1, -0.12, -3.2], [x - i * 0.1, -0.9, -3.26]], 0.022, i ? red : white); }
+  // ---------- 接线：不在桌面上爬。音箱的线直着往后，落进桌后的槽；功放的线从它背后的穿线孔下去。唱机的线在 turntable.ts ----------
+  const wires = new THREE.Group(), kit = WIRE(), { black, red, white } = kit, drop = (a: THREE.Vector3, d: THREE.Vector3, then: [number, number, number][], r: number, c: THREE.Material) => wire(wires, kit, a, d, then, r, c);
   const down = new THREE.Vector3(0, -0.97, -0.25).normalize(); for (const b of boxes) for (const i of [0, 1]) { const x = b.position.x + (i ? 0.14 : -0.14); drop(new THREE.Vector3(x, 0.7, b.position.z - 1.04), down, [[x, 0.2, -3.1], [x, -0.3, -3.22], [x, -0.9, -3.26]], 0.024, i ? black : red); }
   {
     const HX = -3.5, HZ = -1.98; const ring = mesh(new THREE.TorusGeometry(0.3, 0.026, 12, 48), black, HX, 0.012, HZ), hole = mesh(new THREE.CircleGeometry(0.3, 40), std('#0a0a0a', 0, 1), HX, 0.006, HZ); ring.rotation.x = hole.rotation.x = -Math.PI / 2; hole.castShadow = false; wires.add(ring, hole);
-    const plug = (x: number, y: number, r: number, c: THREE.Material, k: number) => drop(new THREE.Vector3(amp.position.x + x, y, amp.position.z - 1.185), back, [[HX + k * 0.6, 0.2, HZ + 0.02], [HX + k * 0.5, -0.1, HZ - 0.05]], r, c);
+    const plug = (x: number, y: number, r: number, c: THREE.Material, k: number) => drop(new THREE.Vector3(amp.position.x + x, y, amp.position.z - 1.185), BACK, [[HX + k * 0.6, 0.2, HZ + 0.02], [HX + k * 0.5, -0.1, HZ - 0.05]], r, c);
     [-0.92, -0.72, -0.42, -0.22].forEach((x, i) => plug(x, 0.5, 0.024, i % 2 ? red : black, -0.24 + i * 0.13)); plug(0.12, 0.62, 0.022, white, 0.22); plug(0.12, 0.4, 0.022, red, 0.3);
   }
 
-  // 几十个小零件按材质并成几个，少画很多次
-  const heap = new Map<THREE.Material, THREE.BufferGeometry[]>(); wires.updateMatrixWorld(true); wires.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { const k = m.material as THREE.Material; heap.set(k, [...heap.get(k) ?? [], m.geometry.applyMatrix4(m.matrixWorld)]); } });
-  for (const [m, g] of heap) root.add(mesh(mergeGeometries(g), m));
+  bundle(wires, root);
 
   const mats = surface(looks(shell)); let metal: THREE.MeshPhysicalMaterial[] = [];
   const ready = model('hifi').then(({ scene, ao }) => {

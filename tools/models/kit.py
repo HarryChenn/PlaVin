@@ -237,14 +237,20 @@ def finish(out, w, res, spp, alone):
     sc.render.engine = 'CYCLES'; sc.cycles.samples = spp; sc.cycles.use_adaptive_sampling = False; wd = bpy.data.worlds.new('w'); sc.world = wd; wd.light_settings.distance = 1.6
     # 桌面也挡光
     bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, 0)); floor = bpy.context.active_object
-    img = bpy.data.images.new('ao', res, res, float_buffer=True); 
+    img = bpy.data.images.new('ao', res, res, alpha=True, float_buffer=True)
     for m in bpy.data.materials: m.use_nodes = True; nt = m.node_tree; n = nt.nodes.new('ShaderNodeTexImage'); n.image = img; nt.nodes.active = n
-    sc.render.bake.margin = 4
+    # 各部件分开烤、自己合：一起烤的话，后一个的留边会盖掉前一个的边，看着就是一圈虚点
+    A, seen = np.zeros((res, res), np.float32), np.zeros((res, res), bool); zero = np.zeros(res * res * 4, np.float32)
     for o in flat.values(): o.hide_render = True
     for n, o in nodes.items():
         for k, q in list(nodes.items()): q.hide_render = alone(k) != alone(n)
-        floor.hide_render = alone(n)[0] == '~'; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO', use_clear=False, margin=4)
-    a = np.empty(res * res * 4, np.float32); img.pixels.foreach_get(a); a = denoise(a.reshape(res, res, 4)[::-1, :, :3].copy()); Image.fromarray((np.clip(a[..., 0], 0, 1) * 255 + .5).astype(np.uint8)).save(f'{out}/{w}.webp', quality=82, method=6)
+        floor.hide_render = alone(n)[0] == '~'; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; img.pixels.foreach_set(zero); img.update(); bpy.ops.object.bake(type='AO', use_clear=False, margin=0); a = np.empty(res * res * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(res, res, 4); hit = (a[..., 3] > 0) & ~seen; A[hit] = a[..., 0][hit]; seen |= hit
+    # 往外抹开二十来圈，剩下的空白填个平均值
+    for _ in range(24):
+        n = np.zeros_like(A); w_ = np.zeros_like(A)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)): m_ = np.roll(seen, (dy, dx), (0, 1)); n += np.roll(A, (dy, dx), (0, 1)) * m_; w_ += m_
+        grow = ~seen & (w_ > 0); A[grow] = n[grow] / w_[grow]; seen |= grow
+    A[~seen] = .85; a = denoise(np.repeat(A[::-1, :, None], 3, 2).copy()); Image.fromarray((np.clip(a[..., 0], 0, 1) * 255 + .5).astype(np.uint8)).save(f'{out}/{w}.webp', quality=82, method=6)
     bpy.data.objects.remove(floor); bpy.ops.object.select_all(action='DESELECT')
     for o in nodes.values(): o.data.uv_layers.active = o.data.uv_layers['UVMap']; o.data.uv_layers['UVMap'].active_render = True; o.data.color_attributes.remove(o.data.color_attributes['Col']); o.select_set(True)
     for o in flat.values(): o.data.color_attributes.remove(o.data.color_attributes['Col']); o.select_set(True)

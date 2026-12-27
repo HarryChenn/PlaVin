@@ -49,16 +49,14 @@
 
 ![墙上挂着八张收藏的唱片，下面是唱机、功放和音箱](docs/wall.jpg)
 
-**桌面和唱机。** 四套桌面、六台唱机，随便搭配。白天黑夜跟着你当地的时间走，“深夜”那套一直是晚上。
+**桌面和唱机。** 四套桌面，一套配一台唱机，都能用唱机上的开关和唱臂操作。白天黑夜跟着你当地的时间走，“深夜”那套一直是晚上。
 
 | 原木 | 胡桃 | 纯白 | 深夜 |
 | :-: | :-: | :-: | :-: |
 | ![原木](src/ui/rooms/oak.webp) | ![胡桃](src/ui/rooms/walnut.webp) | ![纯白](src/ui/rooms/white.webp) | ![深夜](src/ui/rooms/night.webp) |
+| 薄底座、玻璃唱盘、直臂 | 胡桃木座、铸铝台面、旋钮换挡 | 整块铝面、直线唱臂，按一下全自动 | 直驱、频闪唱盘、S 形臂 |
 
-| 直驱 | 胡桃木 | 玻璃盘 | 手提箱 | 全自动 | 留声机 |
-| :-: | :-: | :-: | :-: | :-: | :-: |
-| ![直驱](src/ui/tt/direct.webp) | ![胡桃木](src/ui/tt/walnut.webp) | ![玻璃盘](src/ui/tt/glass.webp) | ![手提箱](src/ui/tt/case.webp) | ![全自动](src/ui/tt/auto.webp) | ![留声机](src/ui/tt/horn.webp) |
-| 33⅓ 45 78 | 33⅓ 45 | 33⅓ 45 | 33⅓ 45 78 | 33⅓ 45 | 78 |
+四台都放 33⅓ 和 45 转。放 78 转的老唱片时，会另搬一台留声机来。
 
 **其他。** 界面有中文和英文，也适配手机，可以当应用装到桌面。收藏、播放记录和你加的音频只存在自己的设备上，没有账号；收藏能生成一条链接发给别人。
 
@@ -116,7 +114,7 @@ token 是可选的，由用的人自己在页面里填，只存在他的浏览�
 
 - 唱片资料来自 Discogs 每月公开的数据（CC0）和 [MusicBrainz](https://musicbrainz.org/)。
 - 封面在打开时向 Apple、[Cover Art Archive](https://coverartarchive.org/) 和 Discogs 取，试听来自 Apple，整首由 YouTube 自己的播放器播放。仓库里没有录音，也没有真实封面。
-- 唱机、音响和房间的造型都是原创，不是任何真实品牌的产品。本页图里的唱片是虚构的。
+- 唱机的造型参照现实里的几种经典做法，牌子和铭牌是虚构的，不是任何真实品牌的产品；音响和房间是原创。本页图里的唱片是虚构的。
 - 字体、程序库和拼音数据的许可写在网站的 [licenses.txt](https://harrychenn.github.io/Vinyl_Player_Simulator/licenses.txt)。
 - 本项目和 Discogs、MusicBrainz、Apple、YouTube、Internet Archive 都没有从属关系。
 - 仓库目前没有附开源许可证。想把代码用在别处，请先开 issue 问一声。

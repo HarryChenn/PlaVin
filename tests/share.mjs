@@ -7,7 +7,7 @@ await fakeApple(page.context()); await page.goto(srv.resolvedUrls.local[0] + '?d
 await page.evaluate(async () => {
   const s = window.stage, side = n => ({ name: n, tracks: [240, 200, 260, 230].map((duration, i) => ({ id: n + i, title: ['Morning Light', 'Second Floor', 'Paper Sleeve', 'Run-out'][i], duration })) });
   const look = { style: 'marble', colors: ['#e8662f', '#f7c59a'], opacity: 0.92, text: 'Orange marble' }, p = { id: 'x', year: '2026', country: '', label: 'Static Line', catno: 'SL 001', size: 12, rpm: 33, weight: 180, look, packaging: 'single', inner: 'white', sides: [side('A'), side('B')] };
-  await s.setTurntable('walnut'); await s.rig.ready; await s.load({ id: 'x', source: 'picks', title: 'Side A', artist: 'Static Line', year: '2026', genre: '', palette: ['#1f3a5f', '#e8662f', '#f3e9d8'], pressings: [p] }, p);
+  await s.setRoom('walnut'); await s.load({ id: 'x', source: 'picks', title: 'Side A', artist: 'Static Line', year: '2026', genre: '', palette: ['#1f3a5f', '#e8662f', '#f3e9d8'], pressings: [p] }, p);
 });
 await page.addStyleTag({ content: '.player > *:not(.gl){display:none!important}' });
 // 墙上挂几张虚构的收藏

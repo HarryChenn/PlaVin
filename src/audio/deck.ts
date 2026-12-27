@@ -64,6 +64,8 @@ export class Deck {
   }
   moveTo(r: number, lower: boolean) { this.stopWhenParked = false; this.cueUp = true; this.job = { r, lower }; }
   park() { this.moveTo(REST_R, false); }
+  /** 唱臂收回去，到位了电机也停 */
+  goHome() { this.park(); this.stopWhenParked = true; }
 
   step(dt: number) {
     if (this.motor) this.coast = false; else if (this.hand) this.coast = true;
@@ -87,7 +89,7 @@ export class Deck {
     if (this.down && this.groove && this.playing && !this.hold) {
       const from = this.armR; this.armR = advance(this.groove, from, dt * this.pace);
       this.ended = this.spot.zone === 'locked';
-      if (this.autoReturn && this.ended) { this.park(); this.stopWhenParked = true; }
+      if (this.autoReturn && this.ended) this.goHome();
     }
     if (this.stopWhenParked && this.atRest) { this.stopWhenParked = false; this.motor = false; }
   }

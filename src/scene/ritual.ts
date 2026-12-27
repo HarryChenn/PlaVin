@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Y0 } from './turntable';
 import { HALF } from './record';
 
 /**
@@ -8,7 +7,7 @@ import { HALF } from './record';
  * 前两步一样：前 PULL 这一段是往右抽，跟着手走；剩下的一段自己走完，把空的那个放到墙边，手里的回到中间。
  */
 export interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
-export interface RitualInput { T: number; flip: number; gate: number; yaw: number; pitch: number; platter: number; /** 主轴到唱片最远处的边 */ R: number; aspect: number; /** 手拿着唱片偏离原位多少（世界单位），越接近唱盘越不起作用 */ shift?: [number, number]; /** 套装里这张内袋在封套里的前后位置 */ slot?: number }
+export interface RitualInput { T: number; flip: number; gate: number; yaw: number; pitch: number; platter: number; /** 主轴到唱片最远处的边 */ R: number; /** 盘面离桌面多高 */ seat: number; aspect: number; /** 手拿着唱片偏离原位多少（世界单位），越接近唱盘越不起作用 */ shift?: [number, number]; /** 套装里这张内袋在封套里的前后位置 */ slot?: number }
 export interface RitualPose { sleeve: Pose; inner: Pose; disc: Pose; gate: number }
 
 const X = new THREE.Vector3(1, 0, 0), Yv = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -47,7 +46,7 @@ export function ritualPose(i: RitualInput): RitualPose {
   if (T <= 1) disc = inBag;
   else if (T < 2) disc = { p: C.clone().add(V(off * b * (1 - c) + sx * c, sy * c, 0)), q: rot(X, Math.PI / 2 + TILT).multiply(rot(Z, i.flip)) };
   else {
-    const travel = seg(d, 0, 0.74), drop = seg(d, 0.7, 1), top = Y0 + 0.62;
+    const travel = seg(d, 0, 0.74), drop = seg(d, 0.7, 1), top = i.seat + 0.62;
     disc = { p: V(C.x * (1 - travel), C.y + (top - C.y) * travel + Math.sin(travel * Math.PI) * 0.35 - drop * (0.62 - HALF), C.z * (1 - travel)), q: dq };
     const free = (1 - travel) ** 1.5; disc.p.x += sx * free; disc.p.y += sy * free;
     // 翻面时抬高，边缘才不会碰到唱盘

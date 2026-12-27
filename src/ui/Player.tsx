@@ -16,7 +16,7 @@ import { fmt } from '../audio/groove';
 import { consent } from '../audio/tube';
 import { Stage, type Cue, type StageState, type View } from '../scene/stage';
 import { carried, carry, fetchModels } from '../scene/models';
-import { deckName, savedTurntable, TURNTABLES } from '../scene/turntables';
+import { deckName } from '../scene/turntables';
 import { ROOMS, roomSays, savedRoom, type RoomSpec } from '../scene/rooms';
 import { roomTiles } from '../scene/room';
 import { caa } from '../catalog/all';
@@ -27,13 +27,13 @@ import { Cover, errText, IconBtn, Moving, place, rpmText, useOnline } from './bi
 import { leave } from './trail';
 
 const VIEWS: View[] = ['auto', 'room', 'top', 'needle'];
-const THUMB = import.meta.glob<string>(['./tt/*.webp', './rooms/*.webp'], { eager: true, query: '?url', import: 'default' });
+const THUMB = import.meta.glob<string>('./rooms/*.webp', { eager: true, query: '?url', import: 'default' });
 const spinText = (r: number) => L(`${rpmText(r)} 转`, `${rpmText(r)} rpm`);
 
 /** 还没进唱机页就先把模型取下来 */
 function Haul({ done }: { done: boolean }) { const [part, set] = useState(0); useEffect(() => { if (done) return set(1); const t = setInterval(() => set(carried()), 150); return () => clearInterval(t); }, [done]); return <Moving done={done} part={part} />; }
-const fetched = new Set<string>(), peek = (tt: string, r: RoomSpec) => { const k = tt + r.id; if (fetched.has(k)) return; fetched.add(k); return fetchModels(tt, r.id, roomTiles(r)); };
-export const warm = () => peek(savedTurntable().id, savedRoom());
+const fetched = new Set<string>(), peek = (r: RoomSpec) => { if (fetched.has(r.id)) return; fetched.add(r.id); return fetchModels(r.deck, r.id, roomTiles(r)); };
+export const warm = () => peek(savedRoom());
 
 export default function Player({ src, id, pid }: { src: Source; id: string; pid: string }) {
   useLang();
@@ -141,10 +141,9 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
       <Crate now={`${src}/${id}`} by={a?.artist} go={() => setPanel('')} seeking={setTyping} />
     </aside>}
     {panel === 'table' && p && s && <aside ref={box} className="panel" aria-label={L('换桌面和唱机', 'Room and turntable')}>
-      <div className="head"><h2>{L('桌面', 'Room')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
-      <ul className="decks">{ROOMS.map(r => <li key={r.id}><button aria-pressed={s.room.id === r.id} aria-busy={s.arranging && s.room.id === r.id} aria-label={`${tr(r.name)}${L('：', ': ')}${roomSays(r)}`} onPointerEnter={() => void (r.id !== s.room.id && peek(s.table.id, r))} onClick={() => void st!.setRoom(r.id)}><img src={THUMB[`./rooms/${r.id}.webp`]} alt="" width="320" height="220" /><span>{tr(r.name)}</span></button></li>)}</ul>
-      <h2>{L('唱机', 'Turntable')}</h2>
-      <ul className="decks six">{TURNTABLES.map(t => <li key={t.id}><button aria-pressed={s.table.id === t.id} aria-busy={s.fetching && s.table.id === t.id} className={t.speeds.includes(p.rpm) ? undefined : 'no'} onPointerEnter={() => void (t.id !== s.table.id && peek(t.id, s.room))} onClick={() => void st!.setTurntable(t.id)}><img src={THUMB[`./tt/${t.id}.webp`]} alt="" width="320" height="220" /><span>{tr(t.name)}{!t.speeds.includes(p.rpm) && <small>{L(`没有 ${rpmText(p.rpm)} 转`, `No ${rpmText(p.rpm)} rpm`)}</small>}</span></button></li>)}</ul>
+      <div className="head"><h2>{L('桌面和唱机', 'Room and turntable')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
+      <ul className="decks">{ROOMS.map(r => <li key={r.id}><button aria-pressed={s.room.id === r.id} aria-busy={s.arranging && s.room.id === r.id} onPointerEnter={() => void (r.id !== s.room.id && peek(r))} onClick={() => void st!.setRoom(r.id)}><img src={THUMB[`./rooms/${r.id}.webp`]} alt="" width="320" height="220" /><span>{tr(r.name)}<small>{roomSays(r)}</small></span></button></li>)}</ul>
+      {p.rpm === 78 && <p className="aside">{L('78 转的老唱片会另搬一台留声机来放', '78 rpm records play on a gramophone')}</p>}
     </aside>}
     {panel === 'tracks' && p && s && <aside ref={box} className="panel list" aria-label={L('曲目', 'Tracks')}>
       <div className="head"><h2>{L('曲目', 'Tracks')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
@@ -261,7 +260,7 @@ function Overlay({ st, p, onShelf }: { st: Stage; p: Pressing; onShelf: () => vo
     st.onShelf = onShelf;
     return () => { st.onFrame = undefined; st.onHover = undefined; st.onShelf = undefined; };
   }, [st, p]);
-  const text: Record<Cue, string> = { pull: L('往右拖出内袋', 'Drag right to pull out the inner sleeve'), take: L('往右抽出唱片', 'Drag right to slide the record out'), seat: L('往下拖，放到唱盘上\n点标芯翻面', 'Drag onto the platter\nTap the label to flip'), change: L(`点一下，换成${deckName(st.fitting(p.rpm))}`, `Tap to switch to the ${deckName(st.fitting(p.rpm))}`), start: L('按一下开机', 'Press to start'), speed: L(`切到 ${spinText(p.rpm)}`, `Set to ${spinText(p.rpm)}`), arm: L('拖到唱片上，松手落针', 'Drag over the record, let go to play'), lever: L('放下抬臂杆', 'Lower the cue lever'), lift: L('放完了，把唱臂拖回去', 'Side finished, drag the arm back'), flip: L('点一下唱片，翻面', 'Tap the record to flip it'), swap: L('这张放完了，换下一张', 'Disc finished, get the next one'), store: L('都放完了，收回封套', 'All done, put it away') };
+  const text: Record<Cue, string> = { pull: L('往右拖出内袋', 'Drag right to pull out the inner sleeve'), take: L('往右抽出唱片', 'Drag right to slide the record out'), seat: L('往下拖，放到唱盘上\n点标芯翻面', 'Drag onto the platter\nTap the label to flip'), change: L(`点一下，换成${deckName(st.fitting(p.rpm))}`, `Tap to switch to the ${deckName(st.fitting(p.rpm))}`), start: st.state().table.autoPlay ? L('按一下，自己落针', 'Press once, it plays by itself') : st.state().table.start === 'turn' ? L('拧一下，开始转', 'Turn to start') : st.state().table.start === 'lever' ? L('松开刹车，开始转', 'Release the brake to start') : L('按一下开机', 'Press to start'), speed: L(`切到 ${spinText(p.rpm)}`, `Set to ${spinText(p.rpm)}`), arm: L('拖到唱片上，松手落针', 'Drag over the record, let go to play'), lever: L('放下唱臂', 'Lower the arm'), lift: L('放完了，把唱臂拖回去', 'Side finished, drag the arm back'), flip: L('点一下唱片，翻面', 'Tap the record to flip it'), swap: L('这张放完了，换下一张', 'Disc finished, get the next one'), store: L('都放完了，收回封套', 'All done, put it away') };
   // 刚按过、焦点还在上面时不藏，等下一步的名字换上来
   const held = !!ring.current && document.activeElement === ring.current;
   return <><button ref={ring} className={`cue ${cue ?? ''}`} tabIndex={cue || held ? 0 : -1} aria-hidden={!cue && !held} aria-label={cue ? undefined : L('正在进行', 'In progress')} onClick={() => st.doNext()}><i /><span>{cue ? text[cue] : ''}</span></button><div ref={tag} className="tag" /><div ref={tip} className="tag tip" /></>;

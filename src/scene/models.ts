@@ -22,15 +22,24 @@ export async function model(n: string, withAo = true): Promise<{ scene: THREE.Gr
 }
 
 /** 趁空闲先下载：房间、音响和选好的那台唱机，进唱机页时就在缓存里了 */
-export const fetchModels = (tt: string, room: string, tiles: string[], hifi = tt !== 'case' && tt !== 'horn') => Promise.all([...['room-' + room, ...hifi ? ['hifi'] : [], 'tt-' + tt].map(n => url(GLB, n + '.glb')), ...[`room-${room}-day`, ...hifi ? ['hifi'] : [], 'tt-' + tt, ...[...new Set([...tiles, 'brush', 'walnut'])].concat(tt === 'case' ? ['wool'] : ['walnut', 'glass', 'horn'].includes(tt) ? ['felt'] : []).map(n => 'tex/' + n), `room-${room}-lamp`, `room-${room}-floor`].map(n => url(IMG, n + '.webp'))].map(u => fetch(u, { priority: 'low' } as RequestInit).then(r => r.blob()).catch(() => null)));
+export const fetchModels = (tt: string, room: string, tiles: string[]) => Promise.all([...['room-' + room, 'hifi', 'tt-' + tt].map(n => url(GLB, n + '.glb')), ...[`room-${room}-day`, 'hifi', 'tt-' + tt, ...[...new Set([...tiles, 'brush', 'walnut'])].concat(tt === 'slim' || tt === 'horn' ? ['felt'] : []).map(n => 'tex/' + n), `room-${room}-lamp`, `room-${room}-floor`].map(n => url(IMG, n + '.webp'))].map(u => fetch(u, { priority: 'low' } as RequestInit).then(r => r.blob()).catch(() => null)));
 
-export type Look = THREE.MeshPhysicalMaterialParameters & { /** 拉丝 */ brush?: boolean };
+export type Look = THREE.MeshPhysicalMaterialParameters & { /** 拉丝 */ brush?: boolean; /** 厚玻璃板：底面多高、多厚。侧边看进去发绿，上下两道抛光边发亮 */ slab?: [number, number] };
+function edge(m: THREE.Material, [y, h]: [number, number]) {
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSlab;').replace('#include <project_vertex>', `#include <project_vertex>\nvSlab = vec2( ( ( modelMatrix * vec4( transformed, 1. ) ).y - ${y.toFixed(4)} ) / ${h.toFixed(4)}, normalize( mat3( modelMatrix ) * objectNormal ).y );`);
+    // 玻璃里头来回反射：上下边一道亮，中间深一些，还有一道淡淡的盘面倒影
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSlab;').replace('#include <color_fragment>', `#include <color_fragment>
+      { float side = 1. - smoothstep( .35, .92, abs( vSlab.y ) ), k = abs( vSlab.x - .5 ) * 2., glint = smoothstep( .62, .9, k ), band = smoothstep( .22, .0, abs( vSlab.x - .34 ) );
+      diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .34, .56, .49 ), vec3( .93, 1., .97 ), clamp( glint + band * .38, 0., 1. ) ), side ); diffuseColor.a = mix( diffuseColor.a, .66 + .26 * glint, side ); }`);
+  }; m.customProgramCacheKey = () => `slab${y}|${h}`;
+}
 /** 材质按名字配。同一种材质，会亮的键各用各的一份 */
 export function surface(LOOKS: Record<string, Look>) {
   const made = new Map<string, THREE.MeshPhysicalMaterial>();
   return {
     get(n: string, own: string, ao: THREE.Texture | null, lit: boolean) {
-      const key = `${n}|${own}|${lit}`, got = made.get(key); if (got) return got; const { brush, ...k } = LOOKS[n] ?? (console.warn('没有这种材质', n), {} as Look), m = new THREE.MeshPhysicalMaterial(k); m.name = n;
+      const key = `${n}|${own}|${lit}`, got = made.get(key); if (got) return got; const { brush, slab, ...k } = LOOKS[n] ?? (console.warn('没有这种材质', n), {} as Look), m = new THREE.MeshPhysicalMaterial(k); m.name = n; if (slab) edge(m, slab);
       // 拉丝只动粗糙度：贴图均值 0.5，所以基数翻倍
       if (brush) { m.roughnessMap = tile('brush', false); m.roughness = Math.min(1, m.roughness * 2); m.anisotropy = 0.55; m.anisotropyRotation = Math.PI / 2; } if (ao && lit) { m.aoMap = ao; m.aoMapIntensity = 1; } made.set(key, m); return m;
     },
