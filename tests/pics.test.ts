@@ -18,3 +18,6 @@ test('等过一次的不再等；连着三张没到的，这个源当作连不�
   const { patience, note } = await load(); expect(patience(A + '1')).toBe(3500); note(A + '1', false); expect(patience(A + '1')).toBe(200); expect(patience(A + '9')).toBe(3500); note(A + '2', false); note(A + '3', false); expect(patience(A + '9')).toBe(200); expect(patience('https://is1-ssl.mzstatic.com/x')).toBe(3500); note(A + '4', true); expect(patience(A + '9')).toBe(3500);
 });
 test('早点叫一声先取着，等的时间从那时算起', async () => { const { cover, pic } = await load(); void pic(A + 'slow'); await vi.advanceTimersByTimeAsync(3000); let done = false; void cover(A + 'slow', none).then(() => { done = true; }); await vi.advanceTimersByTimeAsync(2100); expect(done).toBe(true); expect(gates.length).toBe(1); });
+test('没有第一选择时，多等一会儿备用的；晚到的也还能换上', async () => {
+  const { cover } = await load(); let done: Awaited<ReturnType<typeof cover>> | undefined, give = (_: string) => {}; void cover(undefined, () => new Promise(ok => { give = ok; })).then(r => { done = r; }); await vi.advanceTimersByTimeAsync(3300); expect(done).toBeUndefined(); await vi.advanceTimersByTimeAsync(300); expect(done!.now).toBeUndefined(); give('https://x/ok'); await vi.advanceTimersByTimeAsync(20); expect(src(await done!.soon)).toBe('https://x/ok');
+});

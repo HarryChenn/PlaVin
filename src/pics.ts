@@ -20,7 +20,7 @@ const LATE = Symbol(), late = (ms: number) => new Promise<typeof LATE>(ok => set
 /** 唱机上用的那张封面：这一版自己的，没有就用专辑的 */
 export const frontOf = (a: Album, p: Pressing) => p.coverUrl ?? (a.plain ? undefined : a.coverUrl?.replace('600x600bb', '1200x1200bb'));
 /** 先等第一选择；过了时限或打不开，再叫备用的一起等 more 毫秒。now 是手上能用的，soon 是还在路上的 */
-export async function cover(u: string | undefined, spare: () => Promise<string | undefined>, more = 1500): Promise<{ now?: HTMLImageElement; soon?: Promise<Pic> }> {
+export async function cover(u: string | undefined, spare: () => Promise<string | undefined>, more = u ? 1500 : 3500): Promise<{ now?: HTMLImageElement; soon?: Promise<Pic> }> {
   const main = pic(u), a = u ? await Promise.race([main, late(patience(u) - (performance.now() - (since.get(u) ?? 0)))]) : undefined; if (a && a !== LATE) return { now: a }; if (a === LATE) note(u!, false);
   const any = first([main, spare().then(s => s === u ? undefined : pic(s))]), b = await Promise.race([any, late(more)]); return b === LATE ? { soon: any } : { now: b as Pic };
 }

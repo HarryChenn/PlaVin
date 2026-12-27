@@ -40,6 +40,10 @@ async function ask() {
   }
   asking = false;
 }
+/** 专辑页上的那一张：马上问；正好被限流，就排进队里歇一会儿再问。返回的函数用来退出 */
+export function spareCover(a: Album, done: () => void): () => void {
+  let on = true, leave = () => {}; const t = performance.now(); void spareCovers([a]).then(ok => { if (!on) return; if (ok) done(); else if (limited > t) leave = queueCover(a, done); }, () => {}); return () => { on = false; leave(); };
+}
 /** 版本还没读到时，先拿手上有的名字、封面和收藏过的那一版显示 */
 export function peekAlbum(src: Source, id: string, pid?: string): Album | undefined {
   const c = cache.get(key(src, id)); if (c) return c; const s = [...readShelf('saved'), ...readShelf('recent')].find(x => x.src === src && x.id === id && (!pid || x.pid === pid));

@@ -5,7 +5,7 @@ import type { Album, Packaging, Pressing, VinylStyle } from '../catalog/types';
 import { DIMS, dimsOf } from '../audio/groove';
 import { drawCover, drawDiscIcon, drawDiscPair, kraftSheet, loadArtFont } from '../scene/art';
 import { getLang, L, setLang, tr } from '../i18n';
-import { queueCover, spareCovers } from '../catalog';
+import { queueCover, spareCover } from '../catalog';
 import { discogsToken } from '../catalog/discogs';
 import { note, patience } from '../pics';
 
@@ -24,7 +24,7 @@ function Bag({ a, url }: { a: Album; url?: string }) {
 function Art({ a, size = 480, url, seek }: CoverProps) {
   const ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = [url, a.coverUrl, a.spareUrl].filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
   useEffect(() => {
-    if (!seek || src && !slow || a.spareUrl) return; let on = true, leave = () => {}; const done = () => { if (on) redraw(n => n + 1); }; if (seek !== 'slow') { void spareCovers([a]).then(ok => { if (ok) done(); }, () => {}); return () => { on = false; }; }
+    if (!seek || src && !slow || a.spareUrl) return; let on = true, leave = () => {}; const done = () => { if (on) redraw(n => n + 1); }; if (seek !== 'slow') { leave = spareCover(a, done); return () => { on = false; leave(); }; }
     const o = new IntersectionObserver(e => { leave(); if (e.some(x => x.isIntersecting)) leave = queueCover(a, done); }); const e = ref.current ?? img.current; if (e) o.observe(e); return () => { on = false; leave(); o.disconnect(); };
   }, [seek, !src, slow, a]);
   // 看得见了还迟迟不到（archive.org 常这样）：先画一张垫着，再去 Apple 找；哪张先到用哪张

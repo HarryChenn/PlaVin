@@ -67,7 +67,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
       for (const t of songs) { t.video = clip(t.title); if (!t.video) continue; if (!t.video.len) t.video.len = t.duration; else if (t.assumed) t.duration = t.video.len; } setVids(whole(pr));
       // 唱片上没写时长的，等一等 Apple 上同一首的长度，槽宽和唱针走多久才对得上；不当成这一版的资料显示
       if (!untitled(pr) && songs.some(t => t.assumed && !t.video)) { const r = await Promise.race([clips, new Promise<null>(ok => setTimeout(() => ok(null), 2500))]); if (!on) return; let k = 0; for (const sd of pr.sides) for (const t of sd.tracks) { const n = r?.lens[k++]; if (n && t.assumed && !t.video) t.duration = n; } }
-      await x.load(al, pr, al.source === 'picks' ? undefined : Promise.race([clips.then(r => r?.cover ?? (al.mb && caa(al.mb))), new Promise<string | undefined>(r => setTimeout(() => r(al.mb && caa(al.mb)), 3500))])); if (!on) return; setS(x.state()); setReady(true); start(pr); const r = await clips; if (!on) return; setSeek(false); if (r) apply(x, pr, r); else setLost(true); x.coming = false;
+      await x.load(al, pr, al.source === 'picks' ? undefined : clips.then(r => r?.cover ?? (al.mb && caa(al.mb)))); if (!on) return; setS(x.state()); setReady(true); start(pr); const r = await clips; if (!on) return; setSeek(false); if (r) apply(x, pr, r); else setLost(true); x.coming = false;
     })().catch(e => { if (on) { x.coming = false; setErr(errText(e)); } });
     return () => { on = false; x.coming = false; quit.abort(); };
   }, [st, src, id, pid, again]);
