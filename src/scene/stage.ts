@@ -9,6 +9,7 @@ import { buildInner, buildSleeve } from './sleeve';
 import { buildRecord, disposeTree, HALF } from './record';
 import { buildTurntable, type TurntableRig } from './turntable';
 import { L } from '../i18n';
+import { cover, frontOf, pic } from '../pics';
 import { Sharp } from './sharp';
 import { beat } from './beat';
 import { deckName, rpmText, savedVolume, saveVolume, turntable, type TurntableSpec } from './turntables';
@@ -35,7 +36,6 @@ export interface StageState {
 }
 /** 下一步该碰哪里：给提示点用 */
 export type Cue = 'pull' | 'take' | 'seat' | 'change' | 'start' | 'speed' | 'arm' | 'lever' | 'lift' | 'flip' | 'swap' | 'store';
-const loadImg = (u?: string) => !u ? Promise.resolve(undefined) : new Promise<HTMLImageElement | undefined>(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(undefined); i.src = u.replace('https://i.discogs.com/', 'discogs-img/'); });
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /** 反射环境从这一点拍：唱盘上方 */
@@ -137,11 +137,13 @@ export class Stage {
   /** spare：版本自己的封面贴不上时改用的图，比如没有图片转发的静态托管 */
   async load(a: Album, p: Pressing, spare?: Promise<string | undefined>) {
     if (a.source === 'picks' && p.packaging === 'paper') a = { ...a, plain: true }; const id = ++this.loadId, swap = !!this.record; this.stopAuto(); if (swap) this.held = this.heldGoal = 0; this.album = a; this.pressing = p; this.T = this.Tgoal = 0; this.flip = this.flipGoal = 0; this.shift.set(0, 0); this.gate = this.gateGoal = 0; this.yaw = this.yawGoal = 0; this.discIndex = this.side = 0; this.cont = this.wish = false; this.told = ''; this.deck.ended = false; this.deck.groove = null; this.deck.motor = false; this.deck.armR = REST_R; this.deck.cueUp = true; this.deck.job = null; this.camInit = false; const fit = this.fit();
-    const [cover, back] = await Promise.all([loadImg(p.coverUrl ?? (a.plain ? undefined : a.coverUrl?.replace('600x600bb', '1200x1200bb'))).then(async i => i ?? loadImg(await spare)), loadImg(p.backUrl), this.staged, fit]); if (id !== this.loadId || this.dead) return; this.cover = cover; this.photos = []; const shots = Promise.all(p.sides.map(s => loadImg(s.label))), put = (l: (HTMLImageElement | undefined)[]) => { this.photos = l; }, soon = await Promise.race([shots, wait(2500)]); if (id !== this.loadId || this.dead) return; if (Array.isArray(soon)) put(soon); else void shots.then(l => { if (id === this.loadId && !this.dead && l.some(Boolean)) { put(l); this.makeRecord(); } });
-    if (cover && !a.palette) { const [, g] = canvas(48); g.drawImage(cover, 0, 0, 48, 48); try { a.palette = paletteFrom(g.getImageData(0, 0, 48, 48).data); } catch { /* 跨域图片读不了像素 */ } }
+    const [art, rear] = await Promise.all([cover(frontOf(a, p), async () => a.plain ? spare : a.spareUrl ?? spare), cover(p.backUrl, async () => undefined, 0), this.staged, fit]); if (id !== this.loadId || this.dead) return; this.cover = art.now; let back = rear.now; this.photos = []; const shots = Promise.all(p.sides.map(s => pic(s.label))), put = (l: (HTMLImageElement | undefined)[]) => { this.photos = l; }, soon = await Promise.race([shots, wait(2500)]); if (id !== this.loadId || this.dead) return; if (Array.isArray(soon)) put(soon); else void shots.then(l => { if (id === this.loadId && !this.dead && l.some(Boolean)) { put(l); this.makeRecord(); } });
+    const tint = () => { if (!this.cover || a.palette) return; const [, g] = canvas(48); g.drawImage(this.cover, 0, 0, 48, 48); try { a.palette = paletteFrom(g.getImageData(0, 0, 48, 48).data); } catch { /* 跨域图片读不了像素 */ } }; tint();
     await loadArtFont([a.title, a.artist, p.label, p.catno, p.country, p.look.text, ...p.sides.flatMap(s => s.tracks.map(t => t.title))].join('')); if (id !== this.loadId || this.dead) return;
-    for (const o of [this.sleeve, ...this.bags]) if (o) disposeTree(o);
-    this.sleeve = buildSleeve(a, p, cover, back); this.tag(this.sleeve, 'sleeve'); this.scene.add(this.sleeve); this.stain.on(this.sleeve);
+    const wrap = () => { if (this.sleeve) disposeTree(this.sleeve); this.sleeve = buildSleeve(a, p, this.cover, back); this.tag(this.sleeve, 'sleeve'); this.scene.add(this.sleeve); this.stain.on(this.sleeve); };
+    for (const o of this.bags) disposeTree(o); wrap();
+    // 封面还在路上：先用自动画的开场，到了再换上
+    const swapIn = (x: typeof art.soon, put: (i: HTMLImageElement) => void) => void x?.then(i => { if (!i || id !== this.loadId || this.dead) return; put(i); wrap(); this.makeRecord(); this.stir(); }); swapIn(art.soon, i => { this.cover = i; tint(); }); swapIn(rear.soon, i => { back = i; });
     const bag = buildInner(p, a); this.bags = Array.from({ length: bagsOf(p.sides.length) }, (_, i) => i ? bag.clone() : bag); this.peek = this.bags.map(() => 0); this.scene.add(...this.bags); for (const b of this.bags) this.stain.on(b); this.useBag(); this.makeRecord(); this.heldGoal = 1; if (swap) this.audio.take(); if (this.spec.id !== this.place.deck) this.sayFit();
   }
   private sayFit() { const r = rpmText(this.pressing!.rpm); const n = deckName(this.fitting(this.pressing!.rpm)); this.say(L(`唱片是 ${r} 转，先换上${n}`, `${r} rpm record: using the ${n}`)); }
@@ -583,7 +585,7 @@ export class Stage {
     else if (this.view === 'room') {
       const { x, w, top } = this.wall.size, W = Math.max(w + 0.5, asp < 0.8 ? 5.6 : 12), lo = -1.1, H = Math.max(top, 4.4) + 0.3 - lo, h = this.span.y, free = Math.max(0.3, 1 - (2 * Math.abs(this.pad.y) + /* 上下给按钮留的地方；横着拿的手机，按钮都在角上，少留一点 */ (asp < 0.8 ? 150 : Math.min(235, Math.max(110, h * 0.31)))) / h), t17 = Math.tan(this.cam.fov * Math.PI / 360), need = Math.max(H / 2 / (t17 * free), W / 2 / (t17 * room)), d = Math.min(27, need), cy = lo + H / 2 - (this.pad.y > 8 ? 0 : asp < 0.8 ? 4 : 10) * 2 * t17 * d / h; /* 退到后墙还不够，就把镜头放广 */ zoom = Math.max(0.78, d / need); g.t.set(x, cy, -1.2); g.p.set(x, cy + d * 0.13, -1.2 + d);
     }
-    else { const pan = up * 0.7 * (1 - sm(this.T, 2.1, 2.7)) * (this.record?.position.x ?? 0), low = up * (1 - Math.min(1, Math.abs(this.pad.y) / (0.1 * this.span.y))), held = new THREE.Vector3(pan, HELD.y + 0.05, HELD.z), hp = new THREE.Vector3(pan, 3.7, HELD.z + 7.6 * Math.max(1, 1.55 / room * (0.6 + 0.4 * pair), tall)), hi = sm(room, 1.35, 2), /* 唱机矮，镜头也低一点 */ sit = 0.7 * (this.spec.top - 1.3), /* 竖屏：机身宽的那几台，镜头往右让、再退一点 */ broad = up * Math.max(0, this.spec.right - 2.7), /* 留声机：退后抬高，把喇叭收进来 */ bell = this.spec.id === 'horn' ? 1 - 0.75 * up : 0, /* 竖屏：唱机放低到曲名上面，机位也低一点，上半截让给墙上的收藏 */ drop = low * Math.min(0.2 * this.span.y, Math.max(0, this.span.y / 2 - 110 - 0.29 * this.span.x)) / this.span.y * 5.8 * wide, dt0 = new THREE.Vector3(0.5 - 1.15 * hi - 0.08 * up + 0.55 * broad + (0.55 + 0.5 * hi) * bell, 0.95 + sit - 0.05 * hi + drop + 1.12 * bell, 0.1), far = wide * (1 + 0.16 * hi + 0.2 * broad + 0.42 * bell), dp = new THREE.Vector3(0.1 - 0.75 * hi + 0.32 * up + 0.55 * broad, 1 + sit + (4.5 - 0.7 * low) * far, 0.1 + (6.1 + 0.5 * low) * far); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k); }
+    else { const pan = up * 0.7 * (1 - sm(this.T, 2.1, 2.7)) * (this.record?.position.x ?? 0), low = up * (1 - Math.min(1, Math.abs(this.pad.y) / (0.1 * this.span.y))), held = new THREE.Vector3(pan, HELD.y + 0.05, HELD.z), hp = new THREE.Vector3(pan, 3.7, HELD.z + 7.6 * Math.max(1, 1.55 / room * (0.6 + 0.4 * pair), tall)), hi = sm(room, 1.35, 2), /* 唱机矮，镜头也低一点 */ sit = 0.7 * (this.spec.top - 1.3), /* 竖屏：机身宽的那几台，镜头往右让、再退一点 */ broad = up * Math.max(0, this.spec.right - 2.7), /* 留声机：退后抬高，把喇叭收进来 */ bell = this.spec.id === 'horn' ? 1 - 0.75 * up : 0, /* 竖屏：唱机放低到曲名上面，机位也低一点，上半截让给墙上的收藏 */ drop = low * Math.min(0.2 * this.span.y, Math.max(0, this.span.y / 2 - 110 - 0.29 * this.span.x)) / this.span.y * 5.8 * wide, /* 横着的矮屏：唱机往上提一点，左前角的开关不压在曲名底下 */ flat = up || bell ? 0 : 0.07 * Math.min(1, Math.max(0, (500 - this.span.y) / 80)) * 5.8 * wide, dt0 = new THREE.Vector3(0.5 - 1.15 * hi - 0.08 * up + 0.55 * broad + (0.55 + 0.5 * hi) * bell, 0.95 + sit - 0.05 * hi + drop - flat + 1.12 * bell, 0.1), far = wide * (1 + 0.16 * hi + 0.2 * broad + 0.42 * bell), dp = new THREE.Vector3(0.1 - 0.75 * hi + 0.32 * up + 0.55 * broad, 1 + sit + (4.5 - 0.7 * low) * far, 0.1 + (6.1 + 0.5 * low) * far); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k); }
     const e = this.camInit && !this.calm ? 1 - Math.exp(-dt * 3.2) : 1; this.camInit = true; this.cam.position.lerp(g.p, e); this.ctl.target.lerp(g.t, e); this.cam.lookAt(this.ctl.target);
     if (Math.abs(this.cam.zoom - zoom) > 1e-4) { this.cam.zoom += (zoom - this.cam.zoom) * e; this.cam.updateProjectionMatrix(); }
   }

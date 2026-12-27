@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ShelfItem } from '../catalog/shelf';
 import { canvas, drawBag, drawCover, loadArtFont } from './art';
+import { cover, first, pic } from '../pics';
 import { tile } from './models';
 import type { Room } from './room';
 import type { RoomSpec } from './rooms';
@@ -22,7 +23,6 @@ export function spots(n: number, tall: boolean): [number, number][] {
   const W = sizeOf(tall), STEP = stepOf(tall); return rows(n, tall).flatMap((c, r) => Array.from({ length: c }, (_, i) => i).sort((a, b) => Math.abs(a - (c - 1) / 2) - Math.abs(b - (c - 1) / 2) || a - b).map((i): [number, number] => [midOf(tall) + (i - (c - 1) / 2) * (W + GAP), FLOOR0 + r * STEP + W / 2]));
 }
 
-const pic = (u?: string) => !u ? Promise.resolve(undefined) : new Promise<HTMLImageElement | undefined>(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(undefined); i.src = u.replace('https://i.discogs.com/', 'discogs-img/'); });
 const keyOf = (x: ShelfItem) => `${x.src}/${x.id}/${x.pid}`;
 type Paint = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number;
 
@@ -46,9 +46,9 @@ export class Wall {
     const show = async (s: CanvasImageSource) => { for (const k of [0.2, 0.3, 0.45, 0.65, 1]) { if (this.dead || !this.art.has(keyOf(x))) return; g.globalAlpha = k; g.drawImage(s, 0, 0, N, N); g.globalAlpha = 1; t.needsUpdate = true; this.done(); await new Promise(r => setTimeout(r, 50)); } };
     const square = (i: HTMLImageElement) => { const [q, h] = canvas(N), k = Math.min(i.naturalWidth, i.naturalHeight); h.drawImage(i, (i.naturalWidth - k) / 2, (i.naturalHeight - k) / 2, k, k, 0, 0, N, N); return q; };
     void (async () => {
-      let i: HTMLImageElement | undefined; for (const u of new Set([x.pressing.coverUrl, x.coverUrl, x.spareUrl])) if (i ??= await pic(u)) break;
-      if (x.src === 'archive') { const [q, h] = canvas(N); drawBag(h, N, i); return show(q); } if (i) return show(square(i));
-      await loadArtFont(x.title + x.artist); const [q, h] = canvas(N); drawCover(h, N, x); await show(q); i = await pic(await this.seek(x).catch(() => undefined)); if (i) await show(square(i));
+      const urls = [...new Set([x.pressing.coverUrl, x.coverUrl, x.spareUrl])].filter(u => !!u), got = await cover(urls[0], async () => urls[1]); let i = got.now ?? (got.soon || !urls[2] ? undefined : await pic(urls[2]));
+      if (x.src === 'archive') { const bag = (i?: HTMLImageElement) => { const [q, h] = canvas(N); drawBag(h, N, i); return show(q); }; await bag(i); i = await got.soon; if (i) await bag(i); return; } if (i) return show(square(i));
+      await loadArtFont(x.title + x.artist); const [q, h] = canvas(N); drawCover(h, N, x); await show(q); i = await first([...got.soon ? [got.soon] : [], this.seek(x).then(pic, () => undefined)]); if (i) await show(square(i));
     })(); return t;
   }
   private lay() {
