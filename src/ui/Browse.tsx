@@ -14,7 +14,7 @@ import { useTitle } from './media';
 import { getLang, L, tr, useLang } from '../i18n';
 import { Shuffle } from 'lucide-react';
 import { Cover, errText, IconBtn, Nav, place, Sleeve, Token } from './bits';
-import { settle } from './trail';
+import { read, settle } from './trail';
 import { DECADES, fromHash, type Tab, toHash } from './where';
 
 /** 分类：全部、精选、能放整首的老唱片，其余是流派在 GENRES 里的位置 */
@@ -32,11 +32,12 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
   Object.assign(memo, { tab, q, dec, n, pk, more, deep, tunes, fix, old, kind });
   useEffect(() => { const meta = deepMeta(); void loadAll(meta); let on = true; void meta.then(m => { if (on && m) setTotal(m.total); }, () => {}); void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); return () => { on = false; }; }, []);
   useLayoutEffect(() => { if (place.y && !who) scrollTo(0, place.y); }, []); const leave = () => { if (!who) place.y = scrollY; place.song = ''; note(); };
-  const text = q.trim(), by = !!who && text === who, aged = !text && tab === 'old', field = useRef<HTMLInputElement>(null), seen = useRef(at);
+  const text = q.trim(), by = !!who && text === who, aged = !text && tab === 'old', field = useRef<HTMLInputElement>(null), seen = useRef(at), /** 页面上这些对应的是哪个地址 */ stands = useRef(at.join('/')), pen = useRef(0);
   // 在看什么就写进地址；地址变了（点了标志、前进后退、改了网址）就照地址来
-  const note = () => { const h = toHash({ tab, q, dec, kind }, who); if (!by) place.find = h; if (location.hash !== h && (location.hash || h !== '#/')) settle(h); };
-  useEffect(() => { const t = window.setTimeout(note, 400); return () => clearTimeout(t); }, [text, tab, dec, kind]);
-  useEffect(() => { if (seen.current === at) return; seen.current = at; const w = fromHash(at); setQ(w.q); setTab(w.tab); setDec(w.dec); setKind(w.kind); setN(STEP); }, [at]);
+  const note = () => { const h = toHash({ tab, q, dec, kind }, who); if (!by) place.find = h; if (location.hash !== h && (location.hash || h !== '#/')) settle(h); stands.current = read().join('/'); };
+  // 等的时候浏览器已经退到、转到别的页，页面还没跟上：别把那一页的地址盖掉
+  useEffect(() => { pen.current = window.setTimeout(() => { if (read().join('/') === stands.current) note(); }, 400); return () => clearTimeout(pen.current); }, [text, tab, dec, kind]);
+  useEffect(() => { if (seen.current === at) return; seen.current = at; stands.current = at.join('/'); clearTimeout(pen.current); const w = fromHash(at); setQ(w.q); setTab(w.tab); setDec(w.dec); setKind(w.kind); setN(STEP); }, [at]);
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input,select,textarea')) return; e.preventDefault(); field.current?.select(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   // 老唱片的名单点开这一类、或开始搜索时才取
   const fetchOld = () => { setLost(false); oldRecords().then(setOld, () => setLost(true)); };

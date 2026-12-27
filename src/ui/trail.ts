@@ -2,6 +2,10 @@
 interface Mark { n: number; from: string }
 const tops = new Map<number, number>(); let at = 0, here = '';
 const mark = () => history.state as Partial<Mark> | null;
+/** 手打的地址里可能有落单的 %，解不开就照原样 */
+const plain = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+/** 地址切开的各段 */
+export const read = () => location.hash.replace(/^#\/?/, '').split('/').map(plain);
 /** 到了一页：新开的记下从哪来，返回 0；退回来的返回上次滚到的地方 */
 export function arrive(): number {
   const n = mark()?.n; if (typeof n === 'number') at = n; else { at = Math.max(at + 1, Date.now()); history.replaceState({ n: at, from: here } satisfies Mark, ''); }

@@ -458,7 +458,7 @@ export class Stage {
   private lay(o: { root: THREE.Group; ready: Promise<void> }) { this.stain.on(o.root); void o.ready.then(() => { this.stain.on(o.root); this.cast = []; }, () => {}); }
   setVolume(v: number) { saveVolume(this.audio.volume = Math.min(1, Math.max(0, v))); this.stir(); this.emit(); }
   /** 键盘上下键：旋钮跟着转，旁边写着数；镜头没对着，就写在提示里 */
-  nudge(d: number) { this.setVolume(Math.round((this.audio.volume + d) * 20) / 20); const [x, y] = this.spotOf('vol'), seen = x > 40 && y > 90 && x < this.el.clientWidth - 40 && y < this.el.clientHeight - 10; if (seen) this.turned = performance.now(); else this.say(L(`音量 ${Math.round(this.audio.volume * 100)}`, `Volume ${Math.round(this.audio.volume * 100)}`)); }
+  nudge(d: number) { this.setVolume(Math.round((this.audio.volume + d) * 20) / 20); const [x, y] = this.spotOf('vol'), seen = x > 40 && y > 90 && x < this.el.clientWidth - 40 && y < this.el.clientHeight - 10; if (seen) { this.turned = performance.now(); /* 马上写出来，不等下一帧 */ this.onFrame?.(); } else this.say(L(`音量 ${Math.round(this.audio.volume * 100)}`, `Volume ${Math.round(this.audio.volume * 100)}`)); }
   turned = -1e4;
   private focus = new Focus(); private lens = true; private tip = new THREE.Vector3();
   private keen = new Sharp(); private calm = matchMedia('(prefers-reduced-motion: reduce)').matches; private debug = location.search.includes('debug');

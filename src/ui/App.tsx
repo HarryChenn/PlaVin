@@ -6,11 +6,9 @@ import { Browse } from './Browse';
 import { Shared, Shelf } from './Shelf';
 import { AlbumPage } from './AlbumPage';
 import { Moving } from './bits';
-import { arrive, restore } from './trail';
+import { arrive, read, restore } from './trail';
 const Player = lazy(() => again(() => import('./Player')));
 
-/** 手打的地址里可能有落单的 %，解不开就照原样 */
-const plain = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } }, read = () => location.hash.replace(/^#\/?/, '').split('/').map(plain);
 export function App() {
   useLang();
   const [r, set] = useState(read), back = useRef(0);
