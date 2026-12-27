@@ -24,7 +24,7 @@ import { credits, nobody, tongues } from '../catalog/words';
 import { L, tr, useLang } from '../i18n';
 import { useMedia } from './media';
 import { Cover, errText, IconBtn, Moving, place, rpmText, useOnline } from './bits';
-import { leave } from './trail';
+import { leave, settle } from './trail';
 import { frontOf, pic } from '../pics';
 import { quickCover } from '../catalog/quick';
 
@@ -56,10 +56,10 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
     // 在专辑页点了某一首进来的：直接上唱机，针落到那首
     if (place.cue) want.current = place.cue; place.cue = undefined; const cue = want.current?.pid === pid ? want.current : undefined, start = (pr: Pressing) => { want.current = undefined; if (cue && pr.sides[cue.side]?.tracks[cue.track]) void x.playAt(cue.side, cue.track, true); };
     (async () => {
-      const get = async () => { const al = await getAlbum(src, id, again > 0); return [al, await getPressing(al, pid)] as const; }, [[al, pr]] = await Promise.all([get(), x.away()]); if (!on) return; if (!pr.coverUrl) await Promise.race([quickCover(al), new Promise(r => setTimeout(r, 1500))]); if (!on) return; void pic(frontOf(al, pr)); const art = al.source === 'picks' ? Promise.race([picks().then(loadCovers), new Promise(r => setTimeout(r, 3500))]) : null; await restoreAudio(`${src}/${id}`, pr, untitled(pr)).catch(() => {}); await art; if (!on) return; setA(al); setP(pr); setReady(false); addRecent(al, pr); setSeek(true);
+      let gone = false; const get = async () => { const al = await getAlbum(src, id, again > 0); /* 旧链接里的那一版，资料里可能已经合并或删掉了：换成打开专辑页时先选的那一版，地址也跟着改 */ gone = !al.guess && !al.pressings.some(x => x.id === pid) && al.pressings.length > 0; const to = gone ? leadOf(al).id : pid; if (gone && on) settle(`#/play/${src}/${encodeURIComponent(id)}/${encodeURIComponent(to)}`); return [al, await getPressing(al, to)] as const; }, told = () => { if (gone) x.say(L('链接里的那一版已经不在资料里，换成了这张的另一版', 'The pressing in this link is no longer listed, so this is another pressing of the same record'), 6); }, [[al, pr]] = await Promise.all([get(), x.away()]); if (!on) return; if (!pr.coverUrl) await Promise.race([quickCover(al), new Promise(r => setTimeout(r, 1500))]); if (!on) return; void pic(frontOf(al, pr)); const art = al.source === 'picks' ? Promise.race([picks().then(loadCovers), new Promise(r => setTimeout(r, 3500))]) : null; await restoreAudio(`${src}/${id}`, pr, untitled(pr)).catch(() => {}); await art; if (!on) return; setA(al); setP(pr); setReady(false); addRecent(al, pr); setSeek(true);
       if (al.source === 'archive') {
         x.coming = true; const full = (async () => { for (const [i, sd] of pr.sides.entries()) for (const [j, t] of sd.tracks.entries()) if (t.full && !t.audioUrl) { setPart(0); const u = await fetchFull(t, k => { if (on) setPart(k); }, quit.signal); if (!on) return; x.setTrackAudio(i, j, u); } })().then(() => true, () => false);
-        await x.load(al, pr); if (!on) return; setS(x.state()); setReady(true); start(pr); const ok = await full; if (!on) return; x.coming = false; setSeek(false); setLost(!ok); return;
+        await x.load(al, pr); if (!on) return; setS(x.state()); setReady(true); told(); start(pr); const ok = await full; if (!on) return; x.coming = false; setSeek(false); setLost(!ok); return;
       }
       x.coming = true; const clips = loadPreviews(al, pr).catch(() => null), songs = pr.sides.flatMap(sd => sd.tracks);
       // 整首的视频：编号跟着版本资料一起存着，有就先记在曲目上；没写时长的也按它的长度刻槽
@@ -68,7 +68,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
       for (const t of songs) { t.video = clip(t.title); if (!t.video) continue; if (!t.video.len) t.video.len = t.duration; else if (t.assumed) t.duration = t.video.len; } setVids(whole(pr));
       // 唱片上没写时长的，等一等 Apple 上同一首的长度，槽宽和唱针走多久才对得上；不当成这一版的资料显示
       if (!untitled(pr) && songs.some(t => t.assumed && !t.video)) { const r = await Promise.race([clips, new Promise<null>(ok => setTimeout(() => ok(null), 2500))]); if (!on) return; let k = 0; for (const sd of pr.sides) for (const t of sd.tracks) { const n = r?.lens[k++]; if (n && t.assumed && !t.video) t.duration = n; } }
-      await x.load(al, pr, al.source === 'picks' ? undefined : clips.then(r => r?.cover ?? (al.mb && caa(al.mb)))); if (!on) return; setS(x.state()); setReady(true); start(pr); const r = await clips; if (!on) return; setSeek(false); if (r) apply(x, pr, r); else setLost(true); x.coming = false;
+      await x.load(al, pr, al.source === 'picks' ? undefined : clips.then(r => r?.cover ?? (al.mb && caa(al.mb)))); if (!on) return; setS(x.state()); setReady(true); told(); start(pr); const r = await clips; if (!on) return; setSeek(false); if (r) apply(x, pr, r); else setLost(true); x.coming = false;
     })().catch(e => { if (on) { x.coming = false; setErr(errText(e)); } });
     return () => { on = false; x.coming = false; quit.abort(); };
   }, [st, src, id, pid, again]);
@@ -129,7 +129,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
   return <div role="main" className={['player', s?.dark && 'dark', panel && 'open', tubed && 'tubed', s?.staged && 'staged'].filter(Boolean).join(' ')} data-t={T.toFixed(2)} data-zone={s?.spot.zone} {...drop}><div className="gl" ref={host} />
     {!err && <Haul done={!!s?.staged} />}
     {st && ready && <Overlay st={st} p={p!} onShelf={() => setPanel('crate')} />}
-    <header role="group" aria-label={L('唱机页工具', 'Player tools')} className="top"><a className="ic" href={`#/album/${src}/${encodeURIComponent(id)}/${encodeURIComponent(pid)}`} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); leave(e.currentTarget.hash); }} aria-label={L('返回', 'Back')} title={L('返回', 'Back')}><ChevronLeft /></a>
+    <header role="group" aria-label={L('唱机页工具', 'Player tools')} className="top"><a className="ic" href={`#/album/${src}/${encodeURIComponent(id)}/${encodeURIComponent(p && a?.id === id ? p.id : pid)}`} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); leave(e.currentTarget.hash); }} aria-label={L('返回', 'Back')} title={L('返回', 'Back')}><ChevronLeft /></a>
       <div className="cluster">
         {s?.glow && <IconBtn label={L('开关灯', 'Lights')} on={s.dark} onClick={() => st!.toggleDark()}><Lightbulb /></IconBtn>}
         <IconBtn label={L('换视角', 'Change view')} onClick={() => st?.setView(view === 'free' ? 'auto' : VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length])}><SwitchCamera /></IconBtn>
