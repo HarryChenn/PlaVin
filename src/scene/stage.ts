@@ -60,7 +60,7 @@ export class Stage {
     this.ctl = new OrbitControls(this.cam, r.domElement); this.ctl.enableDamping = true; this.ctl.enablePan = false; this.ctl.minDistance = 1.4; this.ctl.maxDistance = 21; this.ctl.maxPolarAngle = 1.5; this.ctl.enabled = false;
     this.deck.onDrop = () => this.audio.needleDrop(); this.audio.onError = () => this.say(L('有音频没能加载', 'Some audio could not be loaded')); this.audio.onShut = () => this.say(L('浏览器要点一下才肯出声：点一下画面', 'Your browser needs a tap before it plays sound: tap anywhere'));
     const d = r.domElement; d.style.touchAction = 'none'; d.addEventListener('pointerdown', this.onDown, { capture: true }); d.addEventListener('pointermove', this.onMove); for (const n of ['pointerdown', 'pointermove'] as const) d.addEventListener(n, this.stir); addEventListener('keydown', this.stir); d.addEventListener('pointerleave', () => { if (!this.drag) this.setHover('', 0, 0); }); d.addEventListener('wheel', () => { if (this.view !== 'free') this.setView('free'); }, { capture: true, passive: true }); addEventListener('pointercancel', this.onUp); addEventListener('pointerup', this.onUp);
-    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(el); this.resize(); this.raf = requestAnimationFrame(this.frame); document.addEventListener('visibilitychange', this.hide);
+    this.ro = new ResizeObserver(() => { this.resize(); this.frozen = 0; this.stir(); }); this.ro.observe(el); this.resize(); this.raf = requestAnimationFrame(this.frame); document.addEventListener('visibilitychange', this.hide);
   }
 
   private spec: TurntableSpec; private dark = 0; private darkGoal = 0; 
@@ -152,6 +152,7 @@ export class Stage {
   private useBag() { this.inner = this.bags[this.slot]; this.bags.forEach((b, i) => this.tag(b, b === this.inner ? 'inner' : 'mate' + i)); }
   private tag(o: THREE.Object3D, id: string) { o.traverse(n => { n.userData.hit = id; }); }
   private makeRecord() {
+    this.stir();
     if (this.record) disposeTree(this.record); const p = this.pressing!, a = this.album!;
     this.grooves = p.sides.map(s => buildGroove(s, p.size, p.shape)); const g = (i: number) => this.grooves[i] ?? buildGroove({ name: '', tracks: [] }, p.size, p.shape);
     this.record = buildRecord(a, p, this.discIndex, [g(this.discIndex * 2), g(this.discIndex * 2 + 1)], this.cover, this.photos); this.tag(this.record, 'disc'); this.stain.on(this.record, true); this.scene.add(this.record);
@@ -463,10 +464,10 @@ export class Stage {
   nudge(d: number) { this.setVolume(Math.round((this.audio.volume + d) * 20) / 20); const [x, y] = this.spotOf('vol'), seen = x > 40 && y > 90 && x < this.el.clientWidth - 40 && y < this.el.clientHeight - 10; if (seen) { this.turned = performance.now(); /* 马上写出来，不等下一帧 */ this.onFrame?.(); } else this.say(L(`音量 ${Math.round(this.audio.volume * 100)}`, `Volume ${Math.round(this.audio.volume * 100)}`)); }
   turned = -1e4;
   private focus = new Focus(); private lens = true; private tip = new THREE.Vector3();
-  private keen = new Sharp(); private calm = matchMedia('(prefers-reduced-motion: reduce)').matches; private debug = location.search.includes('debug');
+  private keen = new Sharp(); private calm = matchMedia('(prefers-reduced-motion: reduce)').matches; private debug = /debug(?!=live)/.test(location.search);
   /** 画多细由它看着办（scene/sharp.ts）；降到最低还不够就停阴影 */
   private adapt(ms: number) {
-    if (this.debug || document.hidden || ms > 400) return; const { x: w, y: h } = this.span, a = this.keen.feed(ms, devicePixelRatio, w, h, this.lens && this.view === 'needle');
+    if (this.debug || document.hidden) return; const { x: w, y: h } = this.span, a = this.keen.feed(ms, devicePixelRatio, w, h, this.lens && this.view === 'needle');
     if (a === 'lens') this.lens = false; else if (a === 'size') { this.resize(); this.frugal = this.keen.quality < 0.5; }
   }
   /** 影子只在有东西动过时重画。唱盘在转不算：圆的影子不变 */
@@ -475,15 +476,18 @@ export class Stage {
     const v = [this.light.dir.x, this.light.dir.z, this.rig.parts, this.deck.armR * 4, this.deck.lift, this.deck.cueUp ? 1 : 0, this.flip, this.pressing?.shape && this.T >= 3 ? this.deck.angle : 0]; for (const o of [this.record, this.sleeve, this.inner]) if (o) v.push(o.position.x, o.position.y, o.position.z, o === this.record ? 0 : o.quaternion.y, this.gate); for (const x of this.peek) v.push(x);
     if (v.length === this.cast.length && v.every((x, i) => Math.abs(x - this.cast[i]) < (this.frugal ? 0.4 : 0.003))) return; this.cast = v; this.r.shadowMap.needsUpdate = true;
   }
-  private stir = () => { this.calmFor = 0; };
+  private stir = () => { this.calmFor = 0; }; /** 清楚的那一张是什么时候画的，0 是没有 */ private frozen = 0;
   /** 没有东西在动时每秒只画十来帧，省电、不发烫；一碰就回到满帧 */
   private calmFor = 0; private pose: number[] = [];
   private idle(dt: number) {
-    const { deck: d, cam: c } = this, v = [this.T, this.held, this.flip, this.gate, this.yaw, this.pitchA, this.shift.x, this.shift.y, d.rpm, d.armR, d.lift, this.audio.volume, ...c.position.toArray(), ...c.quaternion.toArray(), this.rig.parts];
+    const { deck: d, cam: c } = this, v = [this.T, this.held, this.flip, this.gate, this.yaw, this.pitchA, this.shift.x, this.shift.y, d.rpm, d.armR, d.lift, this.audio.volume, this.dark, this.bulb, this.dim, this.pad.x, this.pad.y, c.zoom, ...c.position.toArray(), ...c.quaternion.toArray(), this.rig.parts];
     const same = !this.drag && !d.motor && d.rpm < 0.01 && v.length === this.pose.length && v.every((x, i) => Math.abs(x - this.pose[i]) < 1e-4); this.pose = v; this.calmFor = same ? this.calmFor + dt : 0;
   }
   private frame = (now: number) => {
-    if (this.dead) return; this.raf = requestAnimationFrame(this.frame); const calm = this.calmFor > 1.5 && !this.debug; if (calm && now - this.last < 80) return; const dt = Math.min(0.5, (now - this.last) / 1000 || 0.016); this.last = now; if (!calm) this.adapt(dt * 1000); this.run(dt); this.idle(dt); this.hifi.update(this.audio.meter(), this.audio.volume, dt); this.reflect(); this.stain.follow(this.record, this.light); this.shade(); this.r.render(this.scene, this.cam); if (this.lens) this.focus.apply(this.r, this.scene, this.cam, this.view === 'free' ? this.ctl.target : this.rig.stylus.getWorldPosition(this.tip)); this.onFrame?.();
+    if (this.dead) return; this.raf = requestAnimationFrame(this.frame); const calm = this.calmFor > 1.5 && !this.debug; if (calm && now - this.last < 80) return; const rest = calm && this.keen.quality < 1, dt = Math.min(0.5, (now - this.last) / 1000 || 0.016); this.last = now; if (!calm) this.adapt(dt * 1000); this.run(dt); this.idle(dt);
+    // 画不动的机器平时画得粗，停下来就补一张清楚的，不再一直画（隔几秒看一眼有没有后到的东西）；一动又回到粗的
+    if (rest && this.calmFor > 0) { if (this.frozen && now - this.frozen < 5000) return; if (!this.frozen) this.resize(1); this.frozen = now; } else if (this.frozen) { this.frozen = 0; this.resize(); }
+    this.hifi.update(this.audio.meter(), this.audio.volume, dt); this.reflect(); this.stain.follow(this.record, this.light); this.shade(); this.r.render(this.scene, this.cam); if (this.lens) this.focus.apply(this.r, this.scene, this.cam, this.view === 'free' ? this.ctl.target : this.rig.stylus.getWorldPosition(this.tip)); this.onFrame?.();
   };
   /** 走过真实的一小段时间：以正在放的声音为准，唱针跟着它 */
   private run(dt: number) { this.audio.live = true; this.warp(dt); this.audio.live = false; this.audio.align(this.deck); }
@@ -590,7 +594,7 @@ export class Stage {
     if (Math.abs(this.cam.zoom - zoom) > 1e-4) { this.cam.zoom += (zoom - this.cam.zoom) * e; this.cam.updateProjectionMatrix(); }
   }
   private span = new THREE.Vector2(1, 1);
-  private resize() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.span.set(w, h); this.r.setPixelRatio(location.search.includes('debug=fast') ? 0.4 : this.keen.ratio(devicePixelRatio, w, h)); this.r.setSize(w, h); this.cam.aspect = w / h; this.wall.shape(w < h * 0.8); if (this.cam.view?.enabled) this.cam.setViewOffset(w, h, this.pad.x, this.pad.y, w, h); this.cam.updateProjectionMatrix(); }
+  private resize(quality = this.keen.quality) { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.span.set(w, h); this.r.setPixelRatio(location.search.includes('debug=fast') ? 0.4 : this.keen.ratio(devicePixelRatio, w, h, quality)); this.r.setSize(w, h); this.cam.aspect = w / h; this.wall.shape(w < h * 0.8); if (this.cam.view?.enabled) this.cam.setViewOffset(w, h, this.pad.x, this.pad.y, w, h); this.cam.updateProjectionMatrix(); }
 
   // ---------- 状态 ----------
   subscribe(f: (s: StageState) => void) { this.subs.add(f); f(this.state()); return () => { this.subs.delete(f); }; }
