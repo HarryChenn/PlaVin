@@ -11,7 +11,7 @@ import type { Album, Pressing, Holo } from '../catalog/types';
 import { Head } from './Head';
 import { SHAPE } from '../catalog/shape';
 import { countryName } from '../catalog/country';
-import { detail, lookText } from '../catalog/terms';
+import { detail, hueText, lookText } from '../catalog/terms';
 import { credits, nobody } from '../catalog/words';
 import { calledOf } from '../catalog/nick';
 import { styleName } from '../catalog/styles';
@@ -24,6 +24,7 @@ import { Others } from './Others';
 import { useTitle } from './media';
 import { prime } from '../audio/prime';
 import { consent } from '../audio/tube';
+import { discOf } from '../catalog/discogs';
 
 /** 署名里的每个名字都能点，去看这个人的其他唱片；合辑和佚名没有这样的一页 */
 const Credit = ({ a }: { a: Album }) => <>{credits(a.artist).map((x, i) => i % 2 || nobody(x) ? x : <a key={i} href={`#/by/${encodeURIComponent(x.trim())}`}>{x}</a>)}</>;
@@ -53,6 +54,8 @@ function holoText(p: Pressing, h: Holo) {
 }
 /** 选中这一版的曲目，一面一列 */
 type Find = Awaited<ReturnType<typeof deepVideos>>; type Spot = Awaited<ReturnType<typeof deepSpot>>;
+/** 三张起、每张颜色不一样的套装：一张张摆出来 */
+function Hues({ p, a }: { p: Pressing; a: Album }) { const l = useMemo(() => p.looks!.map((look, i) => ({ ...discOf(p, i), look, looks: undefined })), [p]); return <ul className="hues">{l.map((x, i) => <li key={i} title={lookText(x.look.text)} role="img" aria-label={lookText(x.look.text)}><DiscIcon p={x} a={a} size={34} /></li>)}</ul>; }
 const Songs = ({ p, old, find, spot, href }: { p: Pressing; old?: boolean; find?: Find; spot?: Spot; /** 这一版的唱机页 */ href?: string }) => { const all = p.sides.flatMap(s => s.tracks), n = all.filter(t => find?.(t.title)).length, name = place.song.toLowerCase(), mine = name ? all.find(t => t.title.toLowerCase() === name) ?? (spot?.n === all.length ? all[spot.i] : undefined) : undefined; return <><div className={old ? 'songs old' : 'songs'} aria-busy={old}>{p.sides.map((s, k) => s.tracks.length > 0 && <ol key={s.name} aria-label={L(`${s.name} 面`, `Side ${s.name}`)}>{s.tracks.map((t, i) => <li key={t.id} className={t === mine ? 'mine' : undefined}><Head l={s.tracks} i={i} /><a href={href} onClick={() => { prime(); place.cue = { pid: p.id, side: k, track: i }; }}><i>{s.name}{i + 1}</i><span>{t.title}{t.by && <small>{t.by}</small>}</span><i>{find?.(t.title) && <MonitorPlay role="img" aria-label={L('能放整首', 'Plays in full')} />}<b>{t.assumed ? '' : fmt(t.duration)}</b></i></a></li>)}</ol>)}</div>
   <p className="key"><span>{L('点一首，唱机就放它。', 'Tap a track to play it.')}</span>{n > 0 && <span><MonitorPlay />{consent.get() === 'no' ? L('有整首。你选了只放试听，在唱机页的“曲目”里能改回来', 'Has full songs. You chose previews only; change it under Tracks at the turntable') : n < all.length ? L('能用 YouTube 放整首，其余放 30 秒试听', 'Plays in full from YouTube; the rest are 30-second previews') : L('每一首都能用 YouTube 放整首', 'Every track plays in full from YouTube')}</span>}</p></>; };
 /** 换版本时上面的说明和曲目会变长变短，这里让下面的版本格子留在原处：手机上补滚动（Safari 不会自己补），电脑上说明那块只增高不缩回；版本少了页面变短，也不让浏览器往上顶 */
@@ -104,7 +107,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
   if (!a) return <main><Nav /><p className={err ? 'note bad' : 'note'} role={err ? 'alert' : 'status'}>{err || L('正在读取专辑…', 'Loading the album…')}{err && <button className="text" onClick={() => setAgain(n => n + 1)}>{L('再试一次', 'Try again')}</button>}</p>{err.includes('Discogs') && <div className="fine"><Token onChange={() => setAgain(n => n + 1)} /></div>}</main>;
   const lands = a.pressings.length > 8 ? [...new Set(a.pressings.map(p => p.country))].sort() : [], groups = new Map<string, Pressing[]>(); for (const p of rows) groups.set(alike(p), [...groups.get(alike(p)) ?? [], p]);
   // 两种样子叫法一样时，带上方括号里的商品名区分
-  const nameOf = (p: Pressing, short = true) => [lookText(p.look.text, short), p.shape && !lookText(p.look.text, short).includes(L(...SHAPE[p.shape])) && L(...SHAPE[p.shape]), (p.inch || p.size !== 12) && `${p.inch ?? p.size}″`, bonus(p).map(z => `+ ${lookText(p.look.text, short).includes(z.split(' ')[0]) ? z.split(' ').at(-1) : z}`).join(' ')].filter(Boolean).join(' '), named = [...groups.values()].map(l => nameOf(l[0])), twice = (l: string[], n: string) => l.filter(x => x === n).length > 1,
+  const nameOf = (p: Pressing, short = true) => [hueText(p, short), p.shape && !hueText(p, short).includes(L(...SHAPE[p.shape])) && L(...SHAPE[p.shape]), (p.inch || p.size !== 12) && `${p.inch ?? p.size}″`, bonus(p).map(z => `+ ${lookText(p.look.text, short).includes(z.split(' ')[0]) ? z.split(' ').at(-1) : z}`).join(' ')].filter(Boolean).join(' '), named = [...groups.values()].map(l => nameOf(l[0])), twice = (l: string[], n: string) => l.filter(x => x === n).length > 1,
     // 名字一样、样子不一样的，把差在哪儿说出来：备注里才写半透明的、带蚀刻的、多碟各不相同的；还分不开就连商品名一起写
     differ = (p: Pressing) => { const n = nameOf(p), h = p.holo && HOLO[p.holo.kind]; return !twice(named, n) ? n : (p.look.style === 'translucent' && !/透明|trans|clear/i.test(n) ? L('半透明', 'Translucent ') : '') + n + (h ? L(` + ${h[0]}`, ` + ${h[1].toLowerCase()}`) : '') + (p.looks ? ` × ${p.looks.length}` : ''); },
     told = [...groups.values()].map(l => differ(l[0])), called = (l: Pressing[], p: Pressing) => twice(told, differ(l[0])) ? nameOf(l.find(x => /\[/.test(x.look.text)) ?? p, false) : differ(l[0]) === nameOf(l[0]) ? nameOf(p) : differ(p);
@@ -115,7 +118,8 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
         {picked && (picked.sides.length ? <Songs p={picked} find={vids} spot={spot} href={href} /> : songs.current && !bad ? <Songs old p={songs.current} find={vids} /> : <p className={bad ? 'note bad' : 'note'} role={bad ? 'alert' : undefined}>{bad || L('正在读取曲目…', 'Loading tracks…')}{bad && <button className="text" onClick={() => setAgain(n => n + 1)}>{L('再试一次', 'Try again')}</button>}</p>)}</section>
       <section className="about"><div className="head-info"><h1 className="title">{a.title}</h1><p className="by"><Credit a={a} /></p><p className="meta">{[calledOf(a) && L(`又叫 ${calledOf(a)}`, `aka ${calledOf(a)}`), a.year, tr(a.genre)].filter(Boolean).join(' · ')}<Moods a={a} />{a.link && <a href={a.link} target="_blank" rel="noreferrer">{a.source === 'archive' ? 'Internet Archive' : a.source === 'musicbrainz' ? 'MusicBrainz' : 'Discogs'}<ExternalLink /></a>}{a.source === 'picks' && <a href={`#/album/discogs/${id}`}>{L('全部版本', 'All pressings')}</a>}</p>
         {picked && <div className="pick"><a className="go" href={href} aria-label={play} title={play} onClick={() => prime()}><Play /></a><IconBtn label={kept ? L('取消收藏', 'Remove from collection') : L('收藏', 'Save')} on={kept} onClick={() => { toggleSaved(a, picked); setTick(n => n + 1); }}><Heart /></IconBtn><Follow href={href!} p={picked} a={a} /></div>}
-        {cur && <div className="spec" ref={spec}><h2>{lookText(cur.look.text)}</h2>
+        {cur && <div className="spec" ref={spec}><h2>{hueText(cur)}</h2>
+          {cur.looks && cur.looks.length > 2 && <Hues p={cur} a={a} />}
           <p>{[cur.year, countryName(cur.country)].filter(Boolean).map(x => `${x} · `)}{cur.label.split(', ').map((x, i) => <span key={i}>{i > 0 && ', '}<Maker name={x} /></span>)} {cur.catno}</p>
           <p>{[discs > 1 && L(`${discs} 张`, `${discs} discs`), [`${cur.inch ?? cur.size}″`, ...bonus(cur)].join(' + '), cur.shape && L(...SHAPE[cur.shape]), L(`${speeds(cur)} 转`, `${speeds(cur)} rpm`), `${cur.weight} g`, packName(cur.packaging)].filter(Boolean).join(' · ')}</p>
           {parseFloat(cur.inch ?? '') > 12 && <p>{L('广播电台用的大盘，家用唱机放不下，按 12″ 显示。', 'Too big for a home turntable, so it is shown at 12″.')}</p>}

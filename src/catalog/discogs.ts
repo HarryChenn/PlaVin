@@ -40,8 +40,11 @@ export async function loadDiscogs(id: string): Promise<Album> {
 }
 const bareName = (s: string) => s.replace(/ \(\d+\)$/, '');
 export const withQty = (q: number, s?: string) => [q > 1 ? `${q} ×` : '', s].filter(Boolean).join(' ');
+const hued = (x: string) => /\bblack\b/i.test(x) || parseVinylLook(x).style !== 'black';
 /** 双碟写“Red & Blue”，是一张红一张蓝：单色的说明正好和张数一样多，就一张分一种 */
 function perDisc(t: string, n: number): string[] {
+  // “Disc 1 White, Disc 2 Black”
+  const by = n > 1 && n < 9 ? t.split(/[\s,;/&+]*\b(?:discs?|disks?|lps?|records?|vinyl)\s*#?([1-8])\b\s*[:=–-]?\s*/i) : []; if (by.length === n * 2 + 1 && !by[0].trim() && by.every((x, i) => i % 2 ? +x === (i + 1) / 2 : !i || hued(x))) return by.filter((_, i) => i && i % 2 === 0);
   const l = n > 1 && n < 9 ? colorWords(t).split(/\s*(?:,|;|&|\+|\band\b)\s*/i).filter(Boolean) : []; return l.length === n && !/\/|[ab][ -]side/i.test(t) && l.every(x => ['solid', 'translucent', 'clear'].includes(parseVinylLook(x).style) || /^black$/i.test(x)) ? l : Array<string>(n).fill(t);
 }
 type Cut = Pick<Plate, 'size' | 'rpm' | 'inch' | 'shape' | 'mixed'>;

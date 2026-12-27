@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildGroove, dimsOf } from '../src/audio/groove';
 import { discOf, fitSides, fromRow } from '../src/catalog/discogs';
 import { bagsOf, matePeek, ritualPose } from '../src/scene/ritual';
+import { hueText } from '../src/catalog/terms';
+import { setLang } from '../src/i18n';
 
 const row = (f: string, country = 'US') => fromRow(['1', '1979', country, 'Columbia', 'X', f]);
 describe('一套里几张碟大小、转速不一样', () => {
@@ -46,4 +48,13 @@ describe('盒装', () => {
     expect(b.sleeve.p.z - a.sleeve.p.z).toBeCloseTo(0.25); expect(b.sleeve.q.angleTo(b.inner.q)).toBeLessThan(1e-6); expect(b.sleeve.p.z - 0.25).toBeGreaterThan(b.inner.p.z);
     for (let i = 0; i < 12; i++) expect(matePeek(i, 5, 2, 1, 12)).toBeLessThan(1);
   });
+});
+
+describe('一套里几种胶色', () => {
+  const texts = (f: string) => row(f).looks?.map(l => l.text);
+  it('写明第几张是什么颜色的，各归各的', () => {
+    expect(texts('2|Disc 1 White, Disc 2 Black|LP')).toEqual(['White', 'Black']); expect(texts('2|LP1: Red / LP2: Blue|LP')).toEqual(['Red', 'Blue']); expect(texts('2|Disc 1 Remastered, Disc 2 Live|LP')).toBeUndefined(); expect(texts('2|Disc 2 Red|LP')).toBeUndefined();
+    expect(texts('1|Purple|LP;2|Disc 1 White, Disc 2 Black|LP;1|Red|LP')).toEqual(['Purple', 'White', 'Black', 'Red']);
+  });
+  it('四种起只数个数', () => { setLang('zh'); expect(hueText(row('1|Red|LP;1|Blue|LP;1|Green|LP;1|White|LP'))).toBe('4 种胶色'); expect(hueText(row('1|Red|LP;1|Blue|LP'))).not.toMatch(/种/); });
 });

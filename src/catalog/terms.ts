@@ -22,6 +22,8 @@ function lift(text: string, names: string[]): string {
   const got: string[] = [], t = text.replace(/^([A-Z](?:[A-Z/ ]{1,8})[A-Z])\s+-\s+(?=[A-Z][a-z])/, (_, x: string) => { got.push(x); return ''; }).replace(/"([^"]+)"/g, (_, x: string) => { got.push(x.replace(/,$/, '')); return ' '; }).replace(/\(([^()]+)\)/g, (all: string, x: string) => { if (x.split(/\s*(?:,|\/|\+|&|\bw\/|\bwith\b|\band\b)\s*/i).every(y => !y || part(y) || EXTRA.test(y) || /side/i.test(y))) return all; got.push(x); return ' '; });
   if (!/[a-z]{3}/i.test(t.replace(/\[.*?\]/g, ''))) return text; names.push(...got); return t;
 }
+/** 套装里每张一种颜色的，三种以内照写，再多就数个数 */
+export const hueText = (p: Pressing, short = false) => { const n = new Set(p.looks?.map(l => l.text)).size; return n > 3 ? L(`${n} 种胶色`, `${n} colors`) : lookText(p.look.text, short); };
 /** 胶色的说法。中文：“Blue Translucent” → “半透明蓝胶”；方括号里的商品名照抄 */
 export function lookText(text: string, short = false): string {
   if (text === 'Shellac') return L('虫胶', 'Shellac'); if (text === 'Diamond Disc') return L('钻石唱片', 'Diamond Disc'); if (getLang() === 'zh' && /^colou?r(?:ed)?(?: (?:vinyls?|wax|lps?|discs?))?$/i.test(text.trim())) return '彩胶'; if (getLang() === 'zh' && /^random(?:ly)?[ -]colou?r(?:ed|s)?(?: vinyls?)?$/i.test(text.trim())) return '随机颜色'; if (getLang() !== 'zh' || CJK.test(text)) return short ? tr(text).replace(/\s*\[.*?\]/g, '') : tr(text);
