@@ -107,6 +107,8 @@ export interface Album {
   spareUrl?: string;
   /** 译名等，只用于搜索 */
   alias?: string;
+  /** 华语、日本的艺人：先去当地的 Apple 店里找封面和试听 */
+  home?: 'zh' | 'ja';
   /** 封面的主要颜色，书脊和标芯跟着它走 */
   palette?: string[];
   /** 当年没有画封面，只有纸套。列表里用唱片本身的照片或所在专辑的封面，3D 里不贴 */

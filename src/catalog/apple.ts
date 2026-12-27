@@ -73,8 +73,8 @@ export async function loadPreviews(a: Album, p: Pressing): Promise<ReturnType<ty
   return { urls: r.urls, lens: r.lens, other: r.other, link, cover };
 }
 /** 先问哪个地区的店：中文歌手去香港、台湾，日本的去日本，其余去美国 */
-export function storesOf(as: Pick<Album, 'title' | 'artist' | 'genre'>[]): string[] {
-  const t = as.map(a => a.title + a.artist).join(''), g = as[0].genre; if (g === '华语流行') return ['hk', 'tw']; if (g === '日本流行' || /[\u3040-\u30ff]/.test(t)) return ['jp', 'us']; return /[\u4e00-\u9fff]/.test(t) ? ['hk', 'jp'] : ['us', 'gb'];
+export function storesOf(as: Pick<Album, 'title' | 'artist' | 'genre' | 'home'>[]): string[] {
+  const t = as.map(a => a.title + a.artist).join(''), g = as[0].genre, home = as[0].home; if (home === 'zh' || g === '华语流行') return ['hk', 'tw']; if (home === 'ja' || g === '日本流行' || /[\u3040-\u30ff]/.test(t)) return ['jp', 'us']; return /[\u4e00-\u9fff]/.test(t) ? ['hk', 'jp'] : ['us', 'gb'];
 }
 /** 艺人名比对用的写法。日本区把姓和名隔开写（松田 聖子），资料上是连着的 */
 const person = (s: string) => fold(s.replace(/(?<=[\u3040-\u30ff\u3400-\u9fff々])[ \u3000](?=[\u3040-\u30ff\u3400-\u9fff々])/g, ''));

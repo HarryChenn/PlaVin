@@ -1,6 +1,8 @@
 import { Check, Heart, HeartPlus, Share } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { missing, openShelf, packShelf, readShelf, takeAll, type ShelfItem } from '../catalog/shelf';
+import { loadCovers } from '../catalog/apple';
+import { picks } from '../catalog/picks';
+import { item, missing, openShelf, packShelf, readShelf, takeAll, type ShelfItem } from '../catalog/shelf';
 import { lookText } from '../catalog/terms';
 import type { Album } from '../catalog/types';
 import { L } from '../i18n';
@@ -18,11 +20,13 @@ function Send({ list }: { list: ShelfItem[] }) {
   const go = () => { if (navigator.share && matchMedia('(pointer:coarse)').matches) return void navigator.share({ title: L('我的黑胶收藏', 'My vinyl collection'), url }).catch(() => {}); void navigator.clipboard.writeText(url).then(() => setOk(true), () => prompt(label, url)); };
   return <>{url && <IconBtn label={label} onClick={go}>{ok ? <Check /> : <Share />}</IconBtn>}<span className="said" role="status">{ok && L('链接已复制', 'Link copied')}</span></>;
 }
+/** 还什么都没有的时候，摆几张好看的彩胶，点进去就能收 */
+function Start() { const [l, setL] = useState<ShelfItem[]>([]); useEffect(() => { let on = true; const show = (all: Album[]) => { if (on) setL(all.flatMap(a => { const p = a.pressings.find(x => x.id === a.star) ?? a.pressings.find(x => x.look.style !== 'black'); return p ? [item(a, p)] : []; }).slice(0, 8)); }; picks().then(all => { show(all); return loadCovers(all).then(() => show(all)); }).catch(() => {}); return () => { on = false; }; }, []); return l.length > 0 && <><h2 className="sub">{L('从这几张开始', 'Start with one of these')}</h2><Row list={l} /></>; }
 export function Shelf() {
   useTitle(L('收藏', 'Collection')); const [saved] = useState(() => readShelf('saved')), [recent] = useState(() => readShelf('recent'));
   return <main><Nav on="shelf" /><div className="topline"><h1 className="title">{L('收藏', 'Collection')}</h1>{saved.length > 0 && <Send list={saved} />}</div>
     {saved.length ? <Row list={saved} /> : <p className="note"><Heart />{L('在专辑页点心形，唱片就会放到这里。', 'Tap the heart on an album and it will show up here.')}</p>}
-    {recent.length > 0 && <><h2 className="sub">{L('最近播放', 'Recently played')}</h2><Row list={recent} /></>}</main>;
+    {recent.length > 0 && <><h2 className="sub">{L('最近播放', 'Recently played')}</h2><Row list={recent} /></>}{!saved.length && !recent.length && <Start />}</main>;
 }
 /** 打开别人发来的收藏（或者自己从另一台设备带过来的）：先看，想要再一次收下 */
 export function Shared({ data }: { data: string }) {
