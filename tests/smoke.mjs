@@ -233,6 +233,8 @@ const PARTS = {
  /** 双碟：翻面、换碟、点歌、整套放下去 */
  async set() {
   await open(play(556257, p => p.q === 2)); const run = f => st(async f => { const ok = new Function('s', 'return ' + f); for (let i = 0; i < 600 && !ok(window.stage); i++) { window.stage.warp(0.4); await new Promise(r => setTimeout(r, 25)); } return ok(window.stage); }, f), end = () => st(() => { const s = window.stage, g = s.deck.groove; s.deck.armR = g.dims.locked + 0.004; s.warp(1); }), side = () => st(() => window.stage.side);
+  // 手机上套装也看得见曲名和心形，“第几张”在上面一行，不出画面、不压着别的
+  { const was = page.viewportSize(); await page.setViewportSize({ width: 360, height: 640 }); await page.waitForTimeout(400); await shot('phone'); const [d, i, h, g] = await Promise.all(['.discs', '.info', '.info .ic', '.deck .go'].map(q => page.locator(q).boundingBox())); ck(h && h.width >= 40 && h.x + h.width <= i.x + i.width + 1 && i.x + i.width <= 360 && d.y + d.height <= Math.min(i.y, g.y) && d.x >= 0 && d.x + d.width <= 360, '手机上双碟：第几张、曲名、心形各有地方'); await page.setViewportSize(was); await page.waitForTimeout(200); await st(() => window.stage.warp(2)); }
   // 自动放：四面一路放下去，放完停下
   await page.click('.deck .go'); ck(await run('s.deck.down && s.deck.spot.track === 0') && await side() === 0, '自动播放，A 面落针');
   await end(); ck(await run('s.side === 1 && s.deck.down') && await st(() => window.stage.T) === 3, 'A 面放完，自己翻到 B 面接着放'); await end(); ck(await run('s.side === 2 && s.deck.down'), 'B 面放完，自己换第二张'); await shot('c');
