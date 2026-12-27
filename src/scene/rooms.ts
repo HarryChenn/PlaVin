@@ -28,7 +28,7 @@ export const ROOMS: RoomSpec[] = [
     looks: { wall: { color: '#c6c5c2', map: 'plaster' }, trim: { color: '#d0cfcc' }, ceil: { color: '#ecebe8' }, oak: { map: undefined, color: '#c9c8c5', rough: 0.36, grain: 0 }, inside: { map: undefined, color: '#c4c3c0', rough: 0.5 }, floor: { map: 'concrete', color: '#c3c1bd', rough: 0.55, grain: 0 }, cloth: { color: '#e4e2dc' }, linen: { color: '#8f9192' }, wool: { color: '#f0efeb' }, clay: { color: '#c9c7c2' } },
   },
   {
-    id: 'night', name: '深夜', night: true, gain: 2.8, hifi: { shell: 'black', amp: true }, curtain: '#4a3a31', desk: [-8.3, -6.6, -3.1, 9, 0, 2.9], lantern: 1.9, tall: [], shelf: [0, 1, 2, 3, 4].map(i => [bay(i), 3.1, -2.6, 2.62]),
+    id: 'night', name: '深夜', night: true, gain: 4, hifi: { shell: 'black', amp: true }, curtain: '#4a3a31', desk: [-8.3, -6.6, -3.1, 9, 0, 2.9], lantern: 1.9, tall: [], shelf: [0, 1, 2, 3, 4].map(i => [bay(i), 3.1, -2.6, 2.62]),
     looks: { wall: { color: '#3d3733', map: 'plaster' }, slat: { map: 'oak', color: '#6b584c', rough: 0.6 }, trim: { color: '#2d2a28' }, ceil: { color: '#3b3734' }, oak: { color: '#55483f', rough: 0.4, grain: 0.35 }, inside: { color: '#463b34' }, floor: { color: '#4a3626', rough: 0.42 }, cloth: { map: 'wool', color: '#74381f', rough: 0.5 }, linen: { color: '#a08a6c' }, wool: { color: '#5c3f33' }, white: { color: '#c9c2b6' }, clay: { color: '#5a4a3e' }, art: { map: 'halves' } },
   },
 ];
