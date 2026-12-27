@@ -4,6 +4,8 @@ import { standard } from './guess';
 import { codeOf } from './country';
 import { almost, forms, heardAs, listen, squash } from './sound';
 import { tongues } from './words';
+import { appleAt } from './quick';
+import { dubsOf } from './nick';
 /** 封面和 30 秒官方试听，附商店链接。每次向 Apple 现取，不随应用分发。 */
 interface Row { wrapperType: string; collectionId: number; collectionName: string; collectionViewUrl: string; artistName: string; artworkUrl100?: string; trackName?: string; previewUrl?: string; trackTimeMillis?: number; trackCount?: number; artistId?: number; releaseDate?: string }
 /** 上一次被 Apple 说“问得太勤”是什么时候 */
@@ -54,6 +56,8 @@ export function pickPreviews(songs: (Pick<Row, 'trackTimeMillis'> & Pick<Row, 't
 export const untitled = (p: Pressing) => p.sides.every(s => s.tracks.every(t => /^Side [A-Z]$/.test(t.title)));
 export async function loadPreviews(a: Album, p: Pressing): Promise<ReturnType<typeof pickPreviews>> {
   const titles = p.sides.flatMap(s => s.tracks.map(t => t.title)), wait = 60000; if (untitled(p)) return { urls: titles.map(() => undefined), lens: [], other: [] };
+  // 编号早就配好的，不用再搜
+  const known = a.source === 'discogs' ? appleAt(a.id) : undefined; if (known?.store === 'us') a.apple ??= known;
   const found = a.apple ? undefined : await findAlbum(a, p, wait), at = a.apple ??= found?.at, song = (l: Row[]) => l.filter(r => r.wrapperType === 'track');
   const r = pickPreviews(at ? song(await get(`lookup?id=${at.id}&entity=song&limit=200&country=${at.store}`, wait)) : [], a, titles, true, titles.some(native) ? await listen(at?.store === 'jp') : undefined), left = titles.flatMap((_, i) => r.urls[i] ? [] : [i]); if (!left.length) return r;
   // 这张里没有的（或者整张都没上架），在同一家店里找这位艺人的同名歌；两面各一位艺人的，两位都找；合辑按每首写的艺人找，最多问六位
@@ -90,7 +94,7 @@ async function askCovers(artist: string, called: string[], stores: string[], ful
   const from = performance.now(); for (const s of new Set([...stores, 'jp'])) if (m.size < (stores.includes(s) ? 10 : 1) && limited < from) { const l = await get(`search?term=${encodeURIComponent(artist)}&entity=album&attribute=artistTerm&limit=200&country=${s}`).catch(() => []), who = LOCAL.includes(s) && !native(artist) ? homeName(l) : '', id = full && l.find(r => names.includes(person(r.artistName)) || !!who && r.artistName === who)?.artistId, all = id ? [...l, ...await discography(id, s).catch(() => [])] : l; for (const r of all) { const k = bare(r.collectionName), by = ` ${person(r.artistName)} `, rank = rankOf(r, who); if (names.some(n => by.includes(` ${n} `)) || who && r.artistName.includes(who)) put(k, r, rank); if (rank < 2) { for (const x of forms(r.collectionName, names, true)) put(x, r, 2); if (!native(r.collectionName)) latin.push(r); } } }
   // 双 A 面单曲两首歌都写在名字里，先按全名对，再按第一首对；名字后面挂着“某某版”的，去掉再对一次；还对不上就换个写法，再不行看是不是照读音登记的
   const heard = latin.length && LOCAL.includes(stores[0]) ? await listen(stores[0] === 'jp') : undefined, said = heardAs(latin);
-  return { size: m.size, fill: (l: Album[]) => { for (const a of l) a.spareUrl ??= [...[...tongues(a.title), a.title.split(' / ')[0], a.title.replace(/ [-–] [^-–]*(edition|version|ver\.|remaster|mix|anniversary)\S*$/i, '')].map(bare), ...forms(a.title, names)].map(t => m.get(t)).find(x => x && (x.rank < 3 || !alone(a)))?.url ?? [...m].find(([k, x]) => x.rank < 3 && almost(k, bare(tongues(a.title)[0])))?.[1].url ?? heard?.(tongues(a.title), +a.year, names, said)?.artworkUrl100?.replace(/\d+x\d+bb/, '600x600bb'); } };
+  return { size: m.size, fill: (l: Album[]) => { for (const a of l) a.spareUrl ??= [...[...tongues(a.title), ...dubsOf(a.id) ?? [], a.title.split(' / ')[0], a.title.replace(/ [-–] [^-–]*(edition|version|ver\.|remaster|mix|anniversary)\S*$/i, '')].map(bare), ...forms(a.title, names)].map(t => m.get(t)).find(x => x && (x.rank < 3 || !alone(a)))?.url ?? [...m].find(([k, x]) => x.rank < 3 && almost(k, bare(tongues(a.title)[0])))?.[1].url ?? heard?.(tongues(a.title), +a.year, names, said)?.artworkUrl100?.replace(/\d+x\d+bb/, '600x600bb'); } };
 }
 /** 古典曲名各国写法不同：Symphonie Nr. 3 = Symphony No. 3 */
 const word = (w: string) => /^(sym?ph|sinf)oni/.test(w) ? 'symphony' : /^(nr|nos|n)$/.test(w) ? 'no' : /^(kon[zc]ert|concerto)/.test(w) ? 'concerto' : /^sonat/.test(w) ? 'sonata' : w;
@@ -119,7 +123,7 @@ const discography = async (id: number, store: string, patience = 0) => (await ge
 async function findAlbum(a: Album, p?: Pick<Pressing, 'country'>, patience = 0): Promise<{ row?: Row; at?: NonNullable<Album['apple']>; home?: { who: string; store: string } }> {
   // 古典唱片常把作曲家、乐团、指挥一起署名，店里只写其中一两位
   const each = tongues(a.artist).flatMap(x => { const l = x.split(/, | & | and | \/ /i); return l.length > 1 ? l.map(fold).filter(y => y.includes(' ')) : []; });
-  const ts = tongues(a.title).flatMap(t => t.split(' / ')).map(fold).filter(Boolean), as = namesOf(a).map(person).filter(Boolean), artist = singers(a)[0], mine = (r: Row) => { const x = person(r.artistName); return !!x && (as.some(y => x.includes(y) || y.includes(x)) || each.some(y => ` ${x} `.includes(` ${y} `))); };
+  const ts = [...tongues(a.title).flatMap(t => t.split(' / ')), ...dubsOf(a.id) ?? []].map(fold).filter(Boolean), as = namesOf(a).map(person).filter(Boolean), artist = singers(a)[0], mine = (r: Row) => { const x = person(r.artistName); return !!x && (as.some(y => x.includes(y) || y.includes(x)) || each.some(y => ` ${x} `.includes(` ${y} `))); };
   const self = ts.some(t => as.includes(t)), plain = (t: string) => fold(t.replace(/\(.*?\)|\[.*?\]| - (EP|Single)$/g, '')), named = (r: Row, who = '') => [fold(r.collectionName), plain(r.collectionName)].some(t => ts.includes(t) || (self || !!who && ts.includes(fold(who))) && as.includes(t));
   // 名字里多出来的只是艺人名或“豪华版”这类词，也算
   const own = new Set(as.flatMap(x => x.split(' '))), near = (r: Row) => { const l = plain(r.collectionName).split(' ').map(word); return ts.some(t => { const w = t.split(' ').map(word); return w.join('').length > 3 && w.every(x => l.includes(x)) && l.every(x => w.includes(x) || own.has(x) || EDITION.test(x)); }); };

@@ -3,6 +3,8 @@ import type { Album } from './types';
 import t2s from './t2s.json';
 import { folder, inYears, parties, split, tongues } from './words';
 import { own } from '../again';
+import { loadIds } from './quick';
+import { dubsOf } from './nick';
 /** “全部唱片”的目录，由 tools/fetch-index.mjs 生成：只有名字、年份、流派和编号，按拥有的人数排。版本、曲目、封面在打开时才取。 */
 export type Row = [id: number, title: string, artist: string, year: number, genres: number, mb: string];
 /** 流派位的顺序，和 tools/fetch-index.mjs 一致 */
@@ -20,13 +22,16 @@ export function toEntry([id, title, artist, year, bits, mb]: Row): Entry {
   const m = mb ? uuid(mb) : undefined, g = bits >> 15 & 1 ? 15 : bits >> 16 & 1 ? 16 : 31 - Math.clz32(bits & -bits);
   return { bits, key: '', a: { id: String(id), source: 'discogs', title, artist, year: year ? String(year) : '', genre: GENRES[g] ?? '', mb: m, coverUrl: m && caa(m), link: `https://www.discogs.com/master/${id}`, pressings: [] } };
 }
+/** 搜索比对用的字：艺人、专辑名，加上俗名 */
+export const keyOf = (a: Album) => [fold(`${a.artist} ${a.title}`), ...dubsOf(a.id) ?? []].join(' ');
 /** 每个词都要出现，写了年份的按年份挑；名字一样的排前面，其余按原来的热门顺序。extra 是从分片名单里已经搜到的，接在后面一起排 */
 export function find(list: Entry[], q: string, extra: Entry[] = []): Album[] {
   const s = split(q), k = fold(q), n = fold(s.name), w = n.split(' ').filter(Boolean); if (!w.length && !s.years.length) return [];
-  const name = (e: Entry) => e.key ||= fold(`${e.a.artist} ${e.a.title}`), hit = list.filter(e => w.every(x => name(e).includes(x)) && inYears(s.years, name(e), e.a.year)); extra.forEach(name); hit.push(...extra);
+  const name = (e: Entry) => e.key ||= keyOf(e.a), hit = list.filter(e => w.every(x => name(e).includes(x)) && inYears(s.years, name(e), e.a.year)); extra.forEach(name); hit.push(...extra);
   // 专辑和艺人同名时，看哪边更热门：搜 Radiohead 先出乐队的唱片，搜 Blue 先出那张专辑
   const bare = (x: string) => x.replace(/^the /, ''), same = (x: string) => x === k || !!n && bare(x) === bare(n), by = (e: Entry) => same(fold(e.a.artist)), titled = hit.findIndex(e => same(fold(e.a.title)) && !by(e)), band = hit.findIndex(by), first = band >= 0 && (titled < 0 || band < titled);
-  const rank = (e: Entry) => first && by(e) ? 0 : same(fold(e.a.title)) ? 1 : by(e) ? 2 : e.key.startsWith(n || k) ? 3 : w.length || e.key.includes(k) ? 4 : 5;
+  /** 打的正是这张的俗名：White Album、Led Zeppelin IV */
+  const dubbed = (e: Entry) => dubsOf(e.a.id)?.some(d => same(d) || same(`${bare(fold(e.a.artist))} ${d}`) || bare(n) === `${bare(fold(e.a.artist))} ${d}`), rank = (e: Entry) => dubbed(e) ? -1 : first && by(e) ? 0 : same(fold(e.a.title)) ? 1 : by(e) ? 2 : e.key.startsWith(n || k) ? 3 : w.length || e.key.includes(k) ? 4 : 5;
   return hit.map(e => [rank(e), e] as const).sort((x, y) => x[0] - y[0]).map(([, e]) => e.a);
 }
 
@@ -49,7 +54,7 @@ export let state: State = { list: [], done: false }, job: Promise<void> | undefi
 const set = (s: State) => { state = s; subs.forEach(f => f()); };
 const load = async (n: string) => { const r = await own(`catalog/${n}.json`); if (!r.ok) throw new Error(`HTTP ${r.status}`); const l = (await r.json() as Row[]).map(toEntry); l.forEach(e => byId.set(e.a.id, e.a)); return l; };
 /** 先取最热门的几百张，再取两万多张。lazy：名单可以分片搜时，剩下的五万张先不取 */
-export const loadAll = (lazy: Promise<unknown> = Promise.resolve()) => job ??= (async () => { const rest = load('rest'); rest.catch(() => {}); const top = await load('top'); set({ list: top, done: false }); const all = [...top, ...await rest]; if (await lazy.catch(() => {})) return set({ list: all, done: true, part: true }); set({ list: all, done: false }); set({ list: [...all, ...await load('more')], done: true }); })().catch(() => { job = undefined; set({ ...state, done: true, bad: true }); });
+export const loadAll = (lazy: Promise<unknown> = Promise.resolve()) => job ??= (async () => { const rest = load('rest'); rest.catch(() => {}); const [top] = await Promise.all([load('top'), /* 等它一下，头一屏就能用上；慢了不等 */ Promise.race([loadIds(), new Promise(ok => setTimeout(ok, 1500))])]); set({ list: top, done: false }); const all = [...top, ...await rest]; if (await lazy.catch(() => {})) return set({ list: all, done: true, part: true }); set({ list: all, done: false }); set({ list: [...all, ...await load('more')], done: true }); })().catch(() => { job = undefined; set({ ...state, done: true, bad: true }); });
 export function loadMore() {
   if (!state.part || !state.done) return; const { list } = state; set({ list, done: false, part: true });
   load('more').then(l => set({ list: [...list, ...l], done: true }), () => set({ list, done: true, part: true, bad: true }));
@@ -62,7 +67,7 @@ export function addCovers(l: [id: string, url: string][]) { let n = 0; for (cons
 /** 网上搜到的专辑，目录里已经有的换成目录里那张；那张原来没有 MusicBrainz 编号的，顺便补上封面和编号 */
 export function adopt(l: Album[], list = state.list): Album[] {
   const byMb = new Map(list.flatMap(e => e.a.mb ? [[e.a.mb, e.a] as const] : [])), near = new Map<string, Entry[]>(), tight = (s: string) => fold(s).replace(/ /g, '');
-  const rows = (a: Album) => { const k = `${a.artist}/${a.alias ?? ''}`; let r = near.get(k); if (!r) { const names = [a.artist, ...(a.alias ?? '').split(' / ')].map(fold).filter(Boolean); near.set(k, r = list.filter(e => !e.a.mb && names.some(n => (e.key ||= fold(`${e.a.artist} ${e.a.title}`)).includes(n)))); } return r; };
+  const rows = (a: Album) => { const k = `${a.artist}/${a.alias ?? ''}`; let r = near.get(k); if (!r) { const names = [a.artist, ...(a.alias ?? '').split(' / ')].map(fold).filter(Boolean); near.set(k, r = list.filter(e => !e.a.mb && names.some(n => (e.key ||= keyOf(e.a)).includes(n)))); } return r; };
   return [...new Set(l.map(a => { const same = byId.get(a.id) ?? byMb.get(a.mb ?? ''); if (same || a.source === 'discogs') return same ?? a; const t = tight(a.title), e = rows(a).find(e => tongues(e.a.title).some(x => tight(x) === t)); if (!e) return a; e.a.mb = a.mb; e.a.coverUrl = a.coverUrl; return e.a; }))];
 }
 /** 从分片名单里搜到的，记下来，点开时马上有名字 */

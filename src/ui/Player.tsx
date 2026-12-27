@@ -26,6 +26,7 @@ import { useMedia } from './media';
 import { Cover, errText, IconBtn, Moving, place, rpmText, useOnline } from './bits';
 import { leave } from './trail';
 import { frontOf, pic } from '../pics';
+import { quickCover } from '../catalog/quick';
 
 const VIEWS: View[] = ['auto', 'room', 'top', 'needle'];
 const THUMB = import.meta.glob<string>('./rooms/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -55,7 +56,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
     // 在专辑页点了某一首进来的：直接上唱机，针落到那首
     if (place.cue) want.current = place.cue; place.cue = undefined; const cue = want.current?.pid === pid ? want.current : undefined, start = (pr: Pressing) => { want.current = undefined; if (cue && pr.sides[cue.side]?.tracks[cue.track]) void x.playAt(cue.side, cue.track, true); };
     (async () => {
-      const get = async () => { const al = await getAlbum(src, id, again > 0); return [al, await getPressing(al, pid)] as const; }, [[al, pr]] = await Promise.all([get(), x.away()]); if (!on) return; void pic(frontOf(al, pr)); const art = al.source === 'picks' ? Promise.race([picks().then(loadCovers), new Promise(r => setTimeout(r, 3500))]) : null; await restoreAudio(`${src}/${id}`, pr, untitled(pr)).catch(() => {}); await art; if (!on) return; setA(al); setP(pr); setReady(false); addRecent(al, pr); setSeek(true);
+      const get = async () => { const al = await getAlbum(src, id, again > 0); return [al, await getPressing(al, pid)] as const; }, [[al, pr]] = await Promise.all([get(), x.away()]); if (!on) return; if (!pr.coverUrl) await Promise.race([quickCover(al), new Promise(r => setTimeout(r, 1500))]); if (!on) return; void pic(frontOf(al, pr)); const art = al.source === 'picks' ? Promise.race([picks().then(loadCovers), new Promise(r => setTimeout(r, 3500))]) : null; await restoreAudio(`${src}/${id}`, pr, untitled(pr)).catch(() => {}); await art; if (!on) return; setA(al); setP(pr); setReady(false); addRecent(al, pr); setSeek(true);
       if (al.source === 'archive') {
         x.coming = true; const full = (async () => { for (const [i, sd] of pr.sides.entries()) for (const [j, t] of sd.tracks.entries()) if (t.full && !t.audioUrl) { setPart(0); const u = await fetchFull(t, k => { if (on) setPart(k); }, quit.signal); if (!on) return; x.setTrackAudio(i, j, u); } })().then(() => true, () => false);
         await x.load(al, pr); if (!on) return; setS(x.state()); setReady(true); start(pr); const ok = await full; if (!on) return; x.coming = false; setSeek(false); setLost(!ok); return;

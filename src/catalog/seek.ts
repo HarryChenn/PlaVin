@@ -2,6 +2,7 @@ import { type Entry, find, fold, isBy, keep, loadAll, state } from './all';
 import { deepMeta, findDeep, findSongs, type Song } from './deep';
 import { matchPick, searchOnline } from './index';
 import { joined, sounded, spelled, warm } from './near';
+import { nicked } from './nick';
 import { getLang } from '../i18n';
 import { matchOld, oldRecords } from './old';
 import { picks } from './picks';
@@ -18,14 +19,14 @@ export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]
 type Deeper = (t: string, put?: (l: Entry[]) => void) => Promise<Entry[]>;
 /** 打的是拼音就不用等整份名单：分片里没几张时马上去认，认出来先列，到一批列一批 */
 export async function heard(text: string, rows: Entry[], deeper: Deeper, put: (f: Fix) => void): Promise<void> {
-  const to = rows.length > 12 ? '' : await sounded(text, rows.length > 0).catch(() => ''); if (!to) return; const show = (l: Entry[]) => { if (l.length) put({ of: text, to, same: false, also: rows.length > 0, han: true, rows: l }); }; show(await deeper(to, show));
+  const nick = nicked(text), to = nick || (rows.length > 12 ? '' : await sounded(text, rows.length > 0).catch(() => '')); if (!to) return; const show = (l: Entry[]) => { if (l.length) put({ of: text, to, same: false, also: rows.length > 0, han: true, rows: l }); }; show(await deeper(to, show));
 }
 /** 看看打的字是不是换个写法更对。rows 是照原样搜到的 */
 export async function mend(text: string, rows: Entry[], pk: Album[], deeper: Deeper): Promise<Fix | undefined> {
-  const near = joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), said = near || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
+  const nick = nicked(text), near = nick || joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), said = near || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
     // 拼错了又碰巧搜到几张冷门的（micheal jackson、madona）：没有艺人叫这个，改对了又正好是一位有名的，也列出来
     typo = near || said || hot.length > 3 || rows.filter(e => isBy(e.a, text)).length > 3 ? '' : spelled(state.list, text), to = near || said || (!found || state.list.slice(0, 6000).some(e => e.a.artist === typo) ? typo : ''), more = to ? await deeper(to) : [];
-  return to ? { of: text, to, same: !!near, also: !near && found > 0, han: !!said, rows: more } : undefined;
+  return to ? { of: text, to, same: !!near && !nick, also: (!!nick || !near) && found > 0, han: !!said || !!nick, rows: more } : undefined;
 }
 /** 几份名单并成一份，同一张只列一次。guess：照原样一张都没有，列的是猜的写法 */
 export function merge(text: string, { pk, all, deep, more, old, fix }: Piles): { list: Album[]; guess: boolean } {

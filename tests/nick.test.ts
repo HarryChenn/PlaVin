@@ -1,0 +1,26 @@
+// @ts-nocheck 用到 Node 的文件接口，工程里没有装它的类型
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { find, type Row, toEntry } from '../src/catalog/all';
+import { nicked } from '../src/catalog/nick';
+const all = ['top', 'rest'].flatMap(n => (JSON.parse(readFileSync(`public/catalog/${n}.json`, 'utf8')) as Row[]).map(toEntry)), first = (q: string) => { const a = find(all, q)[0]; return a && `${a.artist} · ${a.title} ${a.year}`; };
+
+test('名字就叫乐队名、或者“无题”的专辑，按大家叫惯的名字搜得到', () => {
+  for (const q of ['led zeppelin iv', 'Led Zeppelin 4', 'zoso']) expect(first(q)).toBe('Led Zeppelin · Untitled 1971');
+  for (const q of ['white album', 'The White Album', 'beatles white album', 'the beatles white album']) expect(first(q)).toBe('The Beatles · The Beatles 1968');
+  expect(first('metallica black album')).toBe('Metallica · Metallica 1991'); expect(first('weezer blue album')).toBe('Weezer · Weezer 1994'); expect(first('banana album')).toBe('The Velvet Underground & Nico · The Velvet Underground & Nico 1967');
+  expect(first('peter gabriel melt')).toBe('Peter Gabriel · Peter Gabriel 1980'); expect(first('trans europe express')).toBe('Kraftwerk · Trans Europa Express 1977');
+  // 别的专辑真叫这个名字的，还是它；只搜乐队的不受影响
+  expect(first('jay z black album')).toBe('Jay-Z · The Black Album 2003'); expect(first('led zeppelin')).toBe(`Led Zeppelin · Untitled 1971`); expect(first('radiohead')).toMatch(/^Radiohead/);
+});
+test('外国艺人、作曲家、名盘和电影的中文名换成原名', () => {
+  expect(['枪花', '鲍勃·迪伦', '披头士', '甲壳虫乐队', '齊柏林飛船', '月之暗面', '加州旅馆', '老鹰乐队 加州旅馆', '披头士白色专辑', '平克·弗洛伊德的迷墙'].map(nicked)).toEqual(["Guns N' Roses", 'Bob Dylan', 'The Beatles', 'The Beatles', 'Led Zeppelin', 'The Dark Side Of The Moon', 'Hotel California', 'Eagles Hotel California', 'The Beatles White Album', 'Pink Floyd The Wall']);
+  expect(['巴赫 大提琴', '贝多芬第九交响曲', '哥德堡变奏曲', '马友友 巴赫', '银翼杀手 原声', '枪花 1987', '拉赫玛尼诺夫第2号钢琴协奏曲'].map(nicked)).toEqual(['Bach Cello', 'Beethoven Symphony 9', 'Goldberg Variations', 'Yo-Yo Ma Bach', 'Blade Runner Soundtrack', "Guns N' Roses 1987", 'Rachmaninoff Piano Concerto 2']);
+  // 中文唱片照原样搜
+  expect(['邓丽君', '滚石', '夜曲', '四季', '精选', 'beatles', '王菲 红豆', '罗大佑 之乎者也'].map(nicked).join('')).toBe('');
+});
+test('换成的原名在目录里真的有', async () => {
+  const src = readFileSync('src/catalog/nick.ts', 'utf8'), names = [...src.matchAll(/const (?:WHO|COMPOSERS|TITLES) = `([^`]*)`/g)].flatMap(m => m[1].split(/[|\n]/)).map(x => x.replace(/:[^:]*$/, '')), more = (JSON.parse(readFileSync('public/catalog/more.json', 'utf8')) as Row[]).map(toEntry), l = [...all, ...more];
+  expect(names.length).toBeGreaterThan(250); // 西城男孩出过黑胶，但不在这份热门目录里，在整份名单里
+  expect(names.filter(x => !find(l, x).length)).toEqual(['Westlife']);
+});

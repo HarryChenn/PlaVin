@@ -1,5 +1,5 @@
 import { own } from '../again';
-import { type Entry, find, fold } from './all';
+import { type Entry, find, fold, keyOf } from './all';
 import { pinyin, squash } from './sound';
 import { split } from './words';
 // 搜不到时猜想找的是什么：少打了空格（“acdc”“pinkfloyd”），或拼错了字母（“radiohed”）。
@@ -16,7 +16,7 @@ export function apart(a: string, b: string, max: number): number {
 }
 let words: { of: Entry[]; at: Map<string, number> } | undefined;
 /** 名单里出现过的词 → 最热门的一张排第几 */
-const vocab = (list: Entry[]) => { if (words?.of === list) return words.at; const at = new Map<string, number>(); list.forEach((e, i) => { for (const w of (e.key ||= fold(`${e.a.artist} ${e.a.title}`)).split(' ')) if (!at.has(w)) at.set(w, i); }); words = { of: list, at }; return at; };
+const vocab = (list: Entry[]) => { if (words?.of === list) return words.at; const at = new Map<string, number>(); list.forEach((e, i) => { for (const w of (e.key ||= keyOf(e.a)).split(' ')) if (!at.has(w)) at.set(w, i); }); words = { of: list, at }; return at; };
 /** 什么都没搜到时，猜想找的是哪个写法。只改西文；改完要真能搜到才算 */
 export function spelled(list: Entry[], q: string): string {
   const { name, years } = split(q), ws = fold(name).split(' ').filter(Boolean), at = vocab(list); if (!ws.length || ws.length > 6) return '';

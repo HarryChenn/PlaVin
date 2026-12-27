@@ -8,6 +8,7 @@ import { getLang, L, setLang, tr } from '../i18n';
 import { queueCover, spareCover } from '../catalog';
 import { discogsToken } from '../catalog/discogs';
 import { note, patience } from '../pics';
+import { pending, quickCover } from '../catalog/quick';
 
 /** 首页滚到了哪里：从专辑页退回来还在原处，点左上角的标志才回到顶上 */
 export const place = { y: 0, /** 上次在找什么：放大镜回到那里，标志回到干净的首页 */ find: '#/', /** 从歌曲点进专辑页的：是哪首 */ song: '', /** 在专辑页点了哪首：进唱机页后就放它 */ cue: undefined as { pid: string; side: number; track: number } | undefined };
@@ -22,17 +23,19 @@ function Bag({ a, url }: { a: Album; url?: string }) {
   return <div className="cover bag"><span>{src && <img src={src} alt={L(`${a.title} 的标芯`, `${a.title} label`)} loading="lazy" onError={() => setBad(l => [...l, src])} />}</span></div>;
 }
 function Art({ a, size = 480, url, seek }: CoverProps) {
-  const ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = [url, a.coverUrl, a.spareUrl].filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
+  const [waited, setWaited] = useState<Album>(), /** 整屏的封面地址正在一起取，先空着 */ hold = !url && waited !== a && pending(a), ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = [url, a.coverUrl, a.spareUrl].filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
+  useEffect(() => { if (!hold) return; let on = true; const go = () => { if (on) setWaited(a); }, t = setTimeout(go, 2500); void quickCover(a).then(go); return () => { on = false; clearTimeout(t); }; }, [hold, a]);
   useEffect(() => {
-    if (!seek || src && !slow || a.spareUrl) return; let on = true, leave = () => {}; const done = () => { if (on) redraw(n => n + 1); }; if (seek !== 'slow') { leave = spareCover(a, done); return () => { on = false; leave(); }; }
+    if (hold || !seek || src && !slow || a.spareUrl) return; let on = true, leave = () => {}; const done = () => { if (on) redraw(n => n + 1); }; if (seek !== 'slow') { leave = spareCover(a, done); return () => { on = false; leave(); }; }
     const o = new IntersectionObserver(e => { leave(); if (e.some(x => x.isIntersecting)) leave = queueCover(a, done); }); const e = ref.current ?? img.current; if (e) o.observe(e); return () => { on = false; leave(); o.disconnect(); };
-  }, [seek, !src, slow, a]);
+  }, [hold, seek, !src, slow, a]);
   // 看得见了还迟迟不到（archive.org 常这样）：先画一张垫着，再去 Apple 找；哪张先到用哪张
   useEffect(() => {
     const e = img.current; if (!e || !src || src === got || slow) return; let t = 0; const o = new IntersectionObserver(l => { clearTimeout(t); if (l.some(x => x.isIntersecting)) t = window.setTimeout(() => { if (e.complete) return; note(src, false); setLate(l => [...l, src]); void loadArtFont(a.title + a.artist).then(() => { const c = document.createElement('canvas'); c.width = c.height = Math.min(size, 480); drawCover(c.getContext('2d')!, c.width, a); setStand(c.toDataURL('image/jpeg', 0.85)); }); }, patience(src)); });
     o.observe(e); return () => { clearTimeout(t); o.disconnect(); };
   }, [src, got, slow, a, size]);
   useEffect(() => { const c = ref.current; if (!c) return; const go = () => { c.width = c.height = size; drawCover(c.getContext('2d')!, size, a); }; go(); void loadArtFont(a.title + a.artist).then(go); }, [a, size, src]);
+  if (hold) return <div className="cover" role="img" aria-label={alt} />;
   return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => setBad(l => [...l, src])} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
 }
 export function DiscIcon({ p, a, size = 56, pair }: { p: Pressing; a: Album; size?: number; pair?: boolean }) {
