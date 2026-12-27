@@ -16,34 +16,40 @@ const load = () => api ??= new Promise<Api>((ok, no) => {
   w.onYouTubeIframeAPIReady = () => ok(w.YT!); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = bad; setTimeout(bad, 12000); document.head.append(s);
 });
 
-export interface TubeEvents { /** 这个视频放不了（删了、不许嵌入）；wanted：正要放它 */ fail(id: string, wanted: boolean): void; /** 整个连不上 */ dead(): void; /** 等了好一会儿还没放出来：多半是浏览器要求先点一下视频 */ blocked(): void; /** 听的人在小窗里按了停 */ paused(): void; /** 听的人在小窗里按了放，从第几秒起；唱机跟不上就返回 false，替他停掉 */ pressed(id: string, at: number): boolean }
+export interface TubeEvents { /** 这个视频放不了（删了、不许嵌入）；wanted：正要放它 */ fail(id: string, wanted: boolean): void; /** 整个连不上 */ dead(): void; /** 听的人在小窗里按了停 */ paused(): void; /** 听的人在小窗里按了放，从第几秒起；唱机跟不上就返回 false，替他停掉 */ pressed(id: string, at: number): boolean }
 const PLAYING = 1, PAUSED = 2, BUFFERING = 3, CUED = 5, ENDED = 0;
 
 export class Tube {
-  private p?: Player; private id = ''; /** 换好的这个视频会从第几秒放起 */ private from = 0; /** 换好了，停在封面上等人按 */ private cued = false; private state = -1; private want = false; private asked = 0; private last = -1; private goal = -1; private vol = -1; private gone = false; private stuck = 0;
+  private p?: Player; private id = ''; /** 换好的这个视频会从第几秒放起 */ private from = 0; /** 换好了，停在封面上等人按 */ private cued = false; private state = -1; private want = false; private asked = 0; private last = -1; private goal = -1; private vol = -1; private gone = false; /** 切走、切回来的时刻 */ private turned = -1e9; private nap = false; private eye = () => { this.turned = performance.now(); };
+  /** 浏览器不让它自己放，要人点一下视频 */
+  shut = false;
   constructor(box: HTMLElement, private on: TubeEvents) {
-    const el = document.createElement('div'); box.replaceChildren(el);
+    const el = document.createElement('div'); box.replaceChildren(el); document.addEventListener('visibilitychange', this.eye);
     load().then(yt => {
       if (this.gone) return; let up = false; const late = setTimeout(() => { if (!up && !this.gone) on.dead(); }, 12000);
       const p = new yt.Player(el, { width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, origin: location.origin }, events: {
         onReady: () => { up = true; clearTimeout(late); if (this.gone) return; this.p = p; if (this.id && this.want) { this.asked = performance.now(); p.loadVideoById({ videoId: this.id, startSeconds: this.from }); } else if (this.id) p.cueVideoById({ videoId: this.id, startSeconds: this.from }); },
         onStateChange: (e: { data: number }) => this.change(e.data),
         onError: () => { if (this.id) { const id = this.id, was = this.want; this.id = ''; this.want = false; this.last = this.goal = -1; on.fail(id, was); } },
-        onAutoplayBlocked: () => on.blocked(),
+        onAutoplayBlocked: () => { this.shut = true; },
       } });
     }).catch(() => { if (!this.gone) on.dead(); });
   }
+  /** 播放器装好了，能点 */
+  get up() { return !!this.p; }
   /** 正在出声 */
   get sounding() { return this.want && this.state === PLAYING; }
   private change(s: number) {
-    this.state = s; if (s === CUED) this.cued = true; if (performance.now() - this.asked < 900) return;
+    this.state = s; if (s === CUED) this.cued = true; if (s === PLAYING) this.shut = this.nap = false; if (performance.now() - this.asked < 900) return;
+    // 锁屏、切走的那一下被系统停掉的，不算人按的：回来接着放
+    if (s === PAUSED && this.want && performance.now() - this.turned < 1500) { this.nap = true; return; }
     // 不是我们让它变的，那就是听的人在小窗里按的
     if (s === PAUSED && this.want && this.goal < 0) this.on.paused();
     // 停在封面上的视频一开始缓冲，就是有人按了播放：前面有广告时，要等广告完了才报“正在放”
     else if (!this.want && (s === PLAYING || s === BUFFERING && this.cued) && !this.on.pressed(this.id, this.p!.getCurrentTime() || this.from)) this.p!.pauseVideo();
   }
-  /** 把窗口换成这一首，停在 at 秒等着，还不放；没写 at 就是已经是这首的话不动它 */
-  prepare(id: string, at?: number) { if (this.want || this.id === id && (at === undefined || at === this.from)) return; this.id = id; this.from = at ?? 0; this.cued = false; this.p?.cueVideoById({ videoId: id, startSeconds: this.from }); }
+  /** 把窗口换成这一首，停在开头等着，还不放；已经是这首就不动它 */
+  prepare(id: string) { if (this.want || this.id === id) return; this.id = id; this.from = 0; this.cued = false; this.p?.cueVideoById({ videoId: id, startSeconds: 0 }); }
   /** 视频先放起来，唱针随后落到 at 秒。going：听的人在小窗里按的，已经在放了 */
   begin(id: string, at: number, going: boolean) {
     const same = this.id === id && this.from === at && this.cued; this.asked = performance.now(); this.want = true; this.last = at; this.goal = going ? -1 : at; this.id = id; this.from = at; this.cued = false;
@@ -54,15 +60,15 @@ export class Tube {
    * 返回 'wait'：视频还没跟上，唱针等着；数字：唱针该在第几秒 */
   follow(clip: Clip | undefined, at: number): 'wait' | number | undefined {
     const p = this.p, now = performance.now();
-    if (!clip) { if (this.want) { this.want = false; this.asked = now; p?.pauseVideo(); } this.last = this.goal = -1; return; }
-    if (!p) { this.id = clip.id; return 'wait'; }
+    if (!clip) { if (this.want) { this.want = false; this.asked = now; p?.pauseVideo(); } this.last = this.goal = -1; this.shut = this.nap = false; return; }
+    if (!p) { /* 播放器还没装好：记下来，装好就从这一秒放起 */ this.id = clip.id; this.from = this.last = this.goal = at; this.want = true; this.cued = false; return 'wait'; }
     // 页面在后台时不替人开新的视频，回来再接（它不许做后台播放）
-    if (document.hidden && (this.id !== clip.id || !this.want)) return 'wait';
+    if (document.hidden && (this.nap || this.id !== clip.id || !this.want)) return 'wait'; if (this.nap) { this.nap = false; this.asked = now; p.playVideo(); return 'wait'; }
     const jumped = this.last < 0 || Math.abs(at - this.last) > 0.6; this.last = at;
     if (this.id !== clip.id) { this.id = clip.id; this.from = at; this.cued = false; this.state = -1; this.want = true; this.asked = now; this.goal = at; p.loadVideoById({ videoId: clip.id, startSeconds: at }); return 'wait'; }
     if (jumped) { this.want = true; this.asked = now; this.goal = at; if (Math.abs(p.getCurrentTime() - at) > 0.7) p.seekTo(at, true); p.playVideo(); return 'wait'; }
     if (this.state === ENDED && at > clip.len * 0.5) return Infinity;
-    if (this.state !== PLAYING) { if (now - Math.max(this.asked, this.stuck) > 7000) { this.stuck = now + 20000; this.on.blocked(); } return 'wait'; }
+    if (this.state !== PLAYING) return 'wait';
     // 跳过去要一小会儿，它报的时间才是新的
     const t = p.getCurrentTime(); if (this.goal >= 0) { if ((t < this.goal - 1.5 || t > this.goal + 1.5 + (now - this.asked) / 1000) && now - this.asked < 4000) return 'wait'; this.goal = -1; }
     if (Math.abs(t - at) > 0.35) { this.last = t; return t; }
@@ -71,5 +77,5 @@ export class Tube {
   get length() { return this.state === PLAYING && this.goal < 0 ? this.p?.getDuration() ?? 0 : 0; }
   /** 唱针刚被重新算过位置，不当成有人挪它 */
   settle(at: number) { if (this.last >= 0) this.last = at; }
-  dispose() { this.gone = true; this.p?.destroy(); this.p = undefined; }
+  dispose() { this.gone = true; document.removeEventListener('visibilitychange', this.eye); this.p?.destroy(); this.p = undefined; }
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { Album, Pressing, Rpm } from '../catalog/types';
+import type { Album, Pressing, Rpm, Track } from '../catalog/types';
 import { buildGroove, dimsOf, radiusFor, type GrooveMap, type NeedleSpot } from '../audio/groove';
 import { Deck, REST_R } from '../audio/deck';
 import { DeckAudio } from '../audio/engine';
@@ -27,7 +27,7 @@ import { GRADE } from './grade';
 export type View = 'auto' | 'top' | 'needle' | 'free';
 export interface StageState {
   T: number; busy: boolean; auto: boolean; sideIndex: number; disc: number; gate: boolean; gatefold: boolean; power: boolean; motor: boolean; speed: Rpm; rpm: number;
-  cueUp: boolean; down: boolean; atRest: boolean; moving: boolean; overDisc: boolean; spot: NeedleSpot; plays: number[]; view: View; message: string; held: boolean; dark: boolean; glow: boolean; table: TurntableSpec; volume: number; hour: number; tube: boolean; /** 小窗在放整首，或者选过整首 */ full: boolean; /** 唱针底下这首能接着放整首；over：试听放完了在等，none：根本没有试听 */ offer: { track: number; over: boolean; none: boolean } | null; /** 试听放到第几秒、一共几秒 */ clip: { at: number; len: number } | null; /** 唱针底下的，或者正要落到的是第几首 */ aim: number; /** 后面还有没有下一首 */ more: boolean; /** 房间和唱机都搬好了 */ staged: boolean; /** 声音没跟上，唱针在等它缓冲 */ buffering: boolean; /** 新唱机还在下载 */ fetching: boolean;
+  cueUp: boolean; down: boolean; atRest: boolean; moving: boolean; overDisc: boolean; spot: NeedleSpot; plays: number[]; view: View; message: string; held: boolean; dark: boolean; glow: boolean; table: TurntableSpec; volume: number; hour: number; tube: boolean; /** 小窗该露面：唱针底下的、或者正要落到的那首由它放 */ screen: boolean; /** 小窗的视频还没放出来 */ waiting: DeckAudio['waiting']; /** 唱针底下这首什么都没有；next：待会儿去下一首 */ hush: { next: boolean } | null; /** 还没问过要不要 YouTube，这首又有整首：over 试听放完了在等，none 根本没有试听 */ offer: { track: number; over: boolean; none: boolean } | null; /** 试听放到第几秒、一共几秒 */ clip: { at: number; len: number } | null; /** 唱针底下的，或者正要落到的是第几首 */ aim: number; /** 后面还有没有下一首 */ more: boolean; /** 房间和唱机都搬好了 */ staged: boolean; /** 声音没跟上，唱针在等它缓冲 */ buffering: boolean; /** 新唱机还在下载 */ fetching: boolean;
 }
 /** 下一步该碰哪里：给提示点用 */
 export type Cue = 'pull' | 'take' | 'seat' | 'change' | 'start' | 'speed' | 'arm' | 'lever' | 'lift' | 'flip' | 'swap' | 'store';
@@ -124,7 +124,7 @@ export class Stage {
   // ---------- 装载 ----------
   /** spare：版本自己的封面贴不上时改用的图，比如没有图片转发的静态托管 */
   async load(a: Album, p: Pressing, spare?: Promise<string | undefined>) {
-    if (a.source === 'picks' && p.packaging === 'paper') a = { ...a, plain: true }; const id = ++this.loadId, swap = !!this.record; this.stopAuto(); if (swap) this.held = this.heldGoal = 0; this.album = a; this.pressing = p; this.T = this.Tgoal = 0; this.flip = this.flipGoal = 0; this.shift.set(0, 0); this.gate = this.gateGoal = 0; this.yaw = this.yawGoal = 0; this.discIndex = this.side = 0; this.cont = this.audio.full = this.wish = false; this.deck.ended = false; this.deck.groove = null; this.deck.motor = false; this.deck.armR = REST_R; this.deck.cueUp = true; this.deck.job = null; this.camInit = false; const fit = this.fit();
+    if (a.source === 'picks' && p.packaging === 'paper') a = { ...a, plain: true }; const id = ++this.loadId, swap = !!this.record; this.stopAuto(); if (swap) this.held = this.heldGoal = 0; this.album = a; this.pressing = p; this.T = this.Tgoal = 0; this.flip = this.flipGoal = 0; this.shift.set(0, 0); this.gate = this.gateGoal = 0; this.yaw = this.yawGoal = 0; this.discIndex = this.side = 0; this.cont = this.wish = false; this.told = ''; this.deck.ended = false; this.deck.groove = null; this.deck.motor = false; this.deck.armR = REST_R; this.deck.cueUp = true; this.deck.job = null; this.camInit = false; const fit = this.fit();
     const [cover, back] = await Promise.all([loadImg(p.coverUrl ?? (a.plain ? undefined : a.coverUrl?.replace('600x600bb', '1200x1200bb'))).then(async i => i ?? loadImg(await spare)), loadImg(p.backUrl), this.staged, fit.then(() => Promise.all([this.rig.ready, this.hifi?.ready]))]); if (id !== this.loadId || this.dead) return; this.cover = cover; this.photos = []; const shots = Promise.all(p.sides.map(s => loadImg(s.label))), put = (l: (HTMLImageElement | undefined)[]) => { this.photos = l; }, soon = await Promise.race([shots, wait(2500)]); if (id !== this.loadId || this.dead) return; if (Array.isArray(soon)) put(soon); else void shots.then(l => { if (id === this.loadId && !this.dead && l.some(Boolean)) { put(l); this.makeRecord(); } });
     if (cover && !a.palette) { const [, g] = canvas(48); g.drawImage(cover, 0, 0, 48, 48); try { a.palette = paletteFrom(g.getImageData(0, 0, 48, 48).data); } catch { /* 跨域图片读不了像素 */ } }
     await loadArtFont([a.title, a.artist, p.label, p.catno, p.country, p.look.text, ...p.sides.flatMap(s => s.tracks.map(t => t.title))].join('')); if (id !== this.loadId || this.dead) return;
@@ -143,58 +143,72 @@ export class Stage {
     this.record = buildRecord(a, p, this.discIndex, [g(this.discIndex * 2), g(this.discIndex * 2 + 1)], this.cover, this.photos); this.tag(this.record, 'disc'); this.stain.on(this.record, true); this.scene.add(this.record);
   }
   private seat() {
-    const p = this.pressing!, s = p.sides[this.side]; this.deck.ended = false; this.deck.groove = this.grooves[this.side] ?? null; this.deck.spin = p.spin;
-    this.audio.loadSide(s ?? null, (i, d) => { s.tracks[i].audioDuration = d; const g = this.grooves[this.side] = buildGroove(s, p.size, p.shape); if (this.T > 2.98 && p === this.pressing) this.deck.groove = g; });
+    const p = this.pressing!, n = this.side, s = p.sides[n]; this.deck.ended = false; this.deck.groove = this.grooves[this.side] ?? null; this.deck.spin = p.spin;
+    this.audio.loadSide(s ?? null, (i, d) => { s.tracks[i].audioDuration = d; if (p !== this.pressing) return; const g = this.grooves[n] = buildGroove(s, p.size, p.shape); if (this.T > 2.98 && n === this.side) this.deck.groove = g; });
   }
-  setTrackAudio(side: number, track: number, url: string, clip = false) { const t = this.pressing?.sides[side]?.tracks[track]; if (!t) return; t.audioUrl = url; t.clip = clip; t.other = false; t.audioFrom = t.audioDuration = undefined; if (this.T > 2.98 && side === this.side) this.seat(); }
+  setTrackAudio(side: number, track: number, url: string, clip = false) { this.give([{ side, track, url, clip }]); }
+  /** 一起换上几首的声音 */
+  give(l: { side: number; track: number; url: string; clip: boolean; other?: boolean }[]) { let here = false; for (const x of l) { const t = this.pressing?.sides[x.side]?.tracks[x.track]; if (!t) continue; t.audioUrl = x.url; t.clip = x.clip; t.other = !!x.other; t.audioFrom = t.audioDuration = undefined; here ||= x.side === this.side; } if (here && this.T > 2.98) this.seat(); }
   private get songs() { return this.pressing?.sides[this.side]?.tracks ?? []; }
-  /** 要不要在试听之后留一步给 YouTube 整首；不要就一首首试听接着放 */
+  /** 要不要用 YouTube 放整首；不要就一首首试听接着放 */
   setOffer(v: boolean) {
-    const a = this.audio, d = this.deck; if (a.offer === v) return; const i = a.ahead(d), u = a.heard(d), was = a.over, song = a.takes(this.songs[i]), t0 = d.spot.time; a.offer = v; if (!v) a.full = a.lead = false;
+    const a = this.audio, d = this.deck; if (a.offer === v) return; const i = a.ahead(d), u = a.heard(d), was = a.over, song = a.takes(this.songs[i]), t0 = d.spot.time; a.offer = v; if (!v) a.lead = false;
     for (const t of this.pressing?.sides.flatMap(s => s.tracks) ?? []) if (t.video) t.audioDuration = undefined; a.relay();
     if (d.groove && !v && was >= 0) this.nextTrack(); else if (d.groove && !d.job && u && !v) { d.armR = radiusFor(d.groove, i, u.at); a.anchor(i, 0); } else if (d.groove && v && !song && d.spot.track === i && a.takes(this.songs[i])) { d.armR = radiusFor(d.groove, i, u?.at ?? t0); a.anchor(i, 0); } this.emit();
   }
-  /** 接着放整首：小窗从试听结束的地方放起来，唱臂随后落到那里。小窗还没开的话，开好了再接 */
-  goOn() {
-    const a = this.audio, i = this.offered; if (!a.tube) { this.wish = i >= 0; return; } this.wish = false; if (i >= 0) this.takeOver(i, a.resume(i), false);
-  }
+  /** 刚同意用 YouTube：小窗开好以后，正放着的从唱针底下接过去，试听放完在等的就落针接着放 */
+  goOn() { this.wish = this.offered >= 0; }
   private wish = false;
   private takeOver(i: number, at: number, going: boolean) {
-    const a = this.audio, d = this.deck; this.stopAuto(); this.unlock(); a.full = a.lead = true; a.over = -1; a.tube!.begin(this.songs[i].video!.id, at, going);
+    const a = this.audio, d = this.deck; this.stopAuto(); this.unlock(); a.lead = true; a.over = -1; a.tube!.begin(this.songs[i].video!.id, at, going);
     if (this.pressing && d.speed !== this.pressing.rpm) this.setSpeed(this.pressing.rpm); if (!d.motor) this.toggleMotor(); d.moveTo(radiusFor(d.groove!, i, at), true); this.emit();
   }
   /** 能接着放整首的是第几首：唱针底下的，或者正要落到的；没有是 -1 */
   private get offered() { const a = this.audio, d = this.deck, i = this.T < 2.98 || d.held || d.atRest && !d.job ? -1 : a.ahead(d), t = this.songs[i]; return a.takes(t) && !a.viaTube(t) ? i : -1; }
   private choice() { const i = this.offered; return i < 0 ? null : { track: i, over: this.audio.over === i, none: !this.songs[i].audioUrl }; }
-  /** 下一首；这一面没有了就接下一面 */
-  nextTrack() { const i = this.audio.ahead(this.deck); if (i < 0 || i + 1 >= this.songs.length) { if (this.onward >= 0) void this.playAt(this.onward); } else { this.stopAuto(); this.cueTrack(i + 1); } }
+  /** 有没有声音可放；整张都没有的话不分，照样一首首走 */
+  private plays = (t: Track) => this.audio.sounds(t) || !this.pressing!.sides.some(s => s.tracks.some(x => this.audio.sounds(x)));
+  /** 这一面第 i 首往后，下一首放得出声的；没有是 -1 */
+  private after(i: number) { return i < 0 ? -1 : this.songs.findIndex((t, k) => k > i && this.plays(t)); }
+  /** 下一首放得出声的；这一面没有了就接下一面 */
+  nextTrack() { const i = this.after(this.audio.ahead(this.deck)), n = this.onward; if (i >= 0) { this.stopAuto(); this.cueTrack(i); } else if (n >= 0) void this.playAt(n, Math.max(0, this.pressing!.sides[n].tracks.findIndex(this.plays))); }
   /** 上一首；放了几秒以后按，是这首从头来 */
-  prevTrack() { const a = this.audio, d = this.deck, n = this.songs.length; if (!d.groove || !n) return; const i = a.ahead(d), k = i < 0 ? n : i, t = a.heard(d)?.at ?? d.spot.time; this.stopAuto(); this.cueTrack(d.down && i >= 0 && t > 3 ? i : Math.max(0, k - 1)); }
+  prevTrack() { const a = this.audio, d = this.deck, n = this.songs.length; if (!d.groove || !n) return; const i = a.ahead(d), k = i < 0 ? n : i, t = a.heard(d)?.at ?? d.spot.time; this.stopAuto(); this.cueTrack(d.down && i >= 0 && t > 3 && this.plays(this.songs[i]) ? i : Math.max(0, this.songs.slice(0, k).map(this.plays).lastIndexOf(true))); }
   /** 接着放：抬着就落下，唱片还没上就一路放好 */
   resume() { this.stir(); const d = this.deck; if (!this.record) return; if (this.T < 3 || d.atRest || !d.overDisc) { if (!this.auto) void this.autoplay(); return; } this.unlock(); if (!d.motor) this.toggleMotor(); if (d.cueUp && !d.job) this.toggleCue(); }
   /** 停在原处：抬起唱针，唱盘照转 */
   pause() { const d = this.deck; if (this.T < 3 || d.atRest) this.stopAuto(); else if (!d.cueUp || d.job) { this.stopAuto(); d.setCue(true); } }
   /** 在 box 里开放整首的小窗；给空的就关掉 */
   setTube(box: HTMLElement | null) {
-    this.audio.tube?.dispose(); this.audio.full = this.audio.lead = false;
+    const now = box && this.wish ? this.offered : -1, over = this.audio.over === now, from = now < 0 ? 0 : this.audio.resume(now); if (box) this.wish = false; this.audio.tube?.dispose(); this.audio.lead = false;
     this.audio.tube = box ? new Tube(box, {
       fail: (id, wanted) => {
-        const a = this.audio, d = this.deck, i = a.ahead(d), mine = this.songs[i]?.video?.id === id, u = a.heard(d), wait = a.over === i; for (const t of this.pressing?.sides.flatMap(s => s.tracks) ?? []) if (t.video?.id === id) t.video = t.audioDuration = undefined; a.relay(); if (!mine || !d.groove) return this.emit();
-        // 正要放它：回头放试听；试听正放着：接着放，不断；试听放完了在等：去下一首
-        const r = radiusFor(d.groove, i, wanted ? 0 : u?.at ?? 0); if (wanted) this.say(this.songs[i].audioUrl ? L('这首的视频放不了，换成试听', 'That video is not available, playing the preview') : L('这首的视频放不了', 'That video is not available')); if (wait) this.nextTrack(); else if (wanted && d.job) d.job.r = r; else if (wanted || u) { d.armR = r; a.anchor(i, 0); } this.emit();
+        const a = this.audio, d = this.deck, i = a.ahead(d), t = this.songs[i], mine = t?.video?.id === id; for (const x of this.pressing?.sides.flatMap(s => s.tracks) ?? []) if (x.video?.id === id) x.video = x.audioDuration = undefined; a.relay(); if (!mine || !wanted || !d.groove) return this.emit();
+        // 正要放它，才发现放不了：回到开头放试听；连试听都没有，往下由 mute 说清楚再去下一首
+        const r = radiusFor(d.groove, i, 0); if (t.audioUrl) { this.told = this.spotKey(i); this.say(L('这首的视频放不了，换成 30 秒试听', 'That video is not available. Playing the 30-second preview.'), 4.5); } if (d.job) d.job.r = r; else { d.armR = r; a.anchor(i, 0); } this.emit();
       },
       dead: () => { this.setTube(null); this.setOffer(false); this.say(L('连不上 YouTube，先放 30 秒试听', 'Could not reach YouTube, using 30-second previews')); },
-      blocked: () => this.say(L('视频还没开始，点一下视频窗试试', 'The video has not started yet. Try tapping it')),
       paused: () => this.deck.setCue(true),
       // 在小窗里按了播放：视频不停，唱臂自己赶过去
       pressed: (id, at) => { const i = this.songs.findIndex(t => t.video?.id === id); if (this.T < 2.98 || !this.deck.groove || i < 0) return false; this.takeOver(i, at, true); return true; },
-    }) : undefined; if (box && this.wish) this.goOn(); this.emit();
+    }) : undefined; if (now >= 0 && over) this.takeOver(now, from, false); this.emit();
   }
   /** 整面换成一个文件：每首从哪一秒开始已经写在曲目上了，这里重排沟槽、换上声音 */
   relay(side: number) { const p = this.pressing!; this.grooves[side] = buildGroove(p.sides[side], p.size, p.shape); if (this.T > 2.98 && side === this.side) this.seat(); }
 
   // ---------- 操作 ----------
-  say(m: string) { this.message = m; this.msgT = 3.2; this.emit(); }
+  say(m: string, sec = 3.2) { this.message = m; this.msgT = sec; this.emit(); }
+  /** 说过“只有试听”的是哪首 */
+  private told = ''; private spotKey = (i: number) => `${this.side}/${i}`;
+  /** 唱针底下这首放不出整首时，说清楚：只有试听的说一声；什么都没有的，停几秒让人看明白，再去下一首 */
+  private mute = 0; private hush: StageState['hush'] = null;
+  private explain(dt: number) {
+    const d = this.deck, a = this.audio, i = d.spot.track, t = this.T >= 3 && d.down && d.playing ? this.songs[i] : undefined; if (!t || a.sounds(t)) { this.mute = 0; this.hush = null; }
+    if (!t) return; const all = this.pressing!.sides.flatMap(s => s.tracks);
+    if (!a.sounds(t)) { const next = all.some(x => a.sounds(x)) && (this.after(i) >= 0 || this.cont && this.onward >= 0); if (!this.hush || this.hush.next !== next) { this.hush = { next }; this.emit(); } if (next && (this.mute += dt) > 3.6) { this.mute = 0; this.nextTrack(); } return; }
+    if (!t.clip || !a.offer || a.takes(t)) return; const mixed = all.some(x => a.takes(x) || x.audioUrl && !x.clip), key = mixed ? this.spotKey(i) : 'all'; if (this.told === key) return; this.told = key;
+    this.say(!mixed ? L('这张没有整首，每首放 30 秒试听', 'No full songs for this record, only 30-second previews') : this.after(i) >= 0 || this.onward >= 0 ? L('这首只有 30 秒试听，不想听可以跳到下一首', 'Only a 30-second preview for this one. You can skip to the next.') : L('这首只有 30 秒试听', 'Only a 30-second preview for this one'), 4.5);
+  }
   /** 声音要等第一次点击才能启动；那时唱片已经在盘上的话，补装这一面的音频 */
   unlock() { if (this.audio.unlock() && this.T > 2.98) this.seat(); }
   private get needleClear() { return this.deck.atRest || !this.deck.overDisc; }
@@ -209,7 +223,7 @@ export class Stage {
   turnSleeve() { this.gateGoal = 0; this.yawGoal = Math.round(this.yawGoal / Math.PI) % 2 ? 0 : Math.PI; this.pitchGoal = 0; }
   flipDisc() {
     if (this.T < 1.9 || this.flip !== this.flipGoal) return false;
-    if (this.T > 2.5) { if (!this.needleClear) { this.deck.park(); this.say(L('先等唱臂归位再翻面', 'Wait for the arm to return before flipping')); return false; } if (this.deck.rpm > 0) this.deck.motor = false; this.deck.groove = null; }
+    if (this.T > 2.5) { if (!this.needleClear) { this.deck.park(); this.say(L('先等唱臂归位再翻面', 'Wait for the arm to return before flipping')); return false; } if (this.deck.rpm > 0) this.deck.motor = false; this.deck.groove = null; /* 上一面的声音也收起来，不然它晚到的长度会把槽又换回上一面 */ this.audio.loadSide(null, () => {}); }
     this.flipGoal += Math.PI; this.faceUp(); return true;
   }
   /** 点唱片：在手里直接翻；在盘上等停稳了再翻 */
@@ -266,9 +280,9 @@ export class Stage {
   /** 套装里换一张，拿到手里为止 */
   async swap(disc: number) { this.cont = false; const { until } = this.script(); if (this.view !== 'auto') this.setView('auto'); if (!await this.exchange(disc, until)) return; for (const t of [1, 2]) { this.goto(t); if (!await until(() => this.T >= t)) return; await wait(150); if (!await until(() => true)) return; } this.auto = this.brisk = false; }
   /** 这一面后面还有哪一面能放；没有了是 -1 */
-  private get onward() { const l = this.pressing?.sides ?? []; for (let i = this.side + 1; i < l.length; i++) if (l[i].tracks.length) return i; return -1; }
+  private get onward() { const l = this.pressing?.sides ?? []; for (let i = this.side + 1; i < l.length; i++) if (l[i].tracks.some(this.plays)) return i; return -1; }
   /** 自动播放：尾槽里转几圈，再接下一面；整套放完就停下 */
-  private carryOn(dt: number) { this.contT = this.cont && this.deck.ended && !this.auto && !this.deck.held ? this.contT + dt : 0; if (this.contT < 3.5) return; this.contT = 0; const n = this.onward; if (n < 0) this.stop(); else void this.playAt(n); }
+  private carryOn(dt: number) { this.contT = this.cont && this.deck.ended && !this.auto && !this.deck.held ? this.contT + dt : 0; if (this.contT < 3.5) return; this.contT = 0; if (this.onward < 0) this.stop(); else this.nextTrack(); }
   /** 倒放时间轴：唱臂归位、停转、回到封套 */
   async putAway() {
     // 整张都放完了才收的：放回去以后打开柜子，挑下一张
@@ -457,7 +471,7 @@ export class Stage {
     const v = Math.abs(this.T - was) / dt, t = this.T; this.audio.slide((t > 0.02 && t < PULL ? v : t > 1 && t < 1 + PULL ? v * 0.8 : 0) / PULL, t < 1 ? 0.25 : 0.8);
     this.dark += (this.darkGoal - this.dark) * (1 - Math.exp(-dt * 3.5)); this.bulb += (this.bulbGoal * (1 - this.light.lamp) - this.bulb) * (1 - Math.exp(-dt * 6));
     this.hourGoal = hourNow(); const gap = hourGap(this.hour, this.hourGoal); this.hour = Math.abs(gap) < 0.01 || this.calm ? this.hourGoal : wrapHour(this.hour + gap * (1 - Math.exp(-dt * 3))); this.mood();
-    this.audio.tick(this.deck); this.carryOn(dt);
+    this.audio.tick(this.deck); this.carryOn(dt); this.explain(dt);
     const onP = this.T >= 3;
     if (this.sleeve && this.inner && this.record && this.pressing) {
       const q = ritualPose({ T: Math.max(this.T, PEEK * (1 - this.gate) * Math.max(0, Math.cos(this.yaw))), flip: this.flip, gate: this.gate, yaw: this.yaw, pitch: this.pitchA, platter: this.deck.angle, R: dimsOf(this.pressing).far, aspect: this.cam.aspect, shift: [this.shift.x, this.shift.y], slot: slotZ(this.slot, this.bags.length) }), tuck = (1 - this.gate) * Math.max(0, Math.cos(this.yaw));
@@ -491,7 +505,7 @@ export class Stage {
     const t = this.ctl.target, p = this.cam.position; if ((this.nearAge += dt) > 0.6) { this.nearAge = 0; this.near = [PLANT, ...[...this.hifi?.tall ?? [], this.clock.root, this.sleeve, this.inner].filter(o => o?.visible).map(o => new THREE.Box3().setFromObject(o!))]; }
     p.copy(walled(t, p, INSIDE, FAR * Math.max(1, 1.1 / this.cam.aspect))); const to = p.clone(); to.y = Math.min(INSIDE.max.y, over(t, p, this.near)); this.aside.lerp(before(t, to, LANTERN).sub(p), this.calm ? 1 : 1 - Math.exp(-dt * 6)); p.add(this.aside); this.cam.lookAt(t);
   }
-  /** 面板占掉右边或下边多少像素。画面挪到剩下的地方中间，剩下的太窄就再往后退一点，唱机整台露着 */
+  /** 面板占掉右边或下边多少像素，负数是左边、上边。画面挪到剩下的地方中间，剩下的太窄就再往后退一点，唱机整台露着 */
   private pad = new THREE.Vector2(); private padGoal = new THREE.Vector2();
   inset(right: number, bottom: number) { this.padGoal.set(right / 2, bottom / 2); }
   private yieldTo(dt: number) {
@@ -501,7 +515,7 @@ export class Stage {
   /** 屏幕够宽时让一点位置给功放和左边的音箱 */
   private camera(dt: number) {
     this.yieldTo(dt);
-    const asp = this.cam.aspect, room = asp * Math.max(0.3, 1 - 2 * this.pad.x / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), g = this.camGoal, k = Math.min(1, Math.max(0, (this.T - 2.1) / 0.8)), wide = Math.min(3.7, Math.max(1, (asp < 1 ? 1.2 : 1.45) / asp, 1.2 / room, tall)), sm = THREE.MathUtils.smoothstep, 
+    const asp = this.cam.aspect, room = asp * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), g = this.camGoal, k = Math.min(1, Math.max(0, (this.T - 2.1) / 0.8)), wide = Math.min(3.7, Math.max(1, (asp < 1 ? 1.2 : 1.45) / asp, 1.2 / room, tall)), sm = THREE.MathUtils.smoothstep, 
       // 窄屏上往外抽时让出右边一点地方，抽好了再靠近，不然手里的东西太小
       pair = Math.max(this.gate, sm(this.T, 0, 0.5) * (1 - sm(this.T, 1.5, 2)) * (0.3 + 0.45 * sm(Math.abs(this.T - 1), 0, 0.35)));
     if (this.view === 'free') { if (this.roam) this.cam.position.copy(this.roam); this.ctl.update(); this.roam = this.cam.position.clone(); this.indoors(dt); return; } this.roam = null; this.aside.set(0, 0, 0); this.nearAge = 9;
@@ -520,8 +534,9 @@ export class Stage {
   // ---------- 状态 ----------
   subscribe(f: (s: StageState) => void) { this.subs.add(f); f(this.state()); return () => { this.subs.delete(f); }; }
   private emit() { const s = this.state(); this.subs.forEach(f => f(s)); }
+  private screen = false;
   state(): StageState {
-    const d = this.deck; return { T: this.T, busy: this.T !== this.Tgoal || this.flip !== this.flipGoal, auto: this.auto, sideIndex: this.side, disc: this.discIndex, gate: this.gateGoal > 0.5, gatefold: this.pressing?.packaging === 'gatefold', power: this.power, motor: d.motor, speed: d.speed, rpm: d.rpm, cueUp: d.cueUp, down: d.down, atRest: d.atRest, moving: !!d.job || d.held, overDisc: d.overDisc, spot: d.spot, plays: (d.groove?.bands ?? []).map(b => b.play), view: this.view, message: this.message, held: d.held, dark: this.darkGoal > 0, glow: this.pressing?.look.style === 'glow', table: this.spec, volume: this.audio.volume, hour: this.hourGoal, tube: !!this.audio.tube, full: this.audio.full, offer: this.choice(), clip: this.audio.heard(d), aim: this.audio.ahead(d), more: !d.atRest && (this.audio.ahead(d) + 1 < this.songs.length || this.onward >= 0), staged: this.shownUp, buffering: this.audio.buffering, fetching: !!this.old };
+    const d = this.deck, aim = this.audio.ahead(d); /* 手里捏着唱针挪来挪去时先不动它 */ if (!d.held) this.screen = this.T >= 2.98 && !!this.audio.tube && (aim < 0 ? this.screen : this.audio.viaTube(this.songs[aim])); return { T: this.T, busy: this.T !== this.Tgoal || this.flip !== this.flipGoal, auto: this.auto, sideIndex: this.side, disc: this.discIndex, gate: this.gateGoal > 0.5, gatefold: this.pressing?.packaging === 'gatefold', power: this.power, motor: d.motor, speed: d.speed, rpm: d.rpm, cueUp: d.cueUp, down: d.down, atRest: d.atRest, moving: !!d.job || d.held, overDisc: d.overDisc, spot: d.spot, plays: (d.groove?.bands ?? []).map(b => b.play), view: this.view, message: this.message, held: d.held, dark: this.darkGoal > 0, glow: this.pressing?.look.style === 'glow', table: this.spec, volume: this.audio.volume, hour: this.hourGoal, tube: !!this.audio.tube, screen: this.screen, waiting: this.audio.waiting, hush: this.hush, offer: this.choice(), clip: this.audio.heard(d), aim, more: !d.atRest && (this.after(aim) >= 0 || this.onward >= 0), staged: this.shownUp, buffering: this.audio.buffering, fetching: !!this.old };
   }
   dispose() { this.dead = true; this.stopAuto(); cancelAnimationFrame(this.raf); this.back?.(); document.removeEventListener('visibilitychange', this.hide); this.ro.disconnect(); removeEventListener('keydown', this.stir); removeEventListener('pointerup', this.onUp); removeEventListener('pointercancel', this.onUp); this.audio.dispose(); this.ctl.dispose(); this.focus.dispose(); this.envRT?.dispose(); this.pm?.dispose(); disposeTree(this.env); disposeTree(this.scene); this.r.dispose(); this.r.domElement.remove(); }
 }

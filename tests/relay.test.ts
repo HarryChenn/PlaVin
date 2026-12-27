@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Side } from '../src/catalog/types';
 import { Deck } from '../src/audio/deck';
 import { DeckAudio } from '../src/audio/engine';
@@ -15,13 +15,19 @@ const side = (): Side => ({ name: 'A', tracks: [
   { id: '6', title: '不到一分半', duration: 80, video: { id: 'f', len: 80 }, audioUrl: 'x', clip: true },
 ] });
 const make = () => { const s = side(), a = new DeckAudio(), d = new Deck(); d.groove = buildGroove(s, 12); a.loadSide(s, (i, n) => { s.tracks[i].audioDuration = n; d.groove = buildGroove(s, 12); }); return { s, a, d }; };
-describe('试听接整首', () => {
+describe('整首和试听', () => {
   it('只有配了视频、又没换成自己音频的歌能接；说过只听试听就都不接', () => {
     const { s, a } = make(); expect(s.tracks.map(t => a.takes(t))).toEqual([true, true, false, false, true, true]); a.offer = false; expect(s.tracks.some(t => a.takes(t))).toBe(false);
   });
-  it('有试听就先放试听，选了整首才交给小窗；没有试听的，确定取不到了才直接用小窗', () => {
-    const { s, a } = make(); expect(s.tracks.some(t => a.viaTube(t))).toBe(false); a.tube = {} as Tube; a.coming = true; expect(s.tracks.map(t => a.viaTube(t))).toEqual([false, false, false, false, false, false]);
-    a.coming = false; expect(s.tracks.map(t => a.viaTube(t))).toEqual([false, true, false, false, false, false]); a.full = true; expect(s.tracks.map(t => a.viaTube(t))).toEqual([true, true, false, false, true, true]);
+  it('小窗开着，有整首的都直接放整首，不等试听；没开就先放试听', () => {
+    const { s, a } = make(); expect(s.tracks.some(t => a.viaTube(t))).toBe(false); a.tube = {} as Tube; a.coming = true; expect(s.tracks.map(t => a.viaTube(t))).toEqual([true, true, false, false, true, true]);
+  });
+  it('分得清哪首有东西可放：还在取的先当有，取完了没有就是没有', () => {
+    const { s, a } = make(), none = { id: '7', title: '什么都没有', duration: 200 }; expect(s.tracks.every(t => a.sounds(t))).toBe(true); a.coming = true; expect(a.sounds(none)).toBe(true); a.coming = false; expect(a.sounds(none)).toBe(false); a.offer = false; expect(s.tracks.map(t => a.sounds(t))).toEqual([true, false, true, true, true, true]);
+  });
+  it('视频迟迟不来：先说正在打开，久了说点一下；浏览器不让自己放的，马上说', () => {
+    const { a, d } = make(); vi.useFakeTimers({ toFake: ['performance'] }); vi.advanceTimersByTime(10); const tube = { loud() {}, prepare() {}, follow: () => 'wait', up: true, shut: false }; a.tube = tube as unknown as Tube; d.armR = radiusFor(d.groove!, 0, 1); d.lift = 0; d.cueUp = false; d.motor = true; d.rpm = 100 / 3;
+    a.tick(d); expect([a.waiting, d.hold]).toEqual(['', true]); vi.advanceTimersByTime(2000); a.tick(d); expect(a.waiting).toBe('load'); tube.shut = true; expect(a.waiting).toBe('shut'); tube.shut = false; vi.advanceTimersByTime(7000); expect(a.waiting).toBe('tap'); tube.up = false; expect(a.waiting).toBe('load'); d.cueUp = true; tube.follow = () => undefined as unknown as string; a.tick(d); expect(a.waiting).toBe(''); vi.useRealTimers();
   });
   it('试听换成自己的整面文件以后，不再当 30 秒试听', () => { const { s, a } = make(); spread(s, 'blob:x', 2, 900); expect(s.tracks.some(t => t.clip || a.takes(t))).toBe(false); });
   it('从试听停下的 0:30 接；唱针放在中间的，从那之后 30 秒接；没有试听、后面没剩什么的从头', () => { const { a } = make(); expect([0, 1, 4, 5].map(i => a.resume(i))).toEqual([30, 0, 30, 30]); a.anchor(0, 100); expect([0, 5].map(i => a.resume(i))).toEqual([130, 30]); a.anchor(0, 174); expect(a.resume(0)).toBe(0); });
@@ -30,7 +36,7 @@ describe('试听接整首', () => {
   });
   it('在小窗里按了播放：唱臂刚要抬、还没离开盘面的那一帧（高刷新率屏幕），不把视频拉回唱针那里', () => {
     const { s, a, d } = make(), asked: (number | undefined)[] = []; d.armR = radiusFor(d.groove!, 0, 1); d.lift = 0; d.cueUp = false; d.motor = true; d.rpm = 100 / 3; expect(d.down && d.playing).toBe(true);
-    a.tube = { loud() {}, prepare() {}, settle() {}, length: 0, follow: (c: unknown, at: number) => { asked.push(c ? at : undefined); return undefined; } } as unknown as Tube; a.full = a.lead = true; d.moveTo(radiusFor(d.groove!, 0, 30), true);
+    a.tube = { loud() {}, prepare() {}, settle() {}, length: 0, follow: (c: unknown, at: number) => { asked.push(c ? at : undefined); return undefined; } } as unknown as Tube; a.lead = true; d.moveTo(radiusFor(d.groove!, 0, 30), true);
     for (let i = 0; i < 1200 && (d.job || !d.down); i++) { d.step(1 / 240); a.tick(d); } expect(s.tracks[0].video).toBeTruthy(); expect(asked.filter(x => x !== undefined && x < 29)).toEqual([]); for (let i = 0; i < 5; i++) { d.step(1 / 240); a.tick(d); } expect(asked.at(-1)).toBeGreaterThan(29);
   });
   it.each([['自己的音频', 3], ['只有试听', 2], ['有视频有试听', 0]])('画面卡很久，唱针跟到声音那里，下一帧再慢也不去拨声音：%s', (_, i) => {

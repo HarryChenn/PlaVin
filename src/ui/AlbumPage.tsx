@@ -17,6 +17,7 @@ import { DiscIcon, errText, IconBtn, Nav, packName, place, rpmText, Sleeve, Toke
 import { settle } from './trail';
 import { useTitle } from './media';
 import { prime } from '../audio/prime';
+import { consent } from '../audio/tube';
 
 /** 署名里的每个名字都能点，去看这个人的其他唱片；合辑和佚名没有这样的一页 */
 const Credit = ({ a }: { a: Album }) => <>{credits(a.artist).map((x, i) => i % 2 || nobody(x) ? x : <a key={i} href={`#/by/${encodeURIComponent(x.trim())}`}>{x}</a>)}</>;
@@ -32,7 +33,7 @@ function holoText(p: Pressing, h: Holo) {
 /** 选中这一版的曲目，一面一列 */
 type Find = Awaited<ReturnType<typeof deepVideos>>; type Spot = Awaited<ReturnType<typeof deepSpot>>;
 const Songs = ({ p, old, find, spot, href }: { p: Pressing; old?: boolean; find?: Find; spot?: Spot; /** 这一版的唱机页 */ href?: string }) => { const all = p.sides.flatMap(s => s.tracks), n = all.filter(t => find?.(t.title)).length, name = place.song.toLowerCase(), mine = name ? all.find(t => t.title.toLowerCase() === name) ?? (spot?.n === all.length ? all[spot.i] : undefined) : undefined; return <><div className={old ? 'songs old' : 'songs'} aria-busy={old}>{p.sides.map((s, k) => s.tracks.length > 0 && <ol key={s.name} aria-label={L(`${s.name} 面`, `Side ${s.name}`)}>{s.tracks.map((t, i) => <li key={t.id} className={t === mine ? 'mine' : undefined}><a href={href} onClick={() => { prime(); place.cue = { pid: p.id, side: k, track: i }; }}><i>{s.name}{i + 1}</i><span>{t.title}{t.by && <small>{t.by}</small>}</span><i>{find?.(t.title) && <MonitorPlay role="img" aria-label={L('能放整首', 'Plays in full')} />}<b>{t.assumed ? '' : fmt(t.duration)}</b></i></a></li>)}</ol>)}</div>
-  <p className="key"><span>{L('点一首，唱机就放它。', 'Tap a track to play it.')}</span>{n > 0 && <span><MonitorPlay />{n < all.length ? L('能用 YouTube 放整首，其余放 30 秒试听', 'Plays in full from YouTube; the rest are 30-second previews') : L('每一首都能用 YouTube 放整首', 'Every track plays in full from YouTube')}</span>}</p></>; };
+  <p className="key"><span>{L('点一首，唱机就放它。', 'Tap a track to play it.')}</span>{n > 0 && <span><MonitorPlay />{consent.get() === 'no' ? L('有整首。你选了只放试听，在唱机页的“曲目”里能改回来', 'Has full songs. You chose previews only; change it under Tracks at the turntable') : n < all.length ? L('能用 YouTube 放整首，其余放 30 秒试听', 'Plays in full from YouTube; the rest are 30-second previews') : L('每一首都能用 YouTube 放整首', 'Every track plays in full from YouTube')}</span>}</p></>; };
 /** 换版本时上面的说明和曲目会变长变短，这里让下面的版本格子留在原处：手机上补滚动（Safari 不会自己补），电脑上说明那块只增高不缩回；版本少了页面变短，也不让浏览器往上顶 */
 function useSteady() {
   const grid = useRef<HTMLUListElement>(null), spec = useRef<HTMLDivElement>(null), was = useRef<{ top: number; w: number; tall: number } | null>(null), y = useRef(0);

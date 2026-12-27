@@ -4,36 +4,40 @@ import { radiusFor } from './groove';
 import { drop, give, prime, take, type Unit } from './prime';
 import type { Tube } from './tube';
 
-interface Voice { el: HTMLAudioElement; gain: GainNode; unit: Unit; /** 从文件的第几秒开始 */ from: number }
+interface Voice { el: HTMLAudioElement; gain: GainNode; unit: Unit; url: string; /** 从文件的第几秒开始 */ from: number; off: AbortController }
 
 /** 音乐原样放：不变速、不加底噪和音染。每帧由 Deck 状态决定放哪一首、放到哪里；另有手上动作的声音 */
 export class DeckAudio {
   private ctx?: AudioContext;
-  private voices = new Map<number, Voice>(); private ears = new AbortController();
+  private voices = new Map<number, Voice>();
   private master!: GainNode;
   volume = 0.8;
   analyser?: AnalyserNode;
   private taps: AnalyserNode[] = []; private buf = new Float32Array(1024);
   /** 放整首的小窗；没有就只放音频文件 */
   tube?: Tube; private side: Side | null = null; private onDuration?: (i: number, d: number) => void;
-  /** 听的人愿意用 YouTube（或者还没问过）：有视频的歌，试听放完停下来等他选 */
+  /** 听的人愿意用 YouTube，或者还没问过。小窗开着：有视频的歌直接放整首；还没问过：先放试听，放完停下来等他选 */
   offer = true;
-  /** 他选了整首：这张唱片往后都由小窗放 */
-  full = false;
   /** 试听还在取 */
   coming = false;
   /** 试听放完、唱臂抬着在等的是第几首；没有是 -1 */
   over = -1;
   /** 小窗已经放起来了，唱针还在赶过去 */
   lead = false;
-  /** 这首能接到 YouTube 上放整首：有视频，而且没有自己的音频 */
+  /** 这首能由 YouTube 放整首：有视频，而且没有自己的音频 */
   takes(t?: Track): t is Track & { video: { id: string; len: number } } { return this.offer && !!t?.video && (!t.audioUrl || !!t.clip); }
-  /** 这首此刻由小窗放：选了整首，或者根本没有试听 */
-  viaTube(t?: Track) { return !!this.tube && this.takes(t) && (this.full || !t.audioUrl && !this.coming); }
+  /** 这首由小窗放：小窗只有同意了才开，开着就是整首优先 */
+  viaTube(t?: Track) { return !!this.tube && this.takes(t); }
+  /** 这首有东西可放；还在取的先当有 */
+  sounds(t?: Track) { return !!t && (this.coming || !!t.audioUrl || this.takes(t)); }
   /** 画面照真实时间走时开着：声音在放就以声音为准，唱针跟它走；测试快进时关着，声音追唱针 */
   live = false;
   /** 正在出声的是第几首、放到唱针的哪一秒；slow：从什么时候起在等它缓冲 */
   private run = { track: -1, at: 0, slow: 0 };
+  /** 小窗从什么时候起让唱针等着，没在等是 0 */
+  private lag = 0;
+  /** 唱针在等视频：load 正在打开，tap 等了好一会儿，shut 浏览器要人点一下视频才肯放 */
+  get waiting(): '' | 'load' | 'tap' | 'shut' { const t = this.lag ? performance.now() - this.lag : 0; return t < 1200 ? '' : this.tube?.shut ? 'shut' : t > 8000 && this.tube?.up ? 'tap' : 'load'; }
   /** 声音还没到，唱针等了一会儿了 */
   get buffering() { return this.run.slow > 0 && performance.now() - this.run.slow > 900; }
   /** 试听从唱针落下的那一秒放起 */
@@ -90,17 +94,17 @@ export class DeckAudio {
   click() { this.tap(0.28, 1900, 0.022); this.tap(0.2, 520, 0.04, 0.008); }
 
   loadSide(side: Side | null, onDuration: (i: number, d: number) => void) {
-    this.ears.abort(); const { signal } = this.ears = new AbortController(); for (const v of this.voices.values()) { v.gain.disconnect(); give(v.unit); }
-    const mine = this.voices = new Map(); this.side = side; this.onDuration = onDuration;
-    this.over = this.clip.track = -1; this.lead = false; if (!side) return;
+    // 还是这一面，只是别的歌的声音到了：没变的那几首不动，正放着的不断
+    const was = this.voices, same = !!side && side === this.side, mine = this.voices = new Map<number, Voice>(); for (const [i, v] of was) { const t = same ? side.tracks[i] : undefined; if (t?.audioUrl === v.url && (t.audioFrom ?? 0) === v.from) mine.set(i, v); else { v.off.abort(); v.gain.disconnect(); give(v.unit); } }
+    this.side = side; this.onDuration = onDuration; if (!same || !this.takes(side.tracks[this.over])) this.over = -1; if (!same) this.lead = false; if (!mine.has(this.clip.track)) this.clip.track = -1; if (!side) return;
     for (let i = 0; i < side.tracks.length; i++) {
       const t = side.tracks[i], url = t.audioUrl; if (this.takes(t)) onDuration(i, t.video.len);
-      if (!url || !this.ctx) continue;
-      const unit = take(), { el } = unit; el.src = url;
-      el.addEventListener('loadedmetadata', () => { if (this.voices === mine && isFinite(el.duration) && t.audioFrom === undefined && !this.takes(t)) onDuration(i, el.duration); }, { signal });
-      el.addEventListener('error', () => { if (this.voices === mine) this.onError?.(); }, { signal });
+      if (!url || !this.ctx || mine.has(i)) continue;
+      const unit = take(), { el } = unit, off = new AbortController(), { signal } = off; el.src = url;
+      el.addEventListener('loadedmetadata', () => { if (isFinite(el.duration) && t.audioFrom === undefined && !this.takes(t)) this.onDuration?.(i, el.duration); }, { signal });
+      el.addEventListener('error', () => this.onError?.(), { signal });
       const gain = this.ctx.createGain(); gain.gain.value = 0; unit.node!.connect(gain).connect(this.master);
-      mine.set(i, { el, gain, unit, from: t.audioFrom ?? 0 });
+      mine.set(i, { el, gain, unit, url, from: t.audioFrom ?? 0, off });
     }
   }
   /** 能不能放整首变了：重排每首在槽里占几秒，正在放的声音不断 */
@@ -157,12 +161,12 @@ export class DeckAudio {
   private rise(deck: Deck) { this.over = deck.spot.track; this.clip.done = true; deck.cueUp = true; this.lever(); }
   /** 小窗跟着唱针走；它没跟上时唱针等它，它走在前面就把唱针挪过去 */
   private watch(deck: Deck) {
-    deck.hold = false; if (!this.tube) return; this.tube.loud(this.volume);
+    deck.hold = false; if (!this.tube) { this.lag = 0; return; } this.tube.loud(this.volume);
     if (this.lead && deck.motor && !deck.hand && !deck.held && (deck.job || !deck.cueUp && !(deck.down && deck.playing))) return; this.lead = false;
     const s = deck.spot, l = this.side?.tracks, t = l?.[s.track], on = deck.down && deck.playing && this.viaTube(t), r = this.tube.follow(on ? t!.video : undefined, s.time);
-    // 窗口总是停在唱针底下、或者正要落到的那一首
-    if (!on && !deck.held && l) { let i = this.ahead(deck); if (deck.atRest && !deck.job && !this.takes(l[i])) i = l.findIndex(x => this.takes(x)); const n = l[i]; if (this.takes(n)) this.tube.prepare(n.video.id, this.viaTube(n) ? undefined : this.resume(i)); }
-    if (r === 'wait') deck.hold = true; else if (r !== undefined && deck.groove) { deck.armR = r === Infinity ? deck.groove.bands[s.track].r1 - 1e-6 : radiusFor(deck.groove, s.track, r); this.tube.settle(deck.spot.time); }
+    // 窗口总是停在唱针底下、或者正要落到的那一首；那首没有整首的话，先备好后面最近的一首
+    if (!on && !deck.held && l) { const i = this.ahead(deck), n = i < 0 ? undefined : l.slice(i).find(x => this.takes(x)); if (n) this.tube.prepare(n.video!.id); }
+    if (r !== 'wait') this.lag = 0; else this.lag ||= performance.now(); if (r === 'wait') deck.hold = true; else if (r !== undefined && deck.groove) { deck.armR = r === Infinity ? deck.groove.bands[s.track].r1 - 1e-6 : radiusFor(deck.groove, s.track, r); this.tube.settle(deck.spot.time); }
     // 资料里的长度只到秒，放起来以后按真的长度走，不切掉尾音
     const len = on ? this.tube.length : 0; if (len && Math.abs(len - deck.groove!.bands[s.track].play) > 0.2) { const at = deck.spot.time; t!.video!.len = len; this.onDuration?.(s.track, len); if (deck.groove && at < len) { deck.armR = radiusFor(deck.groove, s.track, at); this.tube.settle(at); } }
   }
