@@ -68,7 +68,7 @@ export async function getAlbum(src: Source, id: string, fresh = false): Promise<
   await ids; cache.set(k, a); return a;
 }
 /** Discogs 整份数据里的版本和曲目，不用登录 */
-async function fromList(row: Album): Promise<Album | undefined> { const d = await deepAlbum(row.id); if (d?.rows.length) return { ...row, pressings: d.rows.map(v => { const p = fromDump(v, d.lists[+v[6]]); for (const s of p.sides) for (const t of s.tracks) if (t.by === row.artist) delete t.by; return p; }) }; }
+async function fromList(row: Album): Promise<Album | undefined> { const d = await deepAlbum(row.id); if (d?.rows.length) return { ...row, /* 资料里标明的原版排在头一行：先选它，不选年份登记早了一年的外国版 */ ...(d.rows[0][1] && !row.star ? { star: d.rows[0][0] } : {}), pressings: d.rows.map(v => { const p = fromDump(v, d.lists[+v[6]]); for (const s of p.sides) for (const t of s.tracks) if (t.by === row.artist) delete t.by; return p; }) }; }
 const discsOf = (p: Pressing) => Number(/^(\d+) ?×/.exec(p.notes ?? '')?.[1] ?? 1), code = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const lent = new Map<string, Promise<Album | undefined>>();
 /** 同一张专辑只问一次；没问到（网络不通、对方忙）的给 null，下次再问 */

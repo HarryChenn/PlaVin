@@ -37,7 +37,7 @@ const MOVE = '(?:movement|satz|mouvement|mvmt|mvt|mov|movimiento|movimento|tempo
 const roman = (x: string) => /^\d+$/.test(x) ? +x : /^[IVX]+$/.test(x) ? [...x].reduce((k, c, i) => { const v = { I: 1, V: 5, X: 10 } as Record<string, number>; return k + (v[c] < (v[x[i + 1]] ?? 0) ? -v[c] : v[c]); }, 0) : 0;
 /** 第几乐章：“: 2. ”“: II. ”“First Movement”“3. Satz”“I Mov.” 的那个数，没有就是 0 */
 export function movement(s: string): number {
-  const by = new RegExp(`(?:^|: ?|[.)] )([\\w]+)[.°]? ${MOVE}`, 'i').exec(s)?.[1], n = by ? ORDER.findIndex(r => r.test(by)) + 1 || roman(by) : 0;
+  const by = new RegExp(`(?:^|: ?|[.)] )([\\w]+)[.°]? ${MOVE}`, 'i').exec(s)?.[1], n = by ? ORDER.findIndex(r => r.test(by)) + 1 || +(/^(\d)[a-zªº]{0,3}$/i.exec(by)?.[1] ?? 0) || roman(by) : 0;
   return n || roman(/(?:^|: ?)(\d{1,2}|[IVX]+)[.)] /.exec(s)?.[1] ?? '');
 }
 /** 变奏曲的第几变奏；“Variations 16-30” 从第 16 段起 */
