@@ -51,14 +51,19 @@ export function fromFormat(b: Base, f: string, detail?: string, discs?: string[]
   return { ...b, size, rpm, ...(spin ? { spin } : {}), weight: w ?? (old ? 200 : size === 7 ? 40 : 140), look: looks ? { ...looks[0], text: look.text } : words ? look : { ...look, text: old ? 'Shellac' : 'Black' }, ...(looks ? { looks } : {}), packaging: old ? 'paper' : parsePackaging(f), inner: old ? 'kraft' : 'white', ...(size === 7 && rpm === 45 && BIG_HOLE.test(b.country) && !shape ? { largeHole: true } : {}), inch: parseInch(f), ...(shape && shape !== 'unknown' ? { shape } : {}), holo, notes: f, sides: [], assumed: [shape === 'unknown' ? '外形' : '', old || words ? !looks && look.loose || '' : '胶色', w || old || size === 7 ? '' : '克重'].filter(Boolean) };
 }
 /** 从格式文字里留下真正说胶色和工艺的几段 */
-const colorWords = (t: string) => t.split(',').map(x => x.trim()).filter(x => x && !NOT_COLOR.test(x) && !NOT_DISC.test(x) && !NOT_DISC_EITHER.test(x) && (/black/i.test(x) || parseVinylLook(x).style !== 'black')).join(', ');
+const colorWords = (t: string) => t.split(',').map(x => x.replace(PRINTED, '').trim()).map(x => NOT_DISC.test(x) && DISC.test(x) ? discOnly(x) : x).filter(x => x && !NOT_COLOR.test(x) && !NOT_DISC.test(x) && !NOT_DISC_EITHER.test(x) && (/black|\b(noire?|schwarz\w*|negro|nero|blk)\b/i.test(x) || parseVinylLook(x).style !== 'black')).join(', ');
+/** 说的确实是唱片：“Red Vinyl / Yellow Cover” 里还夹着封套的，只把封套那几个字去掉 */
+const DISC = /\b(vinyls?|marbled?|\w*splatter(ed)?|swirl|smoke|translucent|transparent)\b/i;
+/** 印在唱片上的那层墨：“Orange w/ Black Ink”，胶还是橙的 */
+const PRINTED = /\s*(?:\bw\/|\/w\b|\bwith\b)\s*(?:[\w-]+\s){0,3}(?:ink|silk[ -]?screen\w*|screen[ -]?print\w*)\b.*$/i;
+const discOnly = (x: string) => { const y = x.replace(/[[(]([^\])]*)[\])]/g, (m, k: string) => DISC.test(k) ? ` ${k} ` : NOT_DISC.test(k) ? ' ' : m).replace(/\b(?:(?:numbered|japanese|mini map) )*obi(?: strip)?\b/gi, ' ').replace(/(?:\b[\w-]+ )?\b(?:labels?|\w*sleeves?|\w*covers?(?: \d+)?|jackets?|borders?|artwork|inserts?|posters?|booklets?|slipcase)\b/gi, ' ').replace(/^[\s/&+•|-]+|(?:[\s/&+•|-]|\b(?:w|with|in|on|and))+$/gi, '').replace(/ +/g, ' ').trim(); return DISC.test(y) && !NOT_DISC.test(y) && !/\b(screen|painted|ink)\b/i.test(y) ? y : x; };
 /** 这些地方的 7 寸 45 转通常是大孔 */
 const BIG_HOLE = /^(US|USA.*|Canada|Japan)$/;
-const NOT_COLOR = /^(LP|EP|Album|Single|Reissue|Remastered|Repress|Stereo|Mono|Gatefold|(Deluxe|Limited|Special) Edition|Test Pressing|White Label|Promo|Mispress|Compilation|Numbered|\d+(\.\d+)?\s*(g|gr|grams?)|\d+\s*["×x].*)$/i;
+const NOT_COLOR = /^(?!\d+ ?x.*\b(?:vinyls?|marbled?|splatter|swirl)\b)(LP|EP|Album|Single|Reissue|Remastered|Repress|Stereo|Mono|Gatefold|(Deluxe|Limited|Special) Edition|Test Pressing|White Label|Promo|Mispress|Compilation|Numbered|\d+(\.\d+)?\s*(g|gr|grams?)|\d+\s*["×x].*)$/i;
 /** 说的是标芯、封套、贴纸或压片厂，里面的颜色不是胶色 */
 const NOT_DISC = /\b(labels?|\w*sleeves?|\w*covers?|jackets?|stickers?|obi|inserts?|inners?|logos?|text|print(ed|ing)?|fonts?|lettering|poster|booklet|pressing plant|pressed (at|by)|GmbH|Records Press\w*|rim|boxed|back|borders?|titles?|artwork|stereo|mono|letters|barcode|frame|number|injection|top bar|award|seal|boxes|liner notes|foil|slipcase|spine|360 sound|\d-?eye|deep groove)\b/i;
 /** 同上，不过写明了 vinyl、花纹或透光的，说的还是唱片（White Vinyl / Target Exclusive） */
-const NOT_DISC_EITHER = /^(?!.*\b(vinyls?|wax|marbled?|splatter|swirl|translucent|transparent|clear)\b)(.*\b(lbls?|targets?|backgrounds?|inscriptions?|fronts?|rear|tm|outlines?|tongue|banner|stem|stamp(s|ed)?|textured|press kit|mastering|misprint|parlophone|capitol|asylum|cbs|emi|columbia|for .* sale only)\b|[\w ]*\w (gatefold|box|circle|ring|dot|bag)$)|\bshrink\b/i;
+const NOT_DISC_EITHER = /^(?!.*\b(vinyls?|wax|marbled?|splatter|swirl|smoke|translucent|transparent|clear)\b)(.*\b(lbls?|targets?|backgrounds?|inscriptions?|fronts?|rear|tm|outlines?|tongue|banner|stem|stamp(s|ed)?|textured|press kit|mastering|misprint|parlophone|capitol|asylum|cbs|emi|columbia|for .* sale only|ink|writing|linings?|tags?|cherry hill|navy department|blood press|paper|cardboard|cards?|lenticular|silk[ -]?screen\w*|cent(?:er|re)labels?|corner|(?:solid|large|small|push[ -]?out) cent(?:re|er)s?|blue note|gold(?:en)? series|(?:gold|silver)(?:en)? anniversary|(?:gold|silver) (?:issue|edition))\b|[\w ]*\w (gatefold|box|circle|ring|dot|bag)$)|\bshrink\b/i;
 const sec = (d: string) => { const s = d ? d.split(/[:.]/).reduce((s, x) => s * 60 + Number(x), 0) : 0; return s > 0 ? s : 210; };
 /** 套装里 CD、DVD、蓝光、磁带的曲目，不算唱片上的 */
 const NOT_VINYL = /^(?:CD|cd|SACD|DVD|dvd|BD|BR|MC|MP|VHS|Blu|File|No)(?=\d|$|[ .\-])/;
@@ -92,6 +97,15 @@ export function seeNotes(l: Pressing['look'], notes = ''): string | undefined {
   if (l.style !== 'solid') return undefined; const m = /\b(clear|transparent|translucent)[ -](\w+)[ -](coloured |colored )?vinyl|\b(\w+) (transparent|translucent|clear) vinyl/i.exec(notes)?.[0], x = m && parseVinylLook(m); return x && x.style === 'translucent' && x.colors[0] === l.colors[0] ? m : undefined;
 }
 export const withNotes = (p: Pressing, see?: string): Pressing => see ? { ...p, look: { ...parseVinylLook(see), text: p.look.text } } : p;
+/** 备注里专讲别的版本、只有一部分是彩胶、或者对着光才看得出颜色的，都不算数 */
+const NOT_THIS = /\b(some|also|other|another|exists?|available|first \d|black|versions?|held|hold|light source|promo|mistake|originally|different|standard|regular|remaining|only one|sleeves?|covers?|wallet|copies (?:are|were|come|have|pressed)|and \d+)\b|(?:^|[^f] )\b(?!180)\d+ ?(?:x |on |in |pressed |copies on)|\b(?:test|tp)\b|release\/|\[|\bbrown\b/i;
+const HUE = '(?:light |dark |deep |pale |neon |opaque |solid )?(?:red|blue|green|yellow|orange|pink|purple|white|gold|silver|gr[ea]y|violet|turquoise|magenta|amber)', NOTED = new RegExp(`^(?:[\\w ,'"&-]*?\\b(?:on|in) (?:a )?)?(?:(?:strictly )?limited (?:edition )?)?(?:180 ?g(?:r|ram)?s? )?((?:(?:clear|transparent|translucent|coloured|colored) )?${HUE}(?:(?:[ /,&-]| and )+(?:clear|transparent|translucent|${HUE})){0,3})(?: colou?red)? vinyl\\b((?: with (?:\\w+ ){0,4}(?:splatter|smoke|swirl|marble|speckles|glitter))?)`, 'i');
+/** 格式里没写胶色，备注写明这一版是什么胶的（“Pressed on transparent orange vinyl”） */
+export function noted(p: Pressing, notes = ''): Pressing {
+  const see = seeNotes(p.look, notes); if (see) return withNotes(p, see); if (!p.assumed?.includes('胶色') || p.looks || !notes || NOT_THIS.test(notes)) return p;
+  const said = notes.split(/[.;\n]+\s*/).map(x => NOTED.exec(x.trim())).filter(Boolean).map(m => (m![1] + m![2]).trim()); if (said.length !== 1) return p;
+  const look = parseVinylLook(said[0]); return look.style === 'black' || look.loose === '胶色' ? p : { ...p, look: { ...look, text: said[0].toLowerCase().replace(/(^|[ /-])[a-z]/g, x => x.toUpperCase()).replace(/ (With|And) /g, x => x.toLowerCase()) }, assumed: p.assumed.filter(x => x !== '胶色').concat(look.loose ?? []) };
+}
 /** 盘面图案：格式文字说有什么，备注说在哪一面；有整面空白又写了 Etched 的，是蚀刻 */
 export function findHolo(p: Pressing, sides: Side[], notes = ''): Pressing['holo'] {
   const blank = sides.findIndex(s => !s.tracks.length), f = parseHolo(p.notes ?? '', blank >= 0), n = f?.kind === 'foil' || f?.kind === 'etched' ? undefined : holoNotes(notes); if (!f && !n) return undefined;
@@ -111,7 +125,7 @@ export function fromDump(v: string[], list: string[][] = []): Pressing {
     if (same && groups.length > 1 && !groups.includes(undefined)) { const each = groups.map(g => ts.filter((_, i) => pair[i] === g)); if (groups.length > discs) sides = each.map((tracks, i) => ({ name: nameOf(i), tracks })); else { sides = each.flatMap(l => splitSides(l, 1)).map((x, i) => ({ ...x, name: nameOf(i) })); guessed = true; } if (sides.length % 2) sides.push({ name: nameOf(sides.length), tracks: [] }); }
     else if (cut.length || ts.length === 2) { const c = [0, ...(cut.length ? cut : [1]), ts.length]; sides = c.slice(1).map((e, i) => ({ name: String.fromCharCode(65 + i), tracks: ts.slice(c[i], e) })); if (sides.length % 2) sides.push({ name: String.fromCharCode(65 + sides.length), tracks: [] }); } else if (ts.length > 2) { sides = splitSides(ts, discs); guessed = true; }
   }
-  sides = fitSides(sides, p.size); const see = withNotes(p, seeNotes(p.look, notes)); return { ...see, holo: findHolo(p, sides, notes), sides, ...(guessed ? { assumed: [...see.assumed ?? [], '分面'] } : {}) };
+  sides = fitSides(sides, p.size); const see = noted(p, notes); return { ...see, holo: findHolo(p, sides, notes), sides, ...(guessed ? { assumed: [...see.assumed ?? [], '分面'] } : {}) };
 }
 /** 俄文、希腊文的 А、В 和拉丁字母长得一样 */
 const latin = (s: string) => s.replace(/^[АΑ]/, 'A').replace(/^[ВΒБ]/, 'B');
@@ -123,6 +137,6 @@ export function fitSides(sides: Side[], size: Pressing['size']): Side[] {
 /** 版本详情 → 规格、曲目、封面 */
 function detail(b: Base, r: Release, p?: Pressing): Pressing {
   const { full, text, qty, discs } = readFormats(r.formats ?? []), x = full || !p ? fromFormat(b, full, text, discs) : p, sides = fitSides(discogsSides(r.tracklist), x.size);
-  return { ...withNotes(x, seeNotes(x.look, r.notes)), holo: findHolo(x, sides, r.notes), notes: withQty(qty, x.notes), sides, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, coverUrl: r.images?.[0]?.uri, backUrl: r.images?.[1]?.uri };
+  return { ...noted(x, r.notes), holo: findHolo(x, sides, r.notes), notes: withQty(qty, x.notes), sides, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, coverUrl: r.images?.[0]?.uri, backUrl: r.images?.[1]?.uri };
 }
 export const fillDiscogs = async (p: Pressing): Promise<Pressing> => p.sides.length ? p : detail(p, await get<Release>(`/releases/${p.id}`), p);

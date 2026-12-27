@@ -4,14 +4,15 @@ import type { VinylLook, VinylStyle, DiscSize, Rpm, Packaging } from './types';
 const COLORS: [RegExp, string][] = [
   [/\b(coke|cola|soda|pop)[ -]bottle( clear| green)?\b|\bclear coke\b/, '#a9cfc0'], [/\bblack ice\b/, '#2c2f34'], [/\bmilky[ -]clear\b|\bclear milky\b/, '#e4e8e3'],
   [/\b(oxblood|maroon|burgundy|wine|bordeaux|merlot|sangria|garnet)\b/, '#5b1420'], [/\b(blood ?red|red blood|blood|bloody|bloodshot)\b/, '#8e1017'],
-  [/\b(neon|fluorescent|highlighter) pink\b/, '#ff4fa3'], [/\b(magenta|fuchsia|fuschia|hot pink)\b/, '#cf2a7c'], [/\b(baby|powder|light|pale|pastel) pink\b/, '#f2c0cf'], [/\b(raspberry|cranberry)\b/, '#b5264a'], [/\b(rose|blush|pink)\b/, '#e58aa6'],
-  [/\b(coral|salmon)\b/, '#ee7a66'], [/\b(peach|apricot|flesh)\b/, '#f3b48c'], [/\b(burnt orange|rust)\b/, '#a9491c'], [/\b(neon|fluorescent|highlighter) orange\b/, '#ff6a1f'], [/\b(red|ruby|crimson|scarlet|cherry)\b/, '#b9151f'],
-  [/\b(amber|honey|caramel|butterscotch|beer)\b/, '#c4781f'], [/\b(tangerine|orange|pumpkin)\b/, '#e2701b'], [/\bcopper\b/, '#b0683c'], [/\bbronze\b/, '#8c6a3a'], [/\bchampagne\b/, '#dcc79c'],
-  [/\b(neon|fluorescent|highlighter) yellow\b/, '#e9f531'], [/\b(custard|lemonade|buttermilk|(light|pale|pastel) yellow)\b/, '#f3e28f'], [/\b(mustard|gold|golden|goldenrod|ochre)\b/, '#c39a35'], [/\b(yellow|lemon|canary|banana|sunflower)\b/, '#f0cf2d'],
-  [/\b(olive|army green|moss|swamp)\b/, '#5d6a2d'], [/\b(evergreen|forest( green)?|bottle green|(dark|hunter|deep) green)\b/, '#1f5236'], [/\bkelly green\b/, '#1f9d4c'],
-  [/\b(mint|doublemint|seafoam|sea foam|sea ?glass|aquamarine)\b/, '#9fd8bd'], [/\b(lime|slime|(neon|fluorescent|highlighter) green)\b/, '#8fd43a'], [/\b(green|emerald|jade)\b/, '#17764a'],
+  [/\b(dark|deep) red\b/, '#7d0f18'], [/\b(dark|deep) (purple|violet)\b/, '#3c1a5e'], [/\bdark gr[ea]y\b/, '#4b4f52'], [/\b(light|pale) gr[ea]y\b/, '#b6babb'], [/\b(light|pale|pastel) green\b/, '#a3d39c'], [/\blight brown\b/, '#8a5c38'], [/\bdark brown\b/, '#38200f'], [/\bdark pink\b/, '#c94f7c'], [/\bdark orange\b/, '#c4531a'], [/\b(light|pale|pastel) orange\b/, '#f0a868'], [/\bdark (teal|turquoise)\b/, '#0f5f66'],
+  [/\b(neon|fluorescent|highlighter) pink\b/, '#ff4fa3'], [/\b(magenta|fuchsia|fuschia|hot pink)\b/, '#cf2a7c'], [/\b((baby|powder|light|pale|pastel) pink|bubble ?gum|candy ?floss)\b/, '#f2c0cf'], [/\b(raspberry|cranberry)\b/, '#b5264a'], [/\bstrawberry\b/, '#d8455c'], [/\b(rose|blush|pink)\b/, '#e58aa6'],
+  [/\b(coral|salmon)\b/, '#ee7a66'], [/\b(peach|apricot|flesh)\b/, '#f3b48c'], [/\b(burnt orange|rust|rusty|terra ?cotta)\b/, '#a9491c'], [/\b(neon|fluorescent|highlighter) orange\b/, '#ff6a1f'], [/\b(red|ruby|crimson|scarlet|cherry)\b/, '#b9151f'],
+  [/\b(amber|honey|caramel|butterscotch|beer|whiske?y|ale)\b/, '#c4781f'], [/\b(tangerine|orange|pumpkin)\b/, '#e2701b'], [/\bcopper\b/, '#b0683c'], [/\bbronze\b/, '#8c6a3a'], [/\bchampagne\b/, '#dcc79c'],
+  [/\b(neon|fluorescent|highlighter) yellow\b/, '#e9f531'], [/\b(custard|lemonade|buttermilk|butter|(light|pale|pastel) yellow)\b/, '#f3e28f'], [/\b(mustard|gold|golden|goldenrod|ochre)\b/, '#c39a35'], [/\b(yellow|lemon|canary|banana|sunflower)\b/, '#f0cf2d'],
+  [/\b(olive|army green|moss|mossy|swamp|khaki)\b/, '#5d6a2d'], [/\bsage\b/, '#9fae8c'], [/\b(evergreen|forest( green)?|bottle green|(dark|hunter|deep) green)\b/, '#1f5236'], [/\bkelly green\b/, '#1f9d4c'],
+  [/\b(mint|doublemint|spearmint|seafoam|sea foam|sea ?glass|aquamarine)\b/, '#9fd8bd'], [/\b(lime|slime|(neon|fluorescent|highlighter) green)\b/, '#8fd43a'], [/\b(green|emerald|jade)\b/, '#17764a'],
   [/\b(teal|turquoise|turqoise|aqua|cyan|cura[cç]ao)\b/, '#1c9aa0'], [/\b((baby|light|sky|powder|pale|pastel|ice)[ -]blue|blue (ice|sky)|sky)\b/, '#8fc1e3'], [/\b(navy|(midnight|dark|deep) blue)\b/, '#17254f'], [/\b((electric|neon|royal) blue|blue (electric|royal))\b/, '#2350d8'],
-  [/\b(blue|cobalt|sapphire|azure|cerulean|lapis)\b/, '#1d57ab'], [/\bindigo\b/, '#33297a'], [/\b(neon|fluorescent) (violet|purple)\b/, '#8a3ff0'], [/\b(lavender|lilac|violet|orchid|mauve|hyacinth|light purple)\b/, '#a68fd0'], [/\b(purple|grape|plum|grimace|amethyst)\b/, '#5d2c88'],
+  [/\b(blue|cobalt|sapphire|azure|cerulean|lapis)\b/, '#1d57ab'], [/\bperiwinkle\b/, '#8f99e0'], [/\bpetrol\b/, '#0f4c5c'], [/\bceladon\b/, '#ace1af'], [/\bindigo\b/, '#33297a'], [/\bdenim\b/, '#3f5f87'], [/\b(neon|fluorescent) (violet|purple)\b/, '#8a3ff0'], [/\b(lavender|lilac|violeta?|orchid|mauve|hyacinth|light purple)\b/, '#a68fd0'], [/\b(purple|grape|plum|grimace|amethyst)\b/, '#5d2c88'],
   [/\b(brown|mahogany|chocolate|coffee|root ?beer|cola)\b/, '#54301b'], [/\b(tan|beige|sand|sandstone|cream|creamy|ivory|bone|eggshell|vanilla|natural|buttercream)\b/, '#e8dcc0'],
   [/\b(silver|platinum)\b/, '#a9adb0'], [/\b(charcoal|graphite|gunmetal)\b/, '#3a3d41'], [/\b(gr[ea]y|ash|smog)\b/, '#7d8182'], [/\b(white|milky|milk|pearl|snow|alabaster)\b/, '#f1efe9'], [/\bblack\b/, '#0c0c0d'], [/\b(clear|crystal|ultra clear|transparent|transparant|ultraclear|clarity vinyl)\b/, '#dfe6e4'],
 ];
@@ -23,7 +24,7 @@ function tones(t: string): Tone[] {
   COLORS.forEach(([re, hex], rank) => { const m = re.exec(rest); if (!m) return; hits.push({ i: m.index, end: m.index + m[0].length, rank, hex, word: m[0] }); rest = rest.slice(0, m.index) + ' '.repeat(m[0].length) + rest.slice(m.index + m[0].length); }); // 用等长空格挖掉，避免 "light blue" 又被 "blue" 命中
   hits.sort((a, b) => a.i - b.i);
   // 挨在一起的两个词说的是一种颜色（olive green、green mint），取更具体的；两个都是基本色（red gold）才算两种
-  return hits.reduce<Tone[]>((l, h) => { const p = l.at(-1); if (p && /^[ -]?$/.test(t.slice(p.end, h.i)) && p.hex !== CLEAR && h.hex !== CLEAR && (!(BASIC.test(p.word) && BASIC.test(h.word)) || kin(p.hex, h.hex))) l[l.length - 1] = h.rank < p.rank || BASIC.test(p.word) && BASIC.test(h.word) ? { ...h, i: p.i } : { ...p, end: h.end }; else l.push(h); return l; }, []);
+  return hits.reduce<Tone[]>((l, h) => { const p = l.at(-1); if (p && /^[ -]?$/.test(t.slice(p.end, h.i)) && p.hex !== CLEAR && h.hex !== CLEAR && !(BASIC.test(p.word) && /^(light|dark|deep|pale|pastel) /.test(h.word)) && (!(BASIC.test(p.word) && BASIC.test(h.word)) || kin(p.hex, h.hex))) l[l.length - 1] = h.rank < p.rank || BASIC.test(p.word) && BASIC.test(h.word) ? { ...h, i: p.i } : { ...p, end: h.end }; else l.push(h); return l; }, []);
 }
 /** 同一段里还有别的颜色时，“透明”只是形容它 */
 const solid = (l: Tone[]) => l.length > 1 && l.some(x => x.hex !== CLEAR) ? l.filter(x => x.hex !== CLEAR) : l;
@@ -50,14 +51,27 @@ const shade = (hex: string) => '#' + rgb(hex).map(v => Math.round(v * 0.5).toStr
 /** 溅在上面的点子，和它底下那层分开写：“Red / Black Merge with White Splatter” */
 const OVER = /^(.+?)(?:\s+with|,?\s*\bw\/|\s+w)\s*((?:(?!\bwith\b|\bw\/).)*\b(?:splatter|spatter|speckle|splash|splat)\w*.*)$/, WINGS = /^(.*\b(?:butterfly(?: wings?)?|pin ?wheels?|spinners?|merge|quad|cornetto|smash|smush|(?:sun|star)?burst|blob|color[- ]in[- ]color)\b(?:\s*(?:\[[^\]]*\]|\([^)]*\)))?)(.*(?:splatter|spatter|speckle|splash|splat).*)$/, SPOTS = /splatter|spatter|speckle|splash|\bsplat|inkspot|confetti|sprinkle/;
 
+const SPECTRUM = 'red / orange / yellow / green / blue / purple', ANY_HUE = '\\b(?:red|blue|green|yellow|pink|purple|orange|white|black|clear|gold|silver|brown|gr[ea]y)\\b';
+/** 别的语言和连写、缩写的颜色，换成通行的英文写法；一个名字说的是几种颜色的，拆开写 */
+const NAMED = [
+  [/\b(vinilo|vinile|vinyle|vynil|vynl)\b/g, 'vinyl'], [/\b(rouge|roj[oa]|rosso|vermelho|rot|rote[sr]?)\b/g, 'red'], [/\b(bleue?|azul|blu|blaue?[sr]?)\b/g, 'blue'], [/\b(verte?|verde|grune?[sr]?)\b/g, 'green'], [/\b(jaune|amarillo|amarelo|giallo|gelbe?[sr]?)\b/g, 'yellow'], [/\b(blanche?|blanco|bianco|branco|wei(?:ss|ß)e?[sr]?|wht)\b/g, 'white'], [/\b(noire?|negro|nero|preto|schwarze?[sr]?|blk)\b/g, 'black'], [/\b(naranja|arancione|laranja)\b/g, 'orange'], [/\b(rosa|rosado)\b/g, 'pink'],
+  [/\b(trans?luci(?:do|de?)|traslucido|transparente|trasparente)\b/g, 'translucent'], [/\b(gesprenkelte?s?)\b/g, 'splatter'], [/\b(red|blue|green|yellow|pink|purple|orange|gold|brown)(ish|transparent|translucent|vinyl)\b/g, (_: string, a: string, b: string) => b === 'ish' ? a : `${a} ${b}`], [/\b(light|dark)(blue|green|red|gr[ea]y|pink|purple|brown)\b/g, '$1 $2'], [/\bsilver-?gr[ea]y\b/, 'silver'], [/\bcamo\b/, 'camouflage'], [/\bpinot (black|noir)\b/, 'wine'], [/(?<=black|white)\+(?=white|black)/, ' / '],
+  [/\bcotton candy\b/, 'light pink / light blue'], [/\b(cream|dream)sicle\b/, 'orange / cream'], [/\bne[ao]politan\b(?! \w)/, 'brown / pink / cream'], [new RegExp(`^(?!.*${ANY_HUE})(.*)\\bpeppermint\\b`), '$1white / red'],
+  [new RegExp(`^(?!.*${ANY_HUE})(.*)\\bt[iy]e[- ]?dyed?\\b`), `$1${SPECTRUM} swirl`], [/\bt[iy]e[- ]?dyed?\b/, 'swirl'],
+  [new RegExp(`^(.*?)\\b(?:rainbow|kaleidoscope)\\b(?!.*${ANY_HUE})(.*)$`), (_: string, a: string, b: string) => /splat|spatter|speck|splash/.test(b) ? `${new RegExp(ANY_HUE).test(a) ? a : 'clear '}, ${SPECTRUM}${b}` : `${a}, ${SPECTRUM} swirl${b}`], [new RegExp(`^(?!.*${ANY_HUE})(.*)\\bcamo(?:uflaged?)?\\b`), '$1olive / brown marble'],
+] as [RegExp, string][];
+/** 写明是好几种颜色，没写哪几种 */
+const MANY = ['#1c9aa0', '#e2701b', '#5d2c88'];
+/** 只写了是彩胶，没写什么颜色。最常见的彩胶是红的，按它画，页面上写明资料没有 */
+const UNSAID = /^(?!.*\b(full|cover|postage|crash|reverse|difference|transition|mis)\b)(?:["“”'\w.-]+ ){0,4}(?:(multi|dual|triple|quad|split|two|three|different|various|assorted)[- ]?(?:split )?)?color(?:ed|s|ful)?(?: (?:wax|vinyls?|vynil|lps?|discs?|records?|pressing|variants?|edition|effect|surprise|\d+ pcs))*$/;
 /** 把 "Red & Black Splatter, 180 Gram" 这类自由文字解析成外观 */
 /** 深浅写在颜色后面的：Blue Light、Blue (Dark)。后面还跟着颜色的，深浅说的是那一个 */
-const HUES = 'red|blue|green|yellow|pink|purple|orange|gr[ea]y|brown|teal|turquoise', BACKWARD = new RegExp(`\\b(${HUES}) ?[[(]? ?(light|dark|pale)\\b ?[\\])]?(?! ?-?(?:${HUES}|gold|silver|black|white)\\b)`, 'g');
+const HUES = 'red|blue|green|yellow|pink|purple|orange|gr[ea]y|brown|teal|turquoise', BACKWARD = new RegExp(`\\b(${HUES}) ?[[(]? ?(light|dark|pale|neon|fluorescent|highlighter)\\b ?[\\])]?(?! ?-?(?:${HUES}|gold|silver|black|white)\\b)`, 'g');
 export function parseVinylLook(raw: string | undefined): VinylLook {
-  const text = (raw ?? '').trim(), t = text.toLowerCase().replace(/colour/g, 'color').replace(BACKWARD, '$2 $1'), body = t.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ');
+  const text = (raw ?? '').trim(), t = NAMED.reduce((s, [r, to]) => s.replace(r, to), text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')).replace(/colour/g, 'color').replace(BACKWARD, '$2 $1 ').replace(/ +/g, ' ').trim(), body = t.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ');
   const over = SPOTS.test(body) ? WINGS.exec(t) ?? OVER.exec(t) : null; if (over) { const under = parseVinylLook(over[1]), drops = findColors(over[2]).filter(c => !under.colors.includes(c) || under.colors.length > 1); if (drops.length && !['black', 'solid', 'clear', 'translucent', 'splatter'].includes(under.style)) return { ...under, drops, text }; }
   const colors = findColors(t), has = (re: RegExp) => re.test(t), said = (re: RegExp) => re.test(body), two = colors.length > 1;
-  const seeThrough = has(/trans(lucent|parent|parant|lucid)|\bclear\b|crystal|black ice|ultraclear/);
+  const seeThrough = has(/\btrans[. -]+(?:red|blue|green|yellow|orange|pink|purple|gold|brown|gr[ea]y|black|clear)\b|trans(lus?c|ulent|par[ea]nt|lucid)|\bclear\b|crystal|black ice|ultraclear/);
   let style: VinylStyle, loose: VinylLook['loose'];
   if (has(/picture disc|\bpic(ture)? ?disc/)) style = 'picture';
   else if (has(/glow|luminous/)) style = 'glow';
@@ -70,13 +84,14 @@ export function parseVinylLook(raw: string | undefined): VinylLook {
   else if (two && has(/\ba[- ]?side.{0,4}\bb[- ]?side\b|\ba ?\/ ?b[ -]side/) && !has(/merge/)) style = 'sides';
   else if (two && has(/merge|smash|smush|\bblend|\bmelt|fusion/)) style = 'merge';
   // “Quad Mix”“New Mix” 说的是混音，不是胶色
-  else if (has(/swirl|twister|\btwist\b|ripple|\beco[- ]?mix|mixed color|color mix|(random(?:ly)?|multi|mystery|recycled|various)[- ]?color|\brecycled\b/) || colors.length && has(/(?<!\b(?:quad|quadraphonic|new|stereo|mono|surround|original|dj|radio) )\bmix(ed)?\b(?! (on|by)\b)/)) style = 'swirl';
+  else if (has(/swirl|twister|\btwist\b|ripple|\beco[- ]?mix|mixed color|color mix|(random(?:ly)?|multi|mystery|recycled|various|assorted|different)[- ]?color|\brecycled\b/) || colors.length && has(/(?<!\b(?:quad|quadraphonic|new|stereo|mono|surround|original|dj|radio) )\bmix(ed)?\b(?! (on|by)\b)/)) style = 'swirl';
   else if (has(/smoke|smoky|ghostly/)) style = 'smoke';
   else if (colors.length && has(/\bhalf(?![- ]?speed)|split|side[- ]by[- ]side|bi-?color|two[- ]tone/)) style = 'half';
   else if (has(/tri[- ]?color|stripe/)) style = 'tri';
   else if (has(/color[- ]in[- ]color|\binside\b|blob|yolk/) || two && said(/\sin\s/)) style = 'colorInColor';
   else if (two && colors.some(c => c !== CLEAR) && colors.filter(c => c !== CLEAR).length > 1) { style = 'merge'; loose = '花纹'; }
   else if (has(/\bclear\b|crystal/) && !colors.length || colors.length === 1 && PALE.includes(colors[0])) style = 'clear';
+  else if (seeThrough && !colors.length) { style = 'clear'; loose = '胶色'; }
   else if (seeThrough) style = 'translucent';
   else if (colors.length && colors[0] !== BLACK) style = 'solid';
   else style = 'black';
@@ -84,12 +99,17 @@ export function parseVinylLook(raw: string | undefined): VinylLook {
   const defaults: Partial<Record<VinylStyle, string[]>> = {
     black: [BLACK], clear: [CLEAR], glow: ['#cfe8b4'], galaxy: ['#1a1440', '#7a3fa8', '#d9d4f2'], smoke: [CLEAR, BLACK],
     picture: ['#e8dcc0'], tri: ['#b9151f', '#f0cf2d', '#17764a'], swirl: ['#5b6f78', '#a8674e'],
+    ...(has(/multi|random|various|assorted|different/) ? { swirl: MANY, marble: MANY, splatter: [CLEAR, ...MANY] } : {}),
   };
+  if (style === 'black' && !colors.length) { const m = t.split(',').map(x => UNSAID.exec(x.replace(/["“”]/g, '').trim())).find(Boolean); if (m) { const l = m[1] ? 'swirl' : 'solid'; return { style: l, colors: m[1] ? MANY : ['#b9151f'], opacity: 1, text, loose: '胶色' }; } if (/\bwax ?mage\b/.test(t)) return { style: 'swirl', colors: ['#5d2c88', '#e2701b', '#1c9aa0', '#f0cf2d'], opacity: 1, text, loose: '胶色' }; }
+  if (!colors.length && /^starburst(?: vinyl)?$/.test(t)) return { style: 'burst', colors: ['#e2701b', '#f0cf2d'], opacity: 1, text, loose: '胶色' };
   // "Clear with red splatter" 时 clear 作底色；单独描述透光时去掉它，只留真正的颜色
   let cs = (style === 'translucent' || loose === '花纹') && two ? colors.filter(c => c !== CLEAR) : colors;
-  if (!cs.length) { if (style === 'swirl') loose = '胶色'; cs = defaults[style] ?? [BLACK]; }
+  if (!cs.length) { if (['swirl', 'marble', 'splatter', 'half', 'pinwheel', 'colorInColor', 'tri'].includes(style)) loose = '胶色'; cs = defaults[style] ?? [BLACK]; }
   if (style === 'smoke' && cs.length === 1) cs = has(/ghostly/) ? [CLEAR, cs[0]] : cs[0] === BLACK || cs[0] === CLEAR ? [CLEAR, BLACK] : [cs[0], BLACK];
   if (style === 'tri' && cs.length === 2) cs = [cs[0], cs[1], cs[0]];
+  if (style === 'marble' && loose && cs.length === 1) cs = ['#7d8182', '#3f4141'];
+  if (style === 'splatter' && cs.length === 1 && has(/multi/)) { cs = [cs[0], ...MANY.filter(c => c !== cs[0])]; loose = '胶色'; }
   if (cs.length === 1 && ['marble', 'splatter', 'swirl', 'half', 'colorInColor', 'galaxy', 'pinwheel'].includes(style)) {
     cs = style === 'splatter' ? [CLEAR, cs[0]] : ['marble', 'swirl', 'pinwheel'].includes(style) && cs[0] !== BLACK ? [cs[0], shade(cs[0])] : [cs[0], cs[0] === BLACK ? '#7d8182' : BLACK];
   }
