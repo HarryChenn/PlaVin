@@ -6,6 +6,7 @@ import { obiCanvas, paperMaps } from './extras';
 import { fold, lay, type Lift, lip, panel, rimOf } from './card';
 import { rng } from '../rng';
 import { bagsOf, LEAF } from './ritual';
+import { buildBox, sticker } from './box';
 import { canvas, drawBack, drawCover, drawGate, FONT, lum, paletteOf, trim } from './art';
 
 const paper = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.62, ...o }), ease = THREE.MathUtils.smoothstep;
@@ -21,6 +22,7 @@ function fibre() {
 const OBI = 0.46;
 /** 封套：右侧开口，正面朝 +z，中心在原点。前后两片卡纸，上下和书脊是包过去的折边 */
 export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, back?: CanvasImageSource) {
+  if (p.packaging === 'box') return buildBox(a, p, fibre(), cover, back);
   const raw = p.packaging === 'paper', root = new THREE.Group(), w = dimsOf(p).far * 2 + (raw ? 0.06 : 0.13), h = w / 2, T = raw ? 0.006 : 0.01, /** 碟越多越厚 */ gap = Math.max(0.021, thickOf(p) + 0.009) + LEAF / 2 * (bagsOf(p.sides.length) - 1), die = raw ? dimsOf(p).label + 0.05 : 0;
   const obi = /日本|japan|^JP$/i.test(p.country) && !raw, tex = (draw: (g: CanvasRenderingContext2D) => void) => { const [c, g] = canvas(1400); draw(g); return canvasTex(c); };
   const front = tex(g => cover ? g.drawImage(cover, 0, 0, 1400, 1400) : drawCover(g, 1400, a, false, obi ? OBI / w * 1000 : 0));
@@ -50,8 +52,8 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
   const lid: THREE.Object3D = flap ? flap.children[0] : root, over: Lift = flap ? level : (x, y) => gap + T / 2 + swell(x, y);
   if (p.packaging !== 'paper' && p.look.style !== 'black') {
     // 封面上的胶色贴纸；比 7 寸小的封套，贴纸跟着小
-    const q = Math.min(1, w / 1.87), at = h - 0.36 * q, [c, g] = canvas(360); g.fillStyle = '#d6452b'; g.beginPath(); g.arc(180, 180, 176, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 40px ${FONT}`; const ws = p.look.text.split(/\s+/), ls: string[] = []; for (const x of ws) { const l = ls.length - 1; if (l >= 0 && (ls[l] + ' ' + x).length < 13) ls[l] += ' ' + x; else ls.push(x); } ls.slice(0, 4).forEach((l, i) => g.fillText(l, 180, 196 + (i - (Math.min(4, ls.length) - 1) / 2) * 46));
-    lid.add(new THREE.Mesh(lay(new THREE.CircleGeometry(0.25 * q * q, 40), over, at, -at, 0.0022), paper({ map: canvasTex(c), roughness: 0.3 })));
+    const q = Math.min(1, w / 1.87), at = h - 0.36 * q;
+    lid.add(new THREE.Mesh(lay(new THREE.CircleGeometry(0.25 * q * q, 40), over, at, -at, 0.0022), paper({ map: sticker(p), roughness: 0.3 })));
   }
   if (obi) {
     // 侧标：一条纸绕过书脊

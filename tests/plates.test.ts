@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildGroove, dimsOf } from '../src/audio/groove';
 import { discOf, fitSides, fromRow } from '../src/catalog/discogs';
-import { ritualPose } from '../src/scene/ritual';
+import { bagsOf, matePeek, ritualPose } from '../src/scene/ritual';
 
 const row = (f: string, country = 'US') => fromRow(['1', '1979', country, 'Columbia', 'X', f]);
 describe('一套里几张碟大小、转速不一样', () => {
@@ -31,5 +31,19 @@ describe('一套里几张碟大小、转速不一样', () => {
   it('小一号的内袋挨着封套底边和开口；抽出来以后回到手中间', () => {
     const at = (T: number, r?: number) => ritualPose({ T, r, flip: 0, gate: 0, yaw: 0, pitch: 0, platter: 0, R: 1.508, seat: 1.3, aspect: 1.6 }), k = 1.508 - 0.873, a = at(0), b = at(0, 0.873);
     expect(b.sleeve.p.distanceTo(a.sleeve.p)).toBeCloseTo(0); expect(b.inner.p.x - a.inner.p.x).toBeCloseTo(k, 1); expect(a.inner.p.y - b.inner.p.y).toBeCloseTo(k, 1); expect(at(1, 0.873).inner.p.distanceTo(at(1).inner.p)).toBeCloseTo(0); expect(at(2, 0.873).inner.p.y).toBeLessThan(at(2).inner.p.y); expect(at(3, 0.873).disc.p.distanceTo(at(3).disc.p)).toBeCloseTo(0);
+  });
+});
+
+describe('盒装', () => {
+  const pack = (f: string) => { const p = row(f); return [p.packaging, !!p.assumed?.includes('包装')]; };
+  it('写明的照写的；四张起没写的按盒装，并注明是估的', () => {
+    expect(pack('3|Box Set|LP')).toEqual(['box', false]); expect(pack('1|Boxed, Gatefold|LP')).toEqual(['box', false]); expect(pack('2|Slipcase|LP')).toEqual(['box', false]); expect(pack('1|Juke Box|7"')).toEqual(['single', false]);
+    expect(pack('3||LP')).toEqual(['single', false]); expect(pack('4||LP')).toEqual(['box', true]); expect(pack('4|Double Gatefold|LP')).toEqual(['gatefold', false]); expect(pack('1|Gatefold|LP;2|Gatefold|LP;1||12"')).toEqual(['box', true]); expect(pack('!4||10",78 RPM')).toEqual(['paper', false]);
+  });
+  it('盒子越装越厚；立到墙边时往前让，空内袋和它平行', () => {
+    expect(bagsOf(20, true)).toBe(10); expect(bagsOf(20)).toBe(4); expect(bagsOf(80, true)).toBe(14);
+    const at = (deep?: number) => ritualPose({ T: 2, flip: 0, gate: 0, yaw: 0, pitch: 0, platter: 0, R: 1.508, seat: 1.3, aspect: 1.6, deep }), a = at(), b = at(0.5);
+    expect(b.sleeve.p.z - a.sleeve.p.z).toBeCloseTo(0.25); expect(b.sleeve.q.angleTo(b.inner.q)).toBeLessThan(1e-6); expect(b.sleeve.p.z - 0.25).toBeGreaterThan(b.inner.p.z);
+    for (let i = 0; i < 12; i++) expect(matePeek(i, 5, 2, 1, 12)).toBeLessThan(1);
   });
 });

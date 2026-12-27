@@ -15,9 +15,9 @@ export class Stain {
     // 镜头坐标 → 世界坐标：后面全按世界坐标算，反射环境换机位拍的时候也对
     vec3 toWorld(vec3 p) { return cameraPosition + p * mat3(viewMatrix); }
     vec3 stain(vec3 P, vec3 L) {
-      float F = stainR.x, nl = dot(L, stainN); if (stainR.y < .5 || abs(nl) < .02) return vec3(1.);
+      float F = stainR.x, nl = dot(L, stainN); if (stainR.y < .01 || abs(nl) < .02) return vec3(1.);
       float t = dot(stainC - P, stainN) / nl; if (t < .004) return vec3(1.);
-      vec3 h = P + L * t - stainC; vec2 q = vec2(dot(h, stainX), -dot(h, stainZ)); float r = length(h), R = F * textureLod(stainEdge, vec2(atan(q.y, q.x) / 6.2831853, .5), 0.).r, soft = .004 + t * .025, k = 1. - smoothstep(R - soft, R + soft, r); if (k <= 0.) return vec3(1.);
+      vec3 h = P + L * t - stainC; vec2 q = vec2(dot(h, stainX), -dot(h, stainZ)); float r = length(h), R = F * textureLod(stainEdge, vec2(atan(q.y, q.x) / 6.2831853, .5), 0.).r, soft = .004 + t * .025, k = stainR.y * (1. - smoothstep(R - soft, R + soft, r)); if (k <= 0.) return vec3(1.);
       vec4 c = textureLod(stainMap, .5 + .5 * q / F, max(0., log2(soft / F * 300.)));
       vec3 d = pow(c.rgb, vec3(1. / 2.2)); float m = max(d.r, max(d.g, d.b)); d = mix(d, d / max(m, .01) * .96, .65 * smoothstep(.1, .4, m));
       // 直射光比环境光强得多，胶的本色几乎全透过来；烟黑色的胶照旧暗
@@ -59,10 +59,11 @@ export class Stain {
       .replace(/(getDirectionalLightInfo\([^;]*;[\s\S]*?)(\n\t\tRE_Direct)/, '$1\n\t\t#if ( UNROLLED_LOOP_INDEX >= NUM_DIR_LIGHT_SHADOWS )\n\t\tdirectLight.color = vec3( 0. );\n\t\t#endif$2').replace(/(getSpotLightInfo\([^;]*;)/, '$1 directLight.color = vec3( 0. );'));
   }
   /** 画之前调用：唱片和窗此刻的位置 */
-  follow(record: THREE.Object3D | undefined, l: Light) {
+  /** out：唱片从内袋里出来了几成。还在纸袋里的不透光 */
+  follow(record: THREE.Object3D | undefined, l: Light, out = 1) {
     const u = this.u; u.paneO.value.set(0.3, 1, 0); u.paneK.value.set(l.pane, l.drift, l.lamp);
     u.paneU.value.set(0, 1, 0).cross(l.dir).normalize(); u.paneV.value.copy(l.dir).cross(u.paneU.value).normalize();
-    const d = (record?.visible ? record.userData.film : undefined) as { map: THREE.Texture; R: number; edge?: THREE.Texture } | undefined; u.stainR.value.set(d?.R ?? 1, d ? 1 : 0); if (!d || !record) return;
+    const d = (record?.visible ? record.userData.film : undefined) as { map: THREE.Texture; R: number; edge?: THREE.Texture } | undefined; u.stainR.value.set(d?.R ?? 1, d ? out : 0); if (!d || !record) return;
     record.updateMatrixWorld(); u.stainMap.value = d.map; u.stainEdge.value = d.edge ?? this.round; u.stainC.value.setFromMatrixPosition(record.matrixWorld);
     [u.stainX, u.stainN, u.stainZ].forEach((a, i) => a.value.setFromMatrixColumn(record.matrixWorld, i).normalize());
   }

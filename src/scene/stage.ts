@@ -145,7 +145,7 @@ export class Stage {
     for (const o of this.bags) disposeTree(o); wrap();
     // 封面还在路上：先用自动画的开场，到了再换上
     const swapIn = (x: typeof art.soon, put: (i: HTMLImageElement) => void) => void x?.then(i => { if (!i || id !== this.loadId || this.dead) return; put(i); wrap(); this.makeRecord(); this.stir(); }); swapIn(art.soon, i => { this.cover = i; tint(); }); swapIn(rear.soon, i => { back = i; });
-    const bag = this.bag(0); this.bags = Array.from({ length: bagsOf(p.sides.length) }, (_, i) => p.plates && i ? this.bag(i) : i ? bag.clone() : bag); this.peek = this.bags.map(() => 0); this.scene.add(...this.bags); for (const b of this.bags) this.stain.on(b); this.useBag(); this.makeRecord(); this.heldGoal = 1; if (swap) this.audio.take(); if (this.spec.id !== this.place.deck) this.sayFit();
+    const bag = this.bag(0); this.bags = Array.from({ length: bagsOf(p.sides.length, p.packaging === 'box') }, (_, i) => p.plates && i ? this.bag(i) : i ? bag.clone() : bag); this.peek = this.bags.map(() => 0); this.scene.add(...this.bags); for (const b of this.bags) this.stain.on(b); this.useBag(); this.makeRecord(); this.heldGoal = 1; if (swap) this.audio.take(); if (this.spec.id !== this.place.deck) this.sayFit();
   }
   private sayFit() { const r = rpmText(this.plate!.rpm); const n = deckName(this.fitting(this.plate!.rpm)); this.say(L(`唱片是 ${r} 转，先换上${n}`, `${r} rpm record: using the ${n}`)); }
   private cover?: HTMLImageElement; private photos: (HTMLImageElement | undefined)[] = [];
@@ -497,7 +497,7 @@ export class Stage {
     if (this.dead) return; this.raf = requestAnimationFrame(this.frame); const calm = this.calmFor > 1.5 && !this.debug; if (calm && now - this.last < 80) return; const rest = calm && this.keen.quality < 1, dt = Math.min(0.5, (now - this.last) / 1000 || 0.016); this.last = now; if (!calm) this.adapt(dt * 1000); this.run(dt); this.idle(dt);
     // 画不动的机器平时画得粗，停下来就补一张清楚的，不再一直画（隔几秒看一眼有没有后到的东西）；一动又回到粗的
     if (rest && this.calmFor > 0) { if (this.frozen && now - this.frozen < 5000) return; if (!this.frozen) this.resize(1); this.frozen = now; } else if (this.frozen) { this.frozen = 0; this.resize(); }
-    this.hifi.update(this.audio.meter(), this.audio.volume, dt); this.reflect(); this.stain.follow(this.record, this.light); this.shade(); this.r.render(this.scene, this.cam); if (this.lens) this.focus.apply(this.r, this.scene, this.cam, this.view === 'free' ? this.ctl.target : this.rig.stylus.getWorldPosition(this.tip)); this.onFrame?.();
+    this.hifi.update(this.audio.meter(), this.audio.volume, dt); this.reflect(); this.stain.follow(this.record, this.light, THREE.MathUtils.smoothstep(this.T, 1, 1.4)); this.shade(); this.r.render(this.scene, this.cam); if (this.lens) this.focus.apply(this.r, this.scene, this.cam, this.view === 'free' ? this.ctl.target : this.rig.stylus.getWorldPosition(this.tip)); this.onFrame?.();
   };
   /** 走过真实的一小段时间：以正在放的声音为准，唱针跟着它 */
   private run(dt: number) { this.audio.live = true; this.warp(dt); this.audio.live = false; this.audio.align(this.deck); }
@@ -539,9 +539,9 @@ export class Stage {
     this.audio.tick(this.deck); this.carryOn(dt); this.explain(dt);
     const onP = this.T >= 3;
     if (this.sleeve && this.inner && this.record && this.pressing) {
-      const q = ritualPose({ T: Math.max(this.T, PEEK * (1 - this.gate) * Math.max(0, Math.cos(this.yaw))), flip: this.flip, gate: this.gate, yaw: this.yaw, pitch: this.pitchA, platter: this.deck.angle, R: dimsOf(this.pressing).far, r: dimsOf(this.plate!).far, seat: this.spec.top, aspect: this.cam.aspect, shift: [this.shift.x, this.shift.y], slot: slotZ(this.slot, this.bags.length) }), tuck = (1 - this.gate) * Math.max(0, Math.cos(this.yaw));
+      const q = ritualPose({ T: Math.max(this.T, PEEK * (1 - this.gate) * Math.max(0, Math.cos(this.yaw))), flip: this.flip, gate: this.gate, yaw: this.yaw, pitch: this.pitchA, platter: this.deck.angle, R: dimsOf(this.pressing).far, r: dimsOf(this.plate!).far, seat: this.spec.top, aspect: this.cam.aspect, shift: [this.shift.x, this.shift.y], slot: slotZ(this.slot, this.bags.length), deep: this.pressing.packaging === 'box' ? this.sleeve.userData.depth as number : undefined }), tuck = (1 - this.gate) * Math.max(0, Math.cos(this.yaw));
       for (const [o, k] of [[this.sleeve, q.sleeve], [this.inner, q.inner], [this.record, q.disc]] as const) { o.position.copy(k.p); o.quaternion.copy(k.q); }
-      const J = dimsOf(this.pressing).far; this.bags.forEach((b, i) => { if (b === this.inner) { this.peek[i] = 0.18; return; } this.peek[i] += (matePeek(i, this.slot, this.T, tuck) - this.peek[i]) * (this.calm ? 1 : 1 - Math.exp(-dt * 12)); const m = matePose(q.sleeve, this.peek[i], slotZ(i, this.bags.length), J - b.userData.r); b.position.copy(m.p); b.quaternion.copy(m.q); });
+      const J = dimsOf(this.pressing).far; this.bags.forEach((b, i) => { if (b === this.inner) { this.peek[i] = 0.18; return; } this.peek[i] += (matePeek(i, this.slot, this.T, tuck, this.bags.length) - this.peek[i]) * (this.calm ? 1 : 1 - Math.exp(-dt * 12)); const m = matePose(q.sleeve, this.peek[i], slotZ(i, this.bags.length), J - b.userData.r); b.position.copy(m.p); b.quaternion.copy(m.q); });
       if (onP) this.record.position.y = this.spec.top + (this.record.userData.half as number) + Math.abs(Math.sin(this.flip)) * dimsOf(this.plate!).far * 1.05;
       if (onP && this.flip === this.flipGoal) this.record.rotateX(0.0014);
       if (this.held < 1) { const k = this.heldGoal ? (1 - this.held) ** 3 : (1 - this.held) ** 2; for (const o of [this.sleeve, ...this.bags, this.record]) { o.position.y -= k * 7; o.position.z += 1.15 * THREE.MathUtils.smoothstep(k, 0, 0.12); o.rotateX(-k * 0.15); } }

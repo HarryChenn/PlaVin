@@ -7,7 +7,7 @@ import { HALF } from './record';
  * 前两步一样：前 PULL 这一段是往右抽，跟着手走；剩下的一段自己走完，把空的那个放到墙边，手里的回到中间。
  */
 export interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
-export interface RitualInput { T: number; flip: number; gate: number; yaw: number; pitch: number; platter: number; /** 主轴到唱片最远处的边 */ R: number; /** 盘面离桌面多高 */ seat: number; aspect: number; /** 手拿着唱片偏离原位多少（世界单位），越接近唱盘越不起作用 */ shift?: [number, number]; /** 套装里这张内袋在封套里的前后位置 */ slot?: number; /** 这张碟的半径，比封套里最大的小时才给（LP 附带的 7 寸） */ r?: number }
+export interface RitualInput { T: number; flip: number; gate: number; yaw: number; pitch: number; platter: number; /** 主轴到唱片最远处的边 */ R: number; /** 盘面离桌面多高 */ seat: number; aspect: number; /** 手拿着唱片偏离原位多少（世界单位），越接近唱盘越不起作用 */ shift?: [number, number]; /** 套装里这张内袋在封套里的前后位置 */ slot?: number; /** 这张碟的半径，比封套里最大的小时才给（LP 附带的 7 寸） */ r?: number; /** 盒装有多厚：立在墙边时往前让出地方，站得直一些 */ deep?: number }
 export interface RitualPose { sleeve: Pose; inner: Pose; disc: Pose; gate: number }
 
 const X = new THREE.Vector3(1, 0, 0), Yv = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -27,10 +27,11 @@ export function ritualPose(i: RitualInput): RitualPose {
   const { T, R } = i, r = i.r ?? R, k = R - r, near = (1.508 - R) * 2.6, C = HELD.clone().add(V(0, 0, near)), off = reach(R);
   const a = seg(T, 0, PULL), b = seg(T, 1, 1 + PULL), c = seg(T, 1 + PULL, 2), away = seg(T, PULL, 1), d = clamp(T - 2);
   const face = rot(X, TILT), look = rot(Yv, i.yaw).multiply(rot(X, i.pitch));
-  const stand = (x: number, z: number, h = R): Pose => ({ p: V(x, h * 0.99 + 0.02, WALL_Z + 0.42 + z), q: rot(X, -0.17) });
+  const g = (i.deep ?? 0) / 2, lean = g ? 0.08 : 0.17, stand = (x: number, z: number, h = R, d = 0): Pose => ({ p: V(x, h * 0.99 + 0.02 + d * lean, WALL_Z + 0.42 + z + d), q: rot(X, -lean) });
 
-  const sHeld: Pose = { p: C.clone().add(V(-off * a + R * 0.98 * i.gate * (1 - a), 0, 0)), q: face.clone().multiply(look) };
-  const sleeve = blend(sHeld, stand(4.35, 0.12), away); sleeve.p.y += Math.sin(away * Math.PI) * 0.9;
+  // 转着看的时候往手边拿近一些，转到后面去的那条边才不会碰到唱机
+  const sHeld: Pose = { p: C.clone().add(V(-off * a + R * 0.98 * i.gate * (1 - a), 0, Math.abs(Math.sin(i.yaw)) * R * 0.5)), q: face.clone().multiply(look) };
+  const sleeve = blend(sHeld, stand(4.35, 0.12, R, g), away); sleeve.p.y += Math.sin(away * Math.PI) * 0.9;
 
   // 内袋随封套一起转动，抽出后才独立
   const slide = V(2 * off * a + k * (1 - a), -k * (1 - a), i.slot ?? 0).applyQuaternion(sHeld.q), iHeld: Pose = { p: sHeld.p.clone().add(slide), q: sHeld.q.clone() };
@@ -55,14 +56,14 @@ export function ritualPose(i: RitualInput): RitualPose {
   return { sleeve, inner, disc, gate: i.gate };
 }
 
-/** 套装里一张碟占多厚；封套里最多画四张内袋 */
-export const LEAF = 0.038, MAX_BAGS = 4;
-export const bagsOf = (sides: number) => Math.min(MAX_BAGS, Math.max(1, Math.ceil(sides / 2)));
+/** 套装里一张碟占多厚；封套里最多画四张内袋，盒子里十四张 */
+export const LEAF = 0.038, MAX_BAGS = 4, MAX_BOX = 14;
+export const bagsOf = (sides: number, box = false) => Math.min(box ? MAX_BOX : MAX_BAGS, Math.max(1, Math.ceil(sides / 2)));
 /** 第 i 张内袋在封套里的前后位置，第一张在最前面 */
 export const slotZ = (i: number, n: number) => ((n - 1) / 2 - i) * LEAF;
 /** 没拿出来的内袋：跟着封套走。拿在手里时只露一点边，越靠后露得越多，才看得见；封套靠墙以后多滑出来一些，好点 */
-export function matePeek(i: number, now: number, T: number, tuck: number) {
-  const held = Math.max(0.05, 0.18 + 0.05 * (i - now)) * tuck, wall = 0.24 + 0.17 * (i < now ? i : i - 1); return held + (wall - held) * seg(T, 0.35, 1);
+export function matePeek(i: number, now: number, T: number, tuck: number, n = MAX_BAGS) {
+  const few = Math.min(1, MAX_BAGS / n), held = Math.max(0.05, 0.18 + 0.05 * few * (i - now)) * tuck, wall = 0.24 + 0.17 * few * (i < now ? i : i - 1); return held + (wall - held) * seg(T, 0.35, 1);
 }
 /** 小一号的内袋（k 是差多少）落在封套底边，开口那边对齐 */
 export const matePose = (sleeve: Pose, x: number, z: number, k = 0): Pose => ({ p: V(x + k, -k, z).applyQuaternion(sleeve.q).add(sleeve.p), q: sleeve.q });

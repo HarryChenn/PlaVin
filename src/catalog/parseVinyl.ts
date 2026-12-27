@@ -149,5 +149,5 @@ export function parseWeight(s: string): number | undefined {
 }
 
 export function parsePackaging(s: string): Packaging {
-  return /gatefold/i.test(s) ? 'gatefold' : 'single';
+  return /\bbox(?:ed)?(?:[ -]?sets?)?\b|\bslip[ -]?case/i.test(s.replace(/juke[ -]?box|box (?:logo|cover)/gi, '')) ? 'box' : /gatefold/i.test(s) ? 'gatefold' : 'single';
 }

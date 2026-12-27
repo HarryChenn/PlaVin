@@ -26,7 +26,9 @@ export async function searchDiscogs(q: string, put: (l: Album[]) => boolean = ()
 /** 目录里没有封面的，按同样的条件翻 Discogs 的榜，一次一百张 */
 export const listCovers = (q: string, page: number) => get<{ results: Hit[] }>(`/database/search?type=master&format=Vinyl&sort=have&sort_order=desc&per_page=100&page=${page}&${q}`).then(r => r.results.map((h): [string, string] => [String(h.id), /spacer\.gif/.test(h.cover_image ?? '') ? '' : h.cover_image ?? '']));
 /** 搜索结果或名单里的一条发行 → 版本 */
-const toPressing = (b: Base, formats: Fmt[]): Pressing => { const { full, text, qty, discs, plates } = readFormats(formats), p = fromFormat({ ...b, label: bareName(b.label) }, full, text, discs, plates); return { ...p, notes: withQty(qty, p.notes) }; };
+const toPressing = (b: Base, formats: Fmt[]): Pressing => { const { full, text, qty, discs, plates, parts } = readFormats(formats), p = fromFormat({ ...b, label: bareName(b.label) }, full, text, discs, plates); return { ...crate(p, qty, parts), notes: withQty(qty, p.notes) }; };
+/** 四张起、没写包装的，多半是盒装（写了的里头，盒装是折门封套的三倍多）；分几份登记、其中有折门封套的，是盒子里装着几个封套 */
+const crate = (p: Pressing, qty: number, parts: number): Pressing => qty > 3 && (p.packaging === 'single' || p.packaging === 'gatefold' && parts > 1) ? { ...p, packaging: 'box', assumed: [...p.assumed ?? [], '包装'] } : p;
 /** 名单里的格式写法：每种介质“张数|说明|类型,类型”，用 ; 隔开，虫胶唱片前面加 ! */
 export const fromRow = ([id, year, country, label, catno, f = '']: string[]): Pressing => toPressing({ id, year, country, label, catno }, f.split(';').map(x => { const [qty, text, d = ''] = x.split('|'); return { name: qty[0] === '!' ? 'Shellac' : 'Vinyl', qty: qty.replace('!', ''), text, descriptions: d.split(',').filter(Boolean) }; }));
 /** 用搜索接口列版本：它带胶色说明，版本列表接口不带 */
@@ -48,7 +50,7 @@ export const discOf = (p: Pressing, i: number): Pressing => { const d = p.plates
 /** 一个版本的格式：全部文字、专写胶色工艺的那段、张数；几张碟大小转速不同时，各张的 */
 export function readFormats(all: Fmt[]) { const fs = all.filter(x => /vinyl|shellac/i.test(x.name)), text = [...new Set(fs.map(x => x.text?.trim()).filter(Boolean))].join(', '); // 画胶写在类型里，不在说明里；一套里只有几张是画胶时，分到每张碟上
   const pic = (x: Fmt) => !!x.descriptions?.includes('Picture Disc'), some = fs.some(pic) && !fs.every(pic), discs = fs.flatMap(x => perDisc(!some ? x.text?.trim() ?? '' : pic(x) ? 'Picture Disc' : x.text?.trim() || 'Black', Number(x.qty) || 1)); const old = fs.some(x => x.name === 'Shellac'), odd = !fs.every(x => x.descriptions?.includes('Shape')), plates = fs.flatMap(x => { const d = (x.descriptions ?? []).join(', '), size = parseSize(d), cut = odd && x.descriptions?.includes('Shape') ? parseShape(`${x.text ?? ''}, Shape`) : undefined; return Array<Cut>(Math.min(60, Number(x.qty) || 1)).fill({ size, rpm: old ? 78 : parseRpm(d, size), inch: parseInch(d), mixed: old ? undefined : parseMixed(d), ...(cut && cut !== 'unknown' ? { shape: cut } : {}) }); });
-  return { text, discs: new Set(discs).size > 1 ? discs : undefined, plates: new Set(plates.map(x => `${x.inch ?? x.size}/${x.mixed ? 'mixed' : x.rpm}/${x.shape ?? ''}`)).size > 1 ? plates : undefined, full: [...new Set([text, ...fs.flatMap(x => x.descriptions ?? []).map((d, _, l) => { const n = l.filter(e => e === 'Shape').length; return d === 'Shape' && n < fs.length ? `Shape (${n} of ${fs.length})` : d; }), ...fs.filter(x => x.name === 'Shellac').map(x => x.name)].filter(Boolean))].join(', '), qty: fs.reduce((n, x) => n + (Number(x.qty) || 1), 0) }; }
+  return { text, discs: new Set(discs).size > 1 ? discs : undefined, plates: new Set(plates.map(x => `${x.inch ?? x.size}/${x.mixed ? 'mixed' : x.rpm}/${x.shape ?? ''}`)).size > 1 ? plates : undefined, full: [...new Set([text, ...fs.flatMap(x => x.descriptions ?? []).map((d, _, l) => { const n = l.filter(e => e === 'Shape').length; return d === 'Shape' && n < fs.length ? `Shape (${n} of ${fs.length})` : d; }), ...all.filter(x => /^(Shellac|Box Set)$/.test(x.name)).map(x => x.name)].filter(Boolean))].join(', '), qty: fs.reduce((n, x) => n + (Number(x.qty) || 1), 0), parts: fs.length }; }
 type Base = Pick<Pressing, 'id' | 'title' | 'year' | 'country' | 'label' | 'catno'>;
 /** f 是完整格式文字；detail 是版本详情里专写胶色和工艺的那一段；discs 是每张碟各自的说明 */
 export function fromFormat(b: Base, f: string, detail?: string, discs?: string[], cuts?: Cut[]): Pressing {
@@ -173,7 +175,7 @@ export function fitSides(sides: Side[], p: Pick<Pressing, 'size' | 'plates' | 'i
 }
 /** 版本详情 → 规格、曲目、封面 */
 function detail(b: Base, r: Release, p?: Pressing): Pressing {
-  const { full, text, qty, discs, plates } = readFormats(r.formats ?? []), x = full || !p ? fromFormat(b, full, text, discs, plates) : p, sides = fitSides(discogsSides(r.tracklist, qty), x);
+  const { full, text, qty, discs, plates, parts } = readFormats(r.formats ?? []), x = full || !p ? crate(fromFormat(b, full, text, discs, plates), qty, parts) : p, sides = fitSides(discogsSides(r.tracklist, qty), x);
   return { ...noted(x, r.notes), holo: findHolo(x, sides, r.notes), notes: withQty(qty, x.notes), sides, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, coverUrl: r.images?.[0]?.uri, backUrl: r.images?.[1]?.uri };
 }
 export const fillDiscogs = async (p: Pressing): Promise<Pressing> => p.sides.length ? p : detail(p, await get<Release>(`/releases/${p.id}`), p);

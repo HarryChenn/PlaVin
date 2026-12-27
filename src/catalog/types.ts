@@ -26,7 +26,7 @@ export interface Holo { kind: 'hologram' | 'laser' | 'foil' | 'etched'; side?: n
 
 export type DiscSize = 7 | 10 | 12;
 export type Rpm = 33 | 45 | 78;
-export type Packaging = 'single' | 'gatefold' | 'paper';
+export type Packaging = 'single' | 'gatefold' | 'paper' | 'box';
 export type InnerSleeve = 'white' | 'kraft' | 'black' | 'printed';
 
 export interface Track {
