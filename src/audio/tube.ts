@@ -8,7 +8,7 @@ export interface Clip { id: string; len: number }
 
 /** 听的人同不同意连 YouTube：没问过是空的 */
 const KEY = 'vinyl-youtube';
-export const consent = { get: (): '' | 'yes' | 'no' => { try { return (localStorage.getItem(KEY) ?? '') as 'yes'; } catch { return ''; } }, set: (v: 'yes' | 'no') => { try { localStorage.setItem(KEY, v); } catch { /* 禁用存储：只管这一次 */ } } };
+export const consent = { get: (): '' | 'yes' | 'no' => { try { return (localStorage.getItem(KEY) ?? '') as 'yes'; } catch { return ''; } }, /** 给空的：下次再问 */ set: (v: 'yes' | 'no' | '') => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* 禁用存储：只管这一次 */ } } };
 
 let api: Promise<Api> | undefined;
 const load = () => api ??= new Promise<Api>((ok, no) => {

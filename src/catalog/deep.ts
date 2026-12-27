@@ -97,7 +97,7 @@ export async function deepRow(id: string): Promise<Album | undefined> {
  * rows 每行：发行号、年份、国家、厂牌、编号、格式、用第几份曲目、备注；lists 每首：面号、曲名、时长、艺人 */
 export interface Pressed { rows: string[][]; lists: string[][][] }
 /** 只差大小写、标点的算同一首，和 tools/dump/pack.go 的 plain 一样 */
-const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+export const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 /** 这张专辑里哪些歌有整首的视频：按曲名查 */
 export async function deepVideos(id: string): Promise<(title: string) => { id: string; len: number } | undefined> {
   // 曲名先要一样，再看繁简、译名：“獨上西樓”和“独上西楼”，“Radarman”和“Radarman = レーダーマン”

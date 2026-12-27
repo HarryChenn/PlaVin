@@ -149,6 +149,12 @@ export class Stage {
   setTrackAudio(side: number, track: number, url: string, clip = false) { this.give([{ side, track, url, clip }]); }
   /** 一起换上几首的声音 */
   give(l: { side: number; track: number; url: string; clip: boolean; other?: boolean }[]) { let here = false; for (const x of l) { const t = this.pressing?.sides[x.side]?.tracks[x.track]; if (!t) continue; t.audioUrl = x.url; t.clip = x.clip; t.other = !!x.other; t.audioFrom = t.audioDuration = undefined; here ||= x.side === this.side; } if (here && this.T > 2.98) this.seat(); }
+  /** 换掉这首的整首视频，不给就是拿掉；唱针正好在它上面，就从头放换上的 */
+  link(side: number, track: number, video?: { id: string; len: number }) {
+    const p = this.pressing, t = p?.sides[side]?.tracks[track], a = this.audio, d = this.deck; if (!p || !t) return; const on = this.T > 2.98 && side === this.side, here = on && !!d.groove && !d.atRest && a.ahead(d) === track;
+    t.video = video && { ...video, len: video.len || t.duration }; t.audioDuration = undefined; this.told = ''; if (on) a.relay(); else this.grooves[side] = buildGroove(p.sides[side], p.size, p.shape);
+    if (here) { const r = radiusFor(d.groove!, track, 0); if (d.job) d.job.r = r; else if (!d.held) d.armR = r; a.anchor(track, 0); } this.emit();
+  }
   private get songs() { return this.pressing?.sides[this.side]?.tracks ?? []; }
   /** 要不要用 YouTube 放整首；不要就一首首试听接着放 */
   setOffer(v: boolean) {
@@ -178,14 +184,16 @@ export class Stage {
   resume() { this.stir(); const d = this.deck; if (!this.record) return; if (this.T < 3 || d.atRest || !d.overDisc) { if (!this.auto) void this.autoplay(); return; } this.unlock(); if (!d.motor) this.toggleMotor(); if (d.cueUp && !d.job) this.toggleCue(); }
   /** 停在原处：抬起唱针，唱盘照转 */
   pause() { const d = this.deck; if (this.T < 3 || d.atRest) this.stopAuto(); else if (!d.cueUp || d.job) { this.stopAuto(); d.setCue(true); } }
+  /** 这个视频放不了；要另外说一句的就把话给回来 */
+  onFail?: (id: string) => string | undefined;
   /** 在 box 里开放整首的小窗；给空的就关掉 */
   setTube(box: HTMLElement | null) {
     const now = box && this.wish ? this.offered : -1, over = this.audio.over === now, from = now < 0 ? 0 : this.audio.resume(now); if (box) this.wish = false; this.audio.tube?.dispose(); this.audio.lead = false;
     this.audio.tube = box ? new Tube(box, {
       fail: (id, wanted) => {
-        const a = this.audio, d = this.deck, i = a.ahead(d), t = this.songs[i], mine = t?.video?.id === id; for (const x of this.pressing?.sides.flatMap(s => s.tracks) ?? []) if (x.video?.id === id) x.video = x.audioDuration = undefined; a.relay(); if (!mine || !wanted || !d.groove) return this.emit();
+        const a = this.audio, d = this.deck, i = a.ahead(d), t = this.songs[i], mine = t?.video?.id === id; for (const x of this.pressing?.sides.flatMap(s => s.tracks) ?? []) if (x.video?.id === id) x.video = x.audioDuration = undefined; const note = this.onFail?.(id); a.relay(); if (!mine || !wanted || !d.groove) return note ? this.say(note, 6) : this.emit();
         // 正要放它，才发现放不了：回到开头放试听；连试听都没有，往下由 mute 说清楚再去下一首
-        const r = radiusFor(d.groove, i, 0); if (t.audioUrl) { this.told = this.spotKey(i); this.say(L('这首的视频放不了，换成 30 秒试听', 'That video is not available. Playing the 30-second preview.'), 4.5); } if (d.job) d.job.r = r; else { d.armR = r; a.anchor(i, 0); } this.emit();
+        const r = radiusFor(d.groove, i, 0); if (t.audioUrl) { this.told = this.spotKey(i); this.say(L('这首的视频放不了，换成 30 秒试听', 'That video is not available. Playing the 30-second preview.'), 4.5); } if (note) this.say(note, 6); if (d.job) d.job.r = r; else { d.armR = r; a.anchor(i, 0); } this.emit();
       },
       dead: () => { this.setTube(null); this.setOffer(false); this.say(L('连不上 YouTube，先放 30 秒试听', 'Could not reach YouTube, using 30-second previews')); },
       paused: () => this.deck.setCue(true),
