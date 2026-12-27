@@ -3,9 +3,10 @@
 // 一秒半问一次，一次一百个链接；可以中断，再跑接着来。只用缓存、不联网：加 --offline。MusicBrainz 的核心资料是 CC0
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { kindFirst } from '../src/catalog/words.ts';
 const [dir, most = 15, turns = Infinity] = process.argv.slice(2).filter(x => x[0] !== '-').map((x, i) => i ? +x : x), offline = process.argv.includes('--offline'); if (!dir) throw new Error('缺缓存目录'); mkdirSync(dir, { recursive: true });
 const file = `${dir}/link-releases.json`, cache = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { rel: {}, group: {} }, save = () => writeFileSync(file, JSON.stringify(cache)), sleep = ms => new Promise(r => setTimeout(r, ms));
-const names = ['top', 'rest', 'more'], parts = names.map(n => JSON.parse(readFileSync(`public/catalog/${n}.json`, 'utf8'))), rows = parts.flat(), need = rows.filter(r => !r[5]), albums = JSON.parse(readFileSync('public/find/meta.json', 'utf8')).albums;
+const names = ['top', 'rest', 'more'], parts = names.map(n => JSON.parse(readFileSync(`public/catalog/${n}.json`, 'utf8'))), rows = parts.flat(), front = new Set(Array.from({ length: 17 }, (_, g) => kindFirst(rows, g, r => r[4]).slice(0, 288)).flat()), /* 各流派排在前面的先问，再按热门 */ need = rows.filter(r => !r[5]).sort((a, b) => +front.has(b) - +front.has(a)), albums = JSON.parse(readFileSync('public/find/meta.json', 'utf8')).albums;
 // 各张有哪些版本：按片读一遍（写法见 tools/dump/pack.go）
 const by = new Map(), of = new Map(); for (const r of need) (by.get(r[0] % albums) ?? by.set(r[0] % albums, []).get(r[0] % albums)).push(r[0]);
 for (const [n, ids] of by) { const c = gunzipSync(readFileSync(`public/find/a/${n}.z`)).toString().split('\x02').slice(0, 4).map(x => x.split('\n')), want = new Set(ids.map(String)); for (let i = 0, v = 0; i < c[0].length; v += +c[1][i++]) if (want.has(c[0][i])) of.set(+c[0][i], c[3].slice(v, v + Math.min(most, +c[1][i]))); }

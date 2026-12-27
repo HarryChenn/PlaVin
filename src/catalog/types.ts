@@ -38,8 +38,8 @@ export interface Track {
   head?: string;
   /** 合辑里这首是谁唱的 */
   by?: string;
-  /** 试听是同一首歌的另一个版本（原版顶混音版、录音室版顶现场） */
-  other?: boolean;
+  /** 试听是同一首歌的另一个版本（原版顶混音版、录音室版顶现场）；maybe：古典里同一位演奏者的同一部作品，说不准是不是这次录音 */
+  other?: boolean | 'maybe';
   /** 资料没写时长，duration 是估的 */
   assumed?: boolean;
   /** YouTube 上的整首：编号、几秒（Discogs 用户挂在这张专辑上的） */

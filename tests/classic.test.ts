@@ -8,7 +8,7 @@ describe('古典唱片去 Apple 上怎么找', () => {
   });
   it('各国写法认成同一部作品，乐章也对得上', () => {
     const same = (a: string, b: string) => sameWork(workOf(a), workOf(b)); expect(same('Symphonie Nr. 3 Es-dur Op. 55', 'Symphony No. 3 in E-Flat Major, Op. 55 "Eroica": I. Allegro')).toBe(true); expect(same('Klavierkonzert Nr. 1', 'Piano Concerto No. 1 in B-Flat Minor')).toBe(true); expect(same('Klavierkonzert Nr. 1', 'Violin Concerto No. 1')).toBe(false);
-    expect(same('Symphony No. 5', 'Symphony No. 6')).toBe(false); expect(same('Sonata Op. 27 No. 1', 'Piano Sonata No. 14, Op. 27 No. 2')).toBe(false); expect(same('BWV 988', 'Goldberg Variations, BWV 988: Aria')).toBe(true); expect(same('Violin Concerto In D Major', 'Violin Concerto in D Major, Op. 35: I. Allegro')).toBe(true);
+    expect(same('Symphony No. 5', 'Symphony No. 6')).toBe(false); expect(same('Sonata Op. 27 No. 1', 'Piano Sonata No. 14, Op. 27 No. 2')).toBe(false); expect(workOf('Finlandia, Symphonic Poem Op. 26').kind).toBe(''); expect(same('BWV 988', 'Goldberg Variations, BWV 988: Aria')).toBe(true); expect(same('Violin Concerto In D Major', 'Violin Concerto in D Major, Op. 35: I. Allegro')).toBe(true);
     expect(['3. Satz: Scherzo', 'Op. 55: III. Scherzo', 'Third Movement: Scherzo', 'IV. Finale', 'Scherzo'].map(movement)).toEqual([3, 3, 3, 4, 0]);
   });
   it('一套里几部作品分开找；搜人只用姓，乐团用全名', () => {
@@ -21,7 +21,11 @@ describe('古典唱片去 Apple 上怎么找', () => {
     const song = (trackName: string, y: number, c: number, artistName = 'Berlin Philharmonic & Herbert von Karajan', collectionName = 'Beethoven: Symphonies') => ({ trackName, artistName, collectionName, collectionId: c, collectionViewUrl: '', previewUrl: 'u', releaseDate: `${y}-01-01` });
     const a = { title: 'Symphonie Nr. 5', artist: 'Beethoven, Herbert von Karajan', year: '1963' }, parts = [{ title: '1. Allegro Con Brio' }, { title: '2. Andante' }], g = worksOn(a, parts)[0], both = (y: number, c: number, who?: string, l?: string) => [song('Symphony No. 5 in C Minor, Op. 67: I. Allegro con brio', y, c, who, l), song('Symphony No. 5 in C Minor, Op. 67: II. Andante con moto', y, c, who, l)];
     const all = [...both(1977, 1), ...both(1963, 2), ...both(1963, 3, 'Carlos Kleiber'), ...both(1963, 4, undefined, 'Tchaikovsky: Symphonies').map(s => ({ ...s, trackName: s.trackName.replace(', Op. 67', '') }))];
-    expect(pickWork(all, a, parts, g).map(x => [x.at, x.song.collectionId, x.other])).toEqual([[0, 2, false], [1, 2, false]]); expect(pickWork(both(1984, 9), a, parts, g).map(x => x.other)).toEqual([true, true]); expect(pickWork(all.slice(4), a, parts, g)).toEqual([]);
+    expect(pickWork(all, a, parts, g).map(x => [x.at, x.song.collectionId, x.other])).toEqual([[0, 2, false], [1, 2, false]]); // 只知道上架年份晚：可能是再版，说不准；写明了哪年录的、时长对得上的，就说得准
+    const flags = (l: Parameters<typeof pickWork>[0], p: Parameters<typeof pickWork>[2] = parts) => pickWork(l, a, p, g).map(x => x.other); expect(flags(both(1984, 9))).toEqual(['maybe', 'maybe']); expect(flags(both(1950, 9))).toEqual([true, true]); expect(flags(both(2014, 9, undefined, 'Beethoven: 9 Symphonies (Recordings from 1961-62)'))).toEqual([false, false]); expect(flags(both(1987, 9, undefined, 'Beethoven: Symphony No. 5 (Recorded 1977)'))).toEqual([true, true]);
+    const timed = both(1984, 9).map((s, i) => ({ ...s, trackTimeMillis: [440000, 600000][i] })); expect(flags(timed, [{ ...parts[0], duration: 438 }, { ...parts[1], duration: 520 }])).toEqual([false, true]);
+    // 这张缺一个乐章，从别张补
+    expect(pickWork([both(1963, 2)[0], ...both(1984, 9)], a, parts, g).map(x => [x.song.collectionId, x.other])).toEqual([[2, false], [9, 'maybe']]); expect(pickWork(all.slice(4), a, parts, g)).toEqual([]);
     // 整部作品登记成一首的，放第一乐章
     const whole = [{ title: 'Symphonie Nr. 5 C-moll' }]; expect(pickWork(all, a, whole, worksOn(a, whole)[0]).map(x => x.song.trackName)).toEqual(['Symphony No. 5 in C Minor, Op. 67: I. Allegro con brio']);
   });

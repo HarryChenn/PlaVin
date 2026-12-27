@@ -11,15 +11,17 @@ const WHO: [RegExp, string][] = ([
 ] as const).map(([r, n]) => [new RegExp(`\\b(${r})\\b`), n]);
 export const composerOf = (s: string) => { const t = fold(s); return WHO.find(([r]) => r.test(t))?.[1]; };
 const BAND = /orch|orq|orkest|philh?arm|filarm|symphon|sinfon|quart|ensemble|cho(i|e|o)?r|coro|academy|akademie|staatskapelle|kapelle|collegium|players|concertgebouw|gewandhaus|musici|soli(sti|sten)|soloists|camerata|consort|festival|\btrio\b|theat|opera|scala|virtuosi|sinfonietta/;
+/** 乐团名后面单写的城市 */
+const TOWN = /^(amsterdam|berlin|dresden|wien|vienna|london|paris|leningrad|moscow|prague|praha|münchen|new york|chicago|boston)$/i;
 /** 署名里谁是作曲家、谁在演奏。独奏和指挥排在乐团前面 */
 export function castOf(artist: string): { composers: string[]; players: string[] } {
-  const l = artist.replace(/\*| \(.*?\)/g, '').split(/\s+[-–—=|]+\s+|\s*[‧•·∙●/,;&:]\s*|\s+(?:and|und|et|with|mit|conducts?|conducting|conducted by|dirigiert|dirigent|dir\.?|direction|leitung|plays|playing|spielt)\s+/i).map(x => x.trim()).filter(Boolean), composers: string[] = [], players: string[] = [], bands: string[] = [];
-  for (const x of l) { const c = composerOf(x); if (c && !BAND.test(fold(x))) composers.push(c); else if (BAND.test(fold(x))) bands.push(x); else players.push(x); }
+  const l = artist.replace(/\*| \(.*?\)/g, '').split(/\s+[-–—=|]+\s+|\s*[‧•·∙●▪⋆★/,;&:]\s*|\s+['’Ι]\s+|\s+(?:and|und|et|with|mit|conducts?|conducting|conducted by|dirigiert|dirigent|dir\.?|direction|leitung|plays|playing|spielt)\s+/i).map(x => x.trim()).filter(Boolean), composers: string[] = [], players: string[] = [], bands: string[] = [];
+  for (const x of l) { if (TOWN.test(x)) continue; const c = composerOf(x); if (c && !BAND.test(fold(x))) composers.push(c); else if (BAND.test(fold(x))) bands.push(x); else players.push(x); }
   return { composers: [...new Set(composers)], players: [...players, ...bands] };
 }
 /** 曲名里说的是哪部作品：“Symphonie Nr. 3 Es-dur Op. 55”“Symphony No. 3 in E-Flat, Op. 55” 都是 op55、symphony3 */
 export function workOf(s: string) {
-  const t = ` ${fold(s)} `, tool = /klavier|piano|pianoforte/.test(t) ? 'piano' : /violin|violon(?!cel)|geige/.test(t) ? 'violin' : /cello|violoncel/.test(t) ? 'cello' : '', u = t.replace(/ \S*(symphon|sinfon|konzert|concert|sonat|quart[eu])\S*/g, (_, k: string) => ' ' + (/fon$|phon$/.test(k) ? 'symphony' : /^[kc]on/.test(k) ? 'concerto' : k === 'sonat' ? 'sonata' : 'quartet')).replace(/ (nr|nos|number|n[oº]?) ?(?=\d)/g, ' no ');
+  const t = ` ${fold(s)} `, tool = /klavier|piano|pianoforte/.test(t) ? 'piano' : /violin|violon(?!cel)|geige/.test(t) ? 'violin' : /cello|violoncel/.test(t) ? 'cello' : '', u = t.replace(/ \S*?(?:(symphon|s[iy][mn]fon)(?:y|i[ae]s?|ien)|(konzert|concert|sonat|quart[eu])\S*)(?= )/g, (_, y?: string, k = '') => ' ' + (y ? 'symphony' : /^[kc]on/.test(k) ? 'concerto' : k === 'sonat' ? 'sonata' : 'quartet')).replace(/ (nr|nos|number|n[oº]?) ?(?=\d)/g, ' no ');
   const op = / op(?:us)? ?(\d+)(?: ?no (\d+))?/.exec(u), c = / (bwv|kv?|hwv|rv|hob|d) ?(\d+)/.exec(u), no = / (symphony|concerto|sonata|quartet) (?:\D* )?no (\d+)/.exec(u), kind = no?.[1] ?? / (symphony|concerto|sonata|quartet) /.exec(u)?.[1] ?? '';
   return { op: op?.[1], of: op?.[2], cat: c ? c[1][0] + c[2] : undefined, no: no?.[2], kind, tool };
 }
@@ -40,7 +42,7 @@ export function movement(s: string): number {
 export const tempo = (s: string) => fold(s.replace(/^\s*(\d{1,2}|[ivx]+)[.:)]\s*(satz|movement|mouvement)?/i, '').replace(/^(\w+ (movement|satz|mouvement))/i, ''));
 
 interface Song { trackName?: string; artistName: string; collectionName: string; collectionId?: number; collectionViewUrl: string; previewUrl?: string; trackTimeMillis?: number; releaseDate?: string }
-interface Part { title: string; head?: string }
+interface Part { title: string; head?: string; duration?: number; assumed?: boolean }
 export interface Group { term: string; work: Work; composers: string[]; /** 没有编号的作品靠名字认 */ words: string[]; at: number[] }
 const DULL = /^(the|a|an|der|die|das|le|la|les|in|von|of|and|und|et|for|fur|no|nr|major|minor|dur|moll|flat|sharp|op|opus|complete|opera|ballet|suite|highlights|original|recording|\d+|[a-h])$/;
 /** 搜人只用姓：各国的名拼法不同（Svjatoslav / Sviatoslav Richter）；乐团要全名 */
@@ -54,19 +56,27 @@ export function worksOn(a: Pick<Album, 'title' | 'artist'>, parts: Part[]): Grou
     if (!known(work) && !work.kind && !words.length) return; const what = work.kind ? [work.kind === 'symphony' || work.kind === 'quartet' ? '' : work.tool, work.kind, work.no ?? (work.op ? `op ${work.op}` : '')] : work.cat ? [work.cat.slice(1)] : work.op ? [`op ${work.op}`] : words.slice(0, 4), term = [last, cs.length === 1 ? cs[0] : '', ...what].filter(Boolean).join(' '), g = out.get(term); if (g) g.at.push(i); else out.set(term, { term, work, composers: cs, words, at: [i] });
   }); return [...out.values()];
 }
-/** 从搜到的曲目里挑：同一位演奏者、同一部作品；几张唱片都有的，要对得上最多、年份最近的那张 */
-export function pickWork(songs: Song[], a: Pick<Album, 'artist' | 'year'>, parts: Part[], g: Group): { at: number; song: Song; /** 不是那一年的录音 */ other: boolean }[] {
+/** 写着“Recorded 1977”“Recordings from 1961-62” 的才是录音的年份；releaseDate 多半是再版那年 */
+const madeIn = (s: Song) => +(/record(?:ed|ing)s?\D{0,14}((?:19|20)\d\d)/i.exec(`${s.trackName} ${s.collectionName}`)?.[1] ?? 0);
+/** 是不是这张唱片上的那次录音：对得上时长，或年份挨着，是；写明了别的年份，不是；只是上架的年份晚，说不准 */
+function rate(s: Song, t: Part, year: number): { other: boolean | 'maybe'; worth: number } {
+  const ms = s.trackTimeMillis ?? 0, near = t.duration && !t.assumed && ms ? Math.abs(ms / 1000 - t.duration) / t.duration : -1, made = madeIn(s), out = +(s.releaseDate ?? '').slice(0, 4), close = (y: number) => !!y && !!year && y >= year - 3 && y <= year + 1;
+  if (made && year && !close(made)) return { other: true, worth: 0 }; if (near >= 0 && near < 0.02) return { other: false, worth: 4 }; if (near > 0.08) return { other: true, worth: 0 };
+  if (close(made)) return { other: false, worth: 3 }; if (close(out)) return { other: false, worth: 2 }; return out && year && out < year - 3 ? { other: true, worth: 0 } : { other: 'maybe', worth: 1 };
+}
+/** 从搜到的曲目里挑：同一位演奏者、同一部作品。同一张里对得上最多、最像那次录音的先用，缺的乐章从别张补 */
+export function pickWork(songs: Song[], a: Pick<Album, 'artist' | 'year'>, parts: Part[], g: Group): { at: number; song: Song; /** 不是这次录音；maybe 是说不准 */ other: boolean | 'maybe' }[] {
   const who = castOf(a.artist).players.slice(0, 3).map(key), by = new Map<string, Song[]>(), mine = g.at.map(i => parts[i]);
-  for (const s of songs) { if (!s.trackName || !s.previewUrl) continue; const w = workOf(s.trackName), all = ` ${fold(`${s.trackName} ${s.collectionName} ${s.artistName}`)} `; const by1 = ` ${fold(s.artistName)} `; if (!who.some(x => by1.includes(` ${x} `))) continue;
+  for (const s of songs) { if (!s.trackName || !s.previewUrl) continue; const w = workOf(s.trackName), all = ` ${fold(`${s.trackName} ${s.collectionName} ${s.artistName}`)} `, by1 = ` ${fold(s.artistName)} `; if (!who.some(x => by1.includes(` ${x} `))) continue;
     if (g.words.length ? !g.words.every(x => all.includes(` ${x}`)) : !sameWork(g.work, w) || !(g.work.op && w.op || g.work.cat && w.cat) && g.composers.length > 0 && !g.composers.some(c => all.includes(` ${fold(c)} `))) continue;
     const k = String(s.collectionId ?? s.collectionName), l = by.get(k); if (l) l.push(s); else by.set(k, [s]); }
-  let best: { at: number; song: Song; other: boolean }[] = [], top = -1;
-  for (const l of by.values()) {
+  const sets = [...by.values()].map(l => {
     const used = new Set<Song>(), hit = mine.map(t => { const m = movement(t.title), text = tempo(t.title), s = l.find(x => !used.has(x) && (m ? movement(x.trackName!) === m : text.length > 5 && fold(x.trackName!).includes(text))); if (s) used.add(s); return s; });
     // 曲数一样的按次序补；整部作品登记成一首的，放第一乐章
     if (l.length === mine.length) hit.forEach((s, i) => { if (!s && !used.has(l[i])) { hit[i] = l[i]; used.add(l[i]); } }); else if (!hit[0] && !movement(mine[0].title) && !used.has(l[0])) hit[0] = l[0];
-    const gap = Math.abs((+(l[0].releaseDate ?? '').slice(0, 4) || 9999) - (+a.year || 0)), n = hit.filter(Boolean).length, score = n * 1000 - Math.min(gap, 900); if (n && score > top) { top = score; best = hit.flatMap((s, i) => s ? [{ at: g.at[i], song: s, other: gap > 1 }] : []); }
-  }
-  return best;
+    // 整部作品一条的，时长是整部的，不能拿来和一个乐章比
+    const seen = hit.map((s, i) => s && { at: g.at[i], song: s, ...rate(s, mine.length === 1 && l.length > 1 ? { title: '' } : mine[i], +a.year || 0) }), n = seen.filter(x => !!x); return { seen, score: n.length ? n.length / mine.length * 2 + n.reduce((k, x) => k + x.worth, 0) / n.length : -1 };
+  }).sort((x, y) => y.score - x.score);
+  return mine.flatMap((_, i) => { const x = sets.map(s => s.seen[i]).find(Boolean); return x ? [{ at: x.at, song: x.song, other: x.other }] : []; });
 }
 export const isClassic = (a: Album) => a.genre === '古典' && castOf(a.artist).players.length > 0 && castOf(a.artist).composers.length > 0;

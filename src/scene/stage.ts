@@ -162,7 +162,7 @@ export class Stage {
   }
   setTrackAudio(side: number, track: number, url: string, clip = false) { this.give([{ side, track, url, clip }]); }
   /** 一起换上几首的声音 */
-  give(l: { side: number; track: number; url: string; clip: boolean; other?: boolean }[]) { let here = false; for (const x of l) { const t = this.pressing?.sides[x.side]?.tracks[x.track]; if (!t) continue; t.audioUrl = x.url; t.clip = x.clip; t.other = !!x.other; t.audioFrom = t.audioDuration = undefined; here ||= x.side === this.side; } if (here && this.T > 2.98) this.seat(); }
+  give(l: { side: number; track: number; url: string; clip: boolean; other?: Track['other'] }[]) { let here = false; for (const x of l) { const t = this.pressing?.sides[x.side]?.tracks[x.track]; if (!t) continue; t.audioUrl = x.url; t.clip = x.clip; t.other = x.other; t.audioFrom = t.audioDuration = undefined; here ||= x.side === this.side; } if (here && this.T > 2.98) this.seat(); }
   /** 换掉这首的整首视频，不给就是拿掉；唱针正好在它上面，就从头放换上的 */
   link(side: number, track: number, video?: { id: string; len: number }) {
     const p = this.pressing, t = p?.sides[side]?.tracks[track], a = this.audio, d = this.deck; if (!p || !t) return; const on = this.T > 2.98 && side === this.side, here = on && !!d.groove && !d.atRest && a.ahead(d) === track;
