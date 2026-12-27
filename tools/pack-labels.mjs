@@ -7,10 +7,15 @@ import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { binOf, Bytes, folder, put } from '../src/catalog/words.ts';
 const BINS = 1024, MOST = +(process.env.MOST ?? 480), POP = +(process.env.POP ?? 4), NONE = /^(not on label.*|unknown.*|self[- ]released.*|none|inc\.?|ltd\.?|llc\.?|co\.?|limited|corp\.?)$/i;
-export function labels(root, t2s, LEAST = 5) {
-  const fold = folder(t2s), m = JSON.parse(readFileSync(`${root}/meta.json`, 'utf8')), un = f => gunzipSync(readFileSync(`${root}/${f}`)), pop = new Uint8Array(m.rows), at = new Map(); let i = 0;
+/** 名单里每张排第几、有多热门（0–15）；each 顺带把每一行交出来 */
+export function rowsOf(root, each) {
+  const m = JSON.parse(readFileSync(`${root}/meta.json`, 'utf8')), un = f => gunzipSync(readFileSync(`${root}/${f}`)), pop = new Uint8Array(m.rows), at = new Map(); let i = 0;
   for (const f of readdirSync(`${root}/w`)) { const r = new Bytes(un(`w/${f}`)), k = []; for (let n = r.int(); n > 0; n--) { r.text(); r.int(); k.push(r.int()); r.int(); } for (const n of k) for (let j = 0, p = 0; j < n; j++) { const v = r.int(); p += Math.floor(v / 32); pop[p] = Math.max(pop[p], v % 32 >> 1); } }
-  for (let k = 0; k * m.per < m.rows; k++) for (const l of un(`r/${k}.z`).toString().split('\n')) at.set(l.slice(0, l.indexOf('\t')), i++);
+  for (let k = 0; k * m.per < m.rows; k++) for (const l of un(`r/${k}.z`).toString().split('\n')) { const id = l.slice(0, l.indexOf('\t')); each?.(id, i, l.split('\t')); at.set(id, i++); }
+  return { un, pop, at };
+}
+export function labels(root, t2s, LEAST = 5) {
+  const fold = folder(t2s), { un, pop, at } = rowsOf(root);
   const by = new Map(); for (const f of readdirSync(`${root}/a`)) { const c = un(`a/${f}`).toString().split('\x02', 7).map(x => x.split('\n')); let v = 0; c[0].forEach((id, j) => { const q = +c[1][j], to = v + q, row = at.get(id), all = new Set(); for (; v < to; v++) for (const x of (c[6][v] ?? '').split(/,\s+/)) if (x && !NONE.test(x)) all.add(x); if (row === undefined) return; const seen = new Set(); for (const x of all) { const k = fold(x); if (!k || seen.has(k)) continue; seen.add(k); let l = by.get(k); if (!l) by.set(k, l = { n: 0, names: new Map(), rows: [] }); l.n++; l.names.set(x, (l.names.get(x) ?? 0) + 1); if (q > 1 || pop[row] >= POP) l.rows.push(row); } }); }
   rmSync(`${root}/l`, { recursive: true, force: true }); mkdirSync(`${root}/l`); const bins = Array.from({ length: BINS }, () => []); let n = 0, hits = 0, bytes = 0;
   for (const [k, l] of by) if (l.n >= LEAST && l.rows.length >= LEAST) bins[binOf(k, BINS)].push([k, l]);

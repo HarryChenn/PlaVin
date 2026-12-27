@@ -1,4 +1,4 @@
-import { again, own } from '../again';
+import { again, packed } from '../again';
 import { fold } from './all';
 import { fromFormat } from './discogs';
 import { parseVinylLook } from './parseVinyl';
@@ -18,7 +18,7 @@ export function toOld(r: Row): Album {
 }
 let all: Promise<Album[]> | undefined;
 export function oldRecords(): Promise<Album[]> {
-  if (!all) { all = own('catalog/old.json').then(async r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return (await r.json() as Row[]).map(toOld); }); all.catch(() => { all = undefined; }); } return all;
+  if (!all) { all = packed<Row[]>('old').then(l => l.map(toOld)); all.catch(() => { all = undefined; }); } return all;
 }
 const keys = new WeakMap<Album, string>();
 export const matchOld = (a: Album, words: string[]) => { let k = keys.get(a); if (k === undefined) keys.set(a, k = ` ${fold(`${a.artist} ${a.title}`)} `); return words.every(w => k!.includes(` ${w}`)); };

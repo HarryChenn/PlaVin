@@ -4,7 +4,7 @@ import { ExternalLink, Heart, MonitorPlay, Play } from 'lucide-react';
 import { byYear, getAlbum, getPressing, peekAlbum, type Source } from '../catalog';
 import { fold } from '../catalog/all';
 import { loadCovers } from '../catalog/apple';
-import { deepSpot, deepVideos, findLabel } from '../catalog/deep';
+import { deepSpot, deepVideos, findLabel, stylesOf } from '../catalog/deep';
 import { withLinks } from '../catalog/linked';
 import { picks } from '../catalog/picks';
 import type { Album, Pressing, Holo } from '../catalog/types';
@@ -13,6 +13,7 @@ import { countryName } from '../catalog/country';
 import { detail, lookText } from '../catalog/terms';
 import { credits, nobody } from '../catalog/words';
 import { calledOf } from '../catalog/nick';
+import { styleName } from '../catalog/styles';
 import { isSaved, toggleSaved } from '../catalog/shelf';
 import { getLang, L, tr, useLang } from '../i18n';
 import { fmt } from '../audio/groove';
@@ -25,6 +26,11 @@ import { consent } from '../audio/tube';
 
 /** 署名里的每个名字都能点，去看这个人的其他唱片；合辑和佚名没有这样的一页 */
 const Credit = ({ a }: { a: Album }) => <>{credits(a.artist).map((x, i) => i % 2 || nobody(x) ? x : <a key={i} href={`#/by/${encodeURIComponent(x.trim())}`}>{x}</a>)}</>;
+/** 流派后面跟着风格，能点，去看同一种风格的唱片；最多三种 */
+function Moods({ a }: { a: Album }) {
+  const [l, set] = useState<string[]>([]); useEffect(() => { let on = true; if (a.source === 'discogs' || a.source === 'picks') stylesOf(a.id).then(x => { if (on) set(x.slice(0, 3)); }, () => {}); return () => { on = false; }; }, [a.source, a.id]);
+  return <>{l.map(s => <a key={s} href={`#/style/${encodeURIComponent(s)}`}>{styleName(s)}</a>)}</>;
+}
 /** 厂牌的名字能点，去看这一家出的其他唱片；只出过几张的小厂牌没有这样的一页 */
 function Maker({ name }: { name: string }) {
   const [has, set] = useState(''); useEffect(() => { let on = true; findLabel(name, false).then(l => { if (on) set(l?.name ?? ''); }, () => {}); return () => { on = false; }; }, [name]);
@@ -101,7 +107,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
   return <main><Nav />
     <div className="album"><section className="stand">{href ? <a href={href} tabIndex={-1} aria-hidden="true"><Sleeve seek a={a} p={cur} out={1} size={800} /></a> : <Sleeve seek a={a} size={800} />}
         {picked && (picked.sides.length ? <Songs p={picked} find={vids} spot={spot} href={href} /> : songs.current && !bad ? <Songs old p={songs.current} find={vids} /> : <p className={bad ? 'note bad' : 'note'} role={bad ? 'alert' : undefined}>{bad || L('正在读取曲目…', 'Loading tracks…')}{bad && <button className="text" onClick={() => setAgain(n => n + 1)}>{L('再试一次', 'Try again')}</button>}</p>)}</section>
-      <section className="about"><div className="head-info"><h1 className="title">{a.title}</h1><p className="by"><Credit a={a} /></p><p className="meta">{[calledOf(a) && L(`又叫 ${calledOf(a)}`, `aka ${calledOf(a)}`), a.year, tr(a.genre)].filter(Boolean).join(' · ')}{a.link && <a href={a.link} target="_blank" rel="noreferrer">{a.source === 'archive' ? 'Internet Archive' : a.source === 'musicbrainz' ? 'MusicBrainz' : 'Discogs'}<ExternalLink /></a>}{a.source === 'picks' && <a href={`#/album/discogs/${id}`}>{L('全部版本', 'All pressings')}</a>}</p>
+      <section className="about"><div className="head-info"><h1 className="title">{a.title}</h1><p className="by"><Credit a={a} /></p><p className="meta">{[calledOf(a) && L(`又叫 ${calledOf(a)}`, `aka ${calledOf(a)}`), a.year, tr(a.genre)].filter(Boolean).join(' · ')}<Moods a={a} />{a.link && <a href={a.link} target="_blank" rel="noreferrer">{a.source === 'archive' ? 'Internet Archive' : a.source === 'musicbrainz' ? 'MusicBrainz' : 'Discogs'}<ExternalLink /></a>}{a.source === 'picks' && <a href={`#/album/discogs/${id}`}>{L('全部版本', 'All pressings')}</a>}</p>
         {picked && <div className="pick"><a className="go" href={href} aria-label={play} title={play} onClick={() => prime()}><Play /></a><IconBtn label={kept ? L('取消收藏', 'Remove from collection') : L('收藏', 'Save')} on={kept} onClick={() => { toggleSaved(a, picked); setTick(n => n + 1); }}><Heart /></IconBtn><Follow href={href!} p={picked} a={a} /></div>}
         {cur && <div className="spec" ref={spec}><h2>{lookText(cur.look.text)}</h2>
           <p>{[cur.year, countryName(cur.country)].filter(Boolean).map(x => `${x} · `)}{cur.label.split(', ').map((x, i) => <span key={i}>{i > 0 && ', '}<Maker name={x} /></span>)} {cur.catno}</p>

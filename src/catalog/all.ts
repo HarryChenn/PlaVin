@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { Album } from './types';
 import t2s from './t2s.json';
 import { folder, inYears, parties, split, tongues } from './words';
-import { own } from '../again';
+import { packed } from '../again';
 import { loadIds } from './quick';
 import { dubsOf } from './nick';
 /** “全部唱片”的目录，由 tools/fetch-index.mjs 生成：只有名字、年份、流派和编号，按拥有的人数排。版本、曲目、封面在打开时才取。 */
@@ -55,7 +55,7 @@ export function isBy(a: Album, who: string): boolean {
 interface State { list: Entry[]; done: boolean; bad?: boolean; part?: boolean }
 export let state: State = { list: [], done: false }, job: Promise<void> | undefined; const subs = new Set<() => void>(), byId = new Map<string, Album>();
 const set = (s: State) => { state = s; subs.forEach(f => f()); };
-const load = async (n: string) => { const r = await own(`catalog/${n}.json`); if (!r.ok) throw new Error(`HTTP ${r.status}`); const l = (await r.json() as Row[]).map(toEntry); l.forEach(e => byId.set(e.a.id, e.a)); return l; };
+const load = async (n: string) => { const l = (await packed<Row[]>(n)).map(toEntry); l.forEach(e => byId.set(e.a.id, e.a)); return l; };
 /** 先取最热门的几百张，再取两万多张。lazy：名单可以分片搜时，剩下的五万张先不取 */
 export const loadAll = (lazy: Promise<unknown> = Promise.resolve()) => job ??= (async () => { const rest = load('rest'); rest.catch(() => {}); const [top] = await Promise.all([load('top'), /* 等它一下，头一屏就能用上；慢了不等 */ Promise.race([loadIds(), new Promise(ok => setTimeout(ok, 1500))])]); set({ list: top, done: false }); const all = [...top, ...await rest]; if (await lazy.catch(() => {})) return set({ list: all, done: true, part: true }); set({ list: all, done: false }); set({ list: [...all, ...await load('more')], done: true }); })().catch(() => { job = undefined; set({ ...state, done: true, bad: true }); });
 export function loadMore() {

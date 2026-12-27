@@ -2,6 +2,7 @@ import type { Album, Pressing } from './types';
 import { own } from '../again';
 import { type Entry, fold, isBy, peekRow, toEntry, type Row } from './all';
 import { fromDump } from './discogs';
+import { STYLES } from './styles';
 import { binOf, Bytes, codeOf, codesOf, inYears, keyOf, loose, slotOf, split, tongues, wordsOf } from './words';
 // 目录以外的唱片：名单切成小块放在 find/ 里（tools/pack-find.mjs 生成），搜到哪个词才取哪一块，不用登录。
 interface Meta { rows: number; total: number; per: number; bins: number; ids: number; /** 版本和曲目分成几个文件，没有就是没打包 */ albums?: number }
@@ -124,6 +125,26 @@ export async function findLabel(q: string, loose = true): Promise<Label | undefi
 }
 /** 厂牌名下的第几张到第几张 */
 export async function labelRows(l: Label, from: number, to: number): Promise<Entry[]> { const m = await deepMeta(); return m ? (await Promise.all(l.rows.slice(from, to).map(i => row(m, i)))).filter(e => !!e) : []; }
+/** 有哪些风格，多的在前；by 是每个流派底下最热门的几种。索引由 tools/pack-styles.mjs 生成 */
+interface Styles { list: [string, number][]; by: number[][] }
+const styles = () => once('styles', async () => { const r = await file('y/names.json'); return r && await r.json() as Styles; });
+/** 一个流派底下的风格 */
+export async function stylesIn(genre: number): Promise<string[]> { const s = await styles(); return !s ? [] : EAST[genre]?.filter(x => s.list.some(y => y[0] === x)) ?? (s.by[genre] ?? []).map(i => s.list[i][0]); }
+const EAST: Record<number, string[]> = { 15: ['Cantopop', 'Mandopop', 'Hokkien Pop', 'Chinese Classical'], 16: ['City Pop', 'J-pop', 'J-Rock', 'Kayōkyoku', 'Enka', 'Anison', 'Min\'yō'] };
+/** 打的是不是一种风格的名字，中英文都认 */
+export async function findStyle(q: string): Promise<{ name: string; total: number } | undefined> { const t = plain(q), s = t ? await styles() : undefined, x = s?.list.find(([n]) => plain(n) === t || plain(STYLES[n] ?? '') === t); return x && { name: x[0], total: x[1] }; }
+/** 这种风格最热门的几百张 */
+export async function styleRows(name: string): Promise<Label | undefined> {
+  const s = await styles(), i = s?.list.findIndex(x => x[0] === name) ?? -1; if (i < 0) return; const b = await bin('y/' + i); if (!b) return;
+  const r = new Bytes(b), total = r.int(), l: [number, number][] = []; for (let n = r.int(), p = 0; n > 0; n--) { const v = r.int(); p += Math.floor(v / 16); l.push([p, v % 16]); } return { name, total, rows: l.sort((a, b) => b[1] - a[1]).map(y => y[0]) };
+}
+/** 一张专辑是什么风格；没多少人收藏的没有记 */
+export async function stylesOf(id: string): Promise<string[]> {
+  const k = keyOf(id); if (!Number.isFinite(k)) return []; const [s, b] = await Promise.all([styles(), bin(`y/a/${Math.floor(k / 2) % 1024}`)]); if (!s || !b) return [];
+  // 先是各张的编号（差值），再是各有几种，最后是哪几种
+  const r = new Bytes(b), n = r.int(); let at = -1, skip = 0, len = 0; for (let i = 0, p = 0; i < n; i++) { p += r.int(); if (p === k) at = i; } if (at < 0) return []; for (let i = 0; i < n; i++) { const c = r.int(); if (i < at) skip += c; else if (i === at) len = c; }
+  while (skip--) r.int(); return Array.from({ length: len }, () => s.list[r.int()][0]);
+}
 /** 按编号取一张 */
 export async function deepRow(id: string): Promise<Album | undefined> {
   const m = await deepMeta(), k = keyOf(id); if (!m || !Number.isFinite(k)) return; const b = await bin(`i/${Math.floor(k / 2) % m.ids}`); if (!b) return;

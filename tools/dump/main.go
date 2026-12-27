@@ -1,5 +1,5 @@
 // 把 Discogs 每月公开的整份数据（CC0，https://data.discogs.com/）收成网站用的切片：出过黑胶、虫胶的每张专辑、每个版本、真实曲目。
-// 用法：go run tools/dump/*.go discogs_YYYYMMDD_releases.xml.gz 工作目录（同一目录里要有 …_artists.xml.gz）；后面加 names 只重做艺人名册，加 slice 只重新切片
+// 用法：go run tools/dump/*.go discogs_YYYYMMDD_releases.xml.gz 工作目录（同一目录里要有 …_artists.xml.gz）；后面加 names 只重做艺人名册，加 slice 只重新切片，加 styles 只取风格（给 tools/pack-styles.mjs）
 // 产出：工作目录/a/<n>.z（gzip，按专辑编号分的切片，读法在 src/catalog/deep.ts）；list.tsv（一行一张专辑）和 names.tsv（艺人的各种写法），给 tools/pack-find.mjs 做搜索索引
 package main
 
@@ -192,58 +192,29 @@ func check(err error) {
 	}
 }
 
-// 第一步：边解压边挑，按编号分成 Parts 堆
-func sift(file, dir string) {
-	f, err := os.Open(file)
+// 边解压边把每个 <release …> 交给 f，四个一起做
+func each(file string, f func(r []byte)) {
+	o, err := os.Open(file)
 	check(err)
-	z, err := gzip.NewReader(bufio.NewReaderSize(f, 1<<22))
+	defer o.Close()
+	z, err := gzip.NewReader(bufio.NewReaderSize(o, 1<<22))
 	check(err)
 	jobs := make(chan []byte, 16)
-	var seen, kept atomic.Int64
 	var wg sync.WaitGroup
-	outs, locks := make([]*bufio.Writer, Parts), make([]sync.Mutex, Parts)
-	var files []*os.File
-	for i := range outs {
-		o, err := os.Create(fmt.Sprintf("%s/part%d", dir, i))
-		check(err)
-		files, outs[i] = append(files, o), bufio.NewWriterSize(o, 1<<18)
-	}
 	for w := 0; w < 4; w++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			for c := range jobs {
 				for _, r := range bytes.Split(c, []byte("</release>")) {
-					i := bytes.Index(r, []byte("<release "))
-					if i < 0 {
-						continue
+					if i := bytes.Index(r, []byte("<release ")); i >= 0 {
+						f(r[i:])
 					}
-					seen.Add(1)
-					x, vids := one(r[i:]), videos(in(r[i:], "videos"))
-					if x != nil {
-						kept.Add(1)
-						if x.Vids = vids; len(vids) > 0 {
-							share(x)
-						}
-					} else if x = onlyVids(r[i:], vids); x == nil {
-						continue
-					}
-					b, err := json.Marshal(x)
-					check(err)
-					n := x.Master
-					if n == 0 {
-						n = x.ID
-					}
-					k := n % Bins * Parts / Bins
-					locks[k].Lock()
-					outs[k].Write(append(b, '\n'))
-					locks[k].Unlock()
 				}
 			}
 		}()
 	}
 	var tail []byte
-	t0 := time.Now()
 	for {
 		b := make([]byte, 8<<20+len(tail))
 		copy(b, tail)
@@ -267,6 +238,41 @@ func sift(file, dir string) {
 	}
 	close(jobs)
 	wg.Wait()
+}
+
+// 第一步：边解压边挑，按编号分成 Parts 堆
+func sift(file, dir string) {
+	var seen, kept atomic.Int64
+	outs, locks := make([]*bufio.Writer, Parts), make([]sync.Mutex, Parts)
+	var files []*os.File
+	for i := range outs {
+		o, err := os.Create(fmt.Sprintf("%s/part%d", dir, i))
+		check(err)
+		files, outs[i] = append(files, o), bufio.NewWriterSize(o, 1<<18)
+	}
+	t0 := time.Now()
+	each(file, func(r []byte) {
+		seen.Add(1)
+		x, vids := one(r), videos(in(r, "videos"))
+		if x != nil {
+			kept.Add(1)
+			if x.Vids = vids; len(vids) > 0 {
+				share(x)
+			}
+		} else if x = onlyVids(r, vids); x == nil {
+			return
+		}
+		b, err := json.Marshal(x)
+		check(err)
+		n := x.Master
+		if n == 0 {
+			n = x.ID
+		}
+		k := n % Bins * Parts / Bins
+		locks[k].Lock()
+		outs[k].Write(append(b, '\n'))
+		locks[k].Unlock()
+	})
 	for i := range outs {
 		check(outs[i].Flush())
 		check(files[i].Close())
@@ -277,6 +283,10 @@ func sift(file, dir string) {
 func main() {
 	dir := os.Args[2]
 	check(os.MkdirAll(dir, 0o755))
+	if len(os.Args) > 3 && os.Args[3] == "styles" {
+		tagged(os.Args[1], dir)
+		return
+	}
 	if len(os.Args) < 4 {
 		sift(os.Args[1], dir)
 		savePool(dir + "/songs.bin")
