@@ -25,6 +25,13 @@
       "sha256": "16a0472d9217e745e09876aca380785ef236b3f7950002f6a54f7bef25037764"
     },
     {
+      "into": "public/find/c",
+      "urls": [
+        "https://raw.githubusercontent.com/HarryChenn/Vinyl_Player_Simulator/data/codes-20261201.tar"
+      ],
+      "sha256": "ac90356842a677c02787b4eba319e65cbf4a7879b087b6edad856f7403ea7abf"
+    },
+    {
       "into": "public/find",
       "videos": true,
       "urls": [

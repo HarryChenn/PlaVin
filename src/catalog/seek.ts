@@ -1,5 +1,5 @@
 import { type Entry, find, fold, isBy, keep, loadAll, state } from './all';
-import { deepMeta, findDeep, findSongs, type Song } from './deep';
+import { type Coded, deepMeta, findCodes, findDeep, findSongs, type Song } from './deep';
 import { matchPick, searchOnline } from './index';
 import { joined, sounded, spelled, warm } from './near';
 import { nicked, spelt } from './nick';
@@ -13,7 +13,7 @@ import { inYears, split } from './words';
 /** 换个写法再找：of 是打进去的字，to 是猜的写法。same：只差空格或标点，排在前面；also：字面上也搜到几张，一起列 */
 export interface Fix { of: string; to: string; same: boolean; also: boolean; /** 是拼音认出来的 */ han: boolean; rows: Entry[] }
 /** 手里有的几份名单 */
-export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]; old: Album[]; fix?: Fix }
+export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]; old: Album[]; fix?: Fix; /** 打的是唱片编号 */ nos?: Coded[] }
 
 /** 按歌名找；打的是中文译名就连原名一起找，两边都有的（挪威的森林）先列照原样搜到的 */
 export async function findTunes(text: string): Promise<Song[]> {
@@ -34,24 +34,25 @@ export async function mend(text: string, rows: Entry[], pk: Album[], deeper: Dee
   return to ? { of: text, to, same: !!near && !nick, also: (!!nick || !near) && found > 0, han: !!said || !!nick, rows: more } : undefined;
 }
 /** 几份名单并成一份，同一张只列一次。guess：照原样一张都没有，列的是猜的写法 */
-export function merge(text: string, { pk, all, deep, more, old, fix }: Piles): { list: Album[]; guess: boolean } {
+export function merge(text: string, { pk, all, deep, more, old, fix, nos = [] }: Piles): { list: Album[]; guess: boolean } {
   const mine = new Map(pk.map(a => [a.id, a])), look = (t: string, d: Entry[]) => find(all, t, d).map(x => mine.get(x.id) ?? x), { years } = split(text), f = fix?.of === text ? fix : undefined, near = f ? look(f.to, f.rows) : [], words = fold(text).split(' ').filter(Boolean), ids = new Set<string | undefined>();
   const hits = pk.filter(x => matchPick(x, text)), /* 只是年份、厂牌、流派对上的精选，不排在名字对上的前面：搜 1984 先出 Van Halen 那张 */ named = (x: Album) => words.every(w => fold(`${x.artist} ${x.title} ${x.alias ?? ''}`).includes(w));
-  const got = [...f?.same ? near : [], ...hits.filter(named), ...look(text, deep), ...hits, ...more.filter(x => inYears(years, fold(x.title), x.year)), ...words.length ? old.filter(x => matchOld(x, words)) : []];
+  const got = [...f?.same ? near : [], ...hits.filter(named), ...look(text, deep), /* 精选里没有这一版的，换成有全部版本的那一份 */ ...nos.map(x => { const m = mine.get(x.e.a.id); return m?.pressings.some(p => p.id === x.p.id) ? m : x.e.a; }), ...hits, ...more.filter(x => inYears(years, fold(x.title), x.year)), ...words.length ? old.filter(x => matchOld(x, words)) : []];
   const list = (f?.also ? got.filter(x => isBy(x, text)).length > (f.han ? 3 : 0) ? [...got, ...near] : [...near, ...got] : got.length ? got : near).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); return { list, guess: !!f && !got.length && !!near.length };
 }
 
 /** 先把搜索要用的名单取好，打字时就不用等 */
 export const ready = () => { if (getLang() === 'zh') warm(); void picks(); void loadAll(deepMeta()).catch(() => {}); };
-export interface Found { of: string; list: Album[]; songs: Song[]; fix?: Fix; guess: boolean; /** 都找过了 */ done: boolean }
+export interface Found { of: string; list: Album[]; songs: Song[]; fix?: Fix; guess: boolean; nos: Coded[]; /** 都找过了 */ done: boolean }
 /** 唱片柜里的搜索：有多少先给多少，live 变成假就停。自己的名单里一张都没有时，才去网上的数据库问 */
 export async function searchAll(text: string, put: (f: Found) => void, live: () => boolean): Promise<void> {
   const p: Piles = { pk: [], all: [], deep: [], more: [], old: [] }, meta = deepMeta(), tunes = findTunes(text).catch(() => []); let songs: Song[] = [], n = 0;
-  const show = (done = false) => { if (!live()) return; const { list, guess } = merge(text, { ...p, all: state.list }); n = list.length; if (n || songs.length || done) put({ of: text, list, songs, fix: p.fix, guess, done }); };
+  const show = (done = false) => { if (!live()) return; const { list, guess } = merge(text, { ...p, all: state.list }); n = list.length; if (n || songs.length || done) put({ of: text, list, songs, fix: p.fix, guess, nos: p.nos ?? [], done }); };
+  const nos = findCodes(text).then(l => { p.nos = l; if (l.length) { keep(l.map(x => x.e)); show(); } return l.length; }).catch(() => 0);
   const rows = findDeep(text, undefined, l => { p.deep = keep(l); void tunes.then(() => show()); }).then(keep).catch(() => []), old = text.length > 1 ? oldRecords().then(l => { p.old = l; }, () => {}) : undefined;
   const deeper: Deeper = async (t, put) => keep(await findDeep(t, undefined, put && (l => put(keep(l)))).catch(() => [])); let sure = false;
-  void rows.then(l => heard(text, l, deeper, f => { if (!sure) { p.deep = l; p.fix = f; show(); } })).catch(() => {});
+  void rows.then(async l => await nos ? undefined : heard(text, l, deeper, f => { if (!sure) { p.deep = l; p.fix = f; show(); } })).catch(() => {});
   [p.pk, songs] = await Promise.all([picks(), tunes]); show(); p.deep = await rows; show(); await Promise.all([loadAll(meta).catch(() => {}), old]); if (!live()) return;
-  p.fix = await mend(text, p.deep, p.pk, deeper).catch(() => p.fix); sure = true; show(); if (n || !live() || text.length < 2 && !/[^\x00-\x7f]/.test(text)) return show(true);
+  if (!await nos) p.fix = await mend(text, p.deep, p.pk, deeper).catch(() => p.fix); sure = true; show(); if (n || !live() || text.length < 2 && !/[^\x00-\x7f]/.test(text)) return show(true);
   await searchOnline(text, l => { p.more = l; show(); return live(); }, p.deep).catch(() => {}); show(true);
 }

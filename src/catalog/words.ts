@@ -22,6 +22,12 @@ export class Bytes {
   get end() { return this.at >= this.b.length; }
 }
 export const put = (o: number[], v: number) => { while (v > 127) { o.push(v % 128 + 128); v = Math.floor(v / 128); } o.push(v); };
+/** 编号只看字母和数字：“SHVL 804”和“shvl-804”是同一个。没有数字的、短得像序号的不算编号 */
+export const codeOf = (s: string) => { const c = s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); return /\d/.test(c) && c.length > (/\D/.test(c) ? 2 : 3) ? c : ''; };
+/** 一个版本的编号能怎么打：几个并写的拆开；“ECM 1064/65 ST”打到 ECM 1064 也认。网页和 tools/pack-codes.mjs 用同一份，改了要重新打包 */
+export const codesOf = (raw: string) => { const out = new Set<string>(); for (const x of raw.split(/,\s+|;\s+|\s\/\s/)) { const c = codeOf(x), r = /^[a-z]+(?:[^\p{L}\p{N}]+[a-z]+)*[^\p{L}\p{N}]*\d{3,}/iu.exec(x.trim()); if (c) out.add(c); if (r) out.add(codeOf(r[0])); } out.delete(''); return out; };
+/** 编号放在哪个文件里、在文件里记哪个数。只记数不记字，会有少数碰巧撞上的，取到版本以后要核对 */
+export const SLOT = 4096; export function slotOf(c: string): [file: number, mark: number] { let h = 2166136261; for (let i = 0; i < c.length; i++) h = Math.imul(h ^ c.charCodeAt(i), 16777619); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = (h ^ h >>> 13) >>> 0; return [h >>> 20, h & 0x3fff]; }
 export interface Span { word: string; from: number; to: number }
 /** 把年份、年代从要找的名字里分出来：“beatles 1969”“jazz 80s”“80年代” */
 export function split(q: string): { name: string; years: Span[] } {

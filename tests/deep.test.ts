@@ -40,6 +40,13 @@ describe('按曲名搜', () => {
   const find = async (q: string) => (await findSongs(q)).map(x => `${x.title} / ${x.artist} / ${x.a.title}`);
   it('曲名完全对上的在前，带出收它的那张唱片；三个词里只对上一个的不要', async () => expect(await find('feather')).toEqual(['Feather / Nujabes / Modal Soul']));
   it('可以带上艺人，繁简和别的文字的写法也行', async () => { expect(await find('feather nujabes')).toEqual(['Feather / Nujabes / Modal Soul']); expect(await find('candy 具岛')).toEqual(['Candy / Naoko Gushima / Quiet Emotion']); expect(await find('黑船')).toEqual(['黒船 / Sadistic Mika Band / 黒船']); });
+  it('唱片编号：空格、横线不论，并写的拆开，只打前半截也认', async () => {
+    const { codeOf, codesOf, slotOf } = await import('../src/catalog/words'), l = (x: string) => [...codesOf(x)].join(' ');
+    expect(['SHVL 804', 'shvl-804', '2310 581', '001', 'none', 'Blue Note'].map(codeOf)).toEqual(['shvl804', 'shvl804', '2310581', '', '', '']);
+    expect(l('ECM 1064/65 ST')).toBe('ecm106465st ecm1064'); expect(l('LO-1201, LO-1202')).toBe('lo1201 lo1202'); expect(l('EAR 104A / 105')).toBe('ear104a ear104'); expect(l('none')).toBe('');
+    // 没有数字的长串不能卡住
+    const t = performance.now(); codesOf('unofficialreleasewithoutanynumberwhatsoever'.repeat(4)); expect(performance.now() - t).toBeLessThan(50); const [f, m] = slotOf('shvl804'); expect([f, m]).toEqual([Math.floor(f), Math.floor(m)]); expect(f < 4096 && m < 16384).toBe(true);
+  });
   it('全用汉字打的：歌名一字不差的在前，其中华语唱片又在前', async () => expect((await find('夜曲')).map(x => x.split(' / ')[1])).toEqual(['周杰倫', '中島みゆき', 'さだまさし']));
   it('搜的就是艺人时不列歌', async () => { expect(await find('nujabes')).toEqual([]); expect(await find('sigur ros')).toEqual([]); });
 });

@@ -1,7 +1,8 @@
-import type { Album } from './types';
+import type { Album, Pressing } from './types';
 import { own } from '../again';
 import { type Entry, fold, isBy, peekRow, toEntry, type Row } from './all';
-import { binOf, Bytes, inYears, keyOf, loose, split, tongues, wordsOf } from './words';
+import { fromDump } from './discogs';
+import { binOf, Bytes, codeOf, codesOf, inYears, keyOf, loose, slotOf, split, tongues, wordsOf } from './words';
 // 目录以外的唱片：名单切成小块放在 find/ 里（tools/pack-find.mjs 生成），搜到哪个词才取哪一块，不用登录。
 interface Meta { rows: number; total: number; per: number; bins: number; ids: number; /** 版本和曲目分成几个文件，没有就是没打包 */ albums?: number }
 /** 一个词出现在哪些张里；part 表示太常见，只存了最热门的一部分 */
@@ -89,6 +90,27 @@ export async function findSongs(q: string, max = 6): Promise<Song[]> {
   const l = (await Promise.all(got.map(async ({ e }) => { const a = peekRow(e.a.id) ?? await deepRow(e.a.id); return a && { title: e.a.title, artist: e.a.artist, a }; }))).filter(x => !!x);
   // 全用汉字打的：歌名一字不差的在前，其中华语唱片又在前。日本也有很多叫“夜曲”“晴天”的歌
   const fit = (x: Song) => (fold(x.title) === fold(q) ? 2 : 0) + (x.a.home === 'zh' || x.a.home !== 'ja' && /[\u3400-\u9fff]/.test(x.artist) && !/[\u3040-\u30ff]/.test(x.artist) ? 1 : 0); return (han ? l.sort((a, b) => fit(b) - fit(a)) : l).slice(0, max);
+}
+/** 按唱片编号找到的：哪张专辑的哪一版，no 是它登记的写法 */
+export interface Coded { e: Entry; p: Pressing; no: string }
+/** 打的是印在封套上的编号（SHVL 804、Columbia CL 1355）：索引由 tools/pack-codes.mjs 生成，只说大概是哪几张，取到版本再核对 */
+export async function findCodes(q: string, max = 12): Promise<Coded[]> {
+  const t = /\d/.test(q) ? q.trim().split(/\s+/) : [], m = t.length ? await deepMeta() : undefined; if (!m) return [];
+  // 前面可能写着厂牌、艺人：去掉几个字再看，去掉的要在厂牌、署名或专辑名里
+  const forms = t.slice(0, 5).map((_, i) => ({ code: codeOf(t.slice(i).join('')), rest: t.slice(0, i).map(fold) })).filter(f => f.code && !/^(19|20)\d\d$/.test(f.code));
+  for (const [f, l] of await Promise.all(forms.map(async f => [f, await marked(f.code)] as const))) {
+    const out = (await Promise.all(l.slice(0, max * 2).map(async i => {
+      const e = await row(m, i), g = e && await part(e.a.id); if (!g) return []; const { c, at, sum } = g, v = sum(c[1], at), l0 = sum(c[2], at);
+      for (let k = v; k < v + +c[1][at]; k++) if (codesOf(c[7][k]).has(f.code)) { const by = fold(`${c[6][k]} ${e.a.artist} ${e.a.title}`); if (!f.rest.every(w => by.includes(w))) continue; const n = l0 + +c[9][k], s = sum(c[11], n); return [{ e, no: c[7][k].split(/,\s+/).find(x => codesOf(x).has(f.code)) ?? c[7][k], p: fromDump(c.slice(3, 11).map(x => x[k]), Array.from({ length: +c[11][n] }, (_, j) => c.slice(12, 16).map(x => x[s + j]))) }]; }
+      return [];
+    }))).flat(); if (out.length) return out.slice(0, max);
+  }
+  return [];
+}
+/** 编号索引里记着的几张，热门的在前 */
+async function marked(code: string): Promise<number[]> {
+  const [s, mark] = slotOf(code), b = await bin(`c/${s}`); if (!b) return []; const r = new Bytes(b), n = r.int(), out: number[] = []; let from = -1, to = 0;
+  for (let i = 0, p = 0; i < n; i++) { p += r.int(); if (p === mark) { if (from < 0) from = i; to = i + 1; } } for (let i = from; i >= 0 && i < to; i++) out.push(b[r.at + i] << 16 | b[r.at + n + i] << 8 | b[r.at + n * 2 + i]); return out;
 }
 /** 按编号取一张 */
 export async function deepRow(id: string): Promise<Album | undefined> {

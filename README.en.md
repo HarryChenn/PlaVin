@@ -35,7 +35,7 @@ The keyboard works too:
 
 ## What's in it
 
-**Records.** You can search 4.39 million albums released on vinyl, in 8.6 million pressings, from the [monthly Discogs data release](https://data.discogs.com/). Search by artist, album or song title. Chinese artists can also be found by pinyin.
+**Records.** You can search 4.39 million albums released on vinyl, in 8.6 million pressings, from the [monthly Discogs data release](https://data.discogs.com/). Search by artist, album, song title or the catalog number on the sleeve (SHVL 804). Chinese artists can also be found by pinyin.
 
 **Pressings.** Each album lists its pressings with year, country, label, catalog number, size, speed, color and sleeve. Colored, clear, marbled, splattered, picture, shaped and holographic discs are drawn from those notes. Where the data says nothing, the page tells you instead of guessing.
 
@@ -72,7 +72,7 @@ npm install
 npm run dev
 ```
 
-Searching, browsing pressings and playing all work at this point. Search goes through MusicBrainz, though, and there is no search by song title and no matched YouTube videos. To get everything the live site has, download the full data once (about 1.1 GB):
+Searching, browsing pressings and playing all work at this point. Search goes through MusicBrainz, though, and there is no search by song title or catalog number and no matched YouTube videos. To get everything the live site has, download the full data once (about 1.1 GB):
 
 ```bash
 node tools/get-find.mjs
