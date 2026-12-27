@@ -42,7 +42,7 @@ const ORDER: Record<string, string> = { first: '第 1 版', second: '第 2 版',
 const MAKE: Record<string, string> = { textured: '压纹', embossed: '凹凸压印', laminated: '覆膜', glossy: '亮面', gloss: '亮面', matte: '哑光', matt: '哑光', foil: '箔面', 'faux-leather': '仿皮', envelope: '信封式', 'die-cut': '模切', diecut: '模切', flipback: '翻边', 'flip-back': '翻边', lenticular: '光栅变画', plain: '素面', zipper: '拉链', toploader: '上开口', 'top-loader': '上开口', 'toploading': '上开口', single: '单', double: '双', unipak: '内开口', plastic: '塑料', pvc: 'PVC', cardboard: '硬纸', trifold: '三折', 'tri-fold': '三折' };
 function sleeve(t: string): string | undefined {
   let no = false, zh = '', fold = false; const ws = t.toLowerCase().replace(/^(non|no)[- ]/, () => { no = true; return ''; }).replace(/[.]/g, ' ').split(/\s+/).filter(Boolean); if (!ws.length || !/gatefold|sleeve|cover|jacket|textured|laminated|trifold|tri-fold|unipak|lenticular|flipback|toploader/i.test(t)) return;
-  for (const w of ws) { if (w === 'gatefold') fold = true; else if (w in MAKE) zh += MAKE[w]; else if (!/^(sleeve|cover|jacket)$/.test(w)) return; }
+  for (const w of ws) { if (w === 'gatefold') fold = true; else if (w in MAKE) zh += MAKE[w]; else if (!zh && w in COLOR) zh = COLOR[w].replace(/色$/, '') + '色'; else if (!/^(sleeve|cover|jacket)$/.test(w)) return; }
   if (no) return fold && !zh ? '非折门' : zh && !fold ? `封套没有${zh}` : undefined; if (zh === '内开口') fold = true; return zh || fold ? zh + (fold ? '折门' : '封套') : undefined;
 }
 const LOW = new Map(Object.entries(TERM).map(([k, v]) => [k.toLowerCase(), v]));

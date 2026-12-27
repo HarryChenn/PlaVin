@@ -96,6 +96,9 @@ describe('外部数据转换', () => {
     expect(toSides([{ tracks: [t('1'), t('2'), t('3'), t('4')] }]).map(s => s.tracks.length)).toEqual([2, 2]);
   });
   it('Discogs 格式文字', () => {
+    // 说封套、标芯颜色的不算胶色；写明是唱片的照算
+    const style = (t: string) => { const q = fromFormat({ id: '1', year: '', country: '', label: '', catno: '' }, 'LP, Album, ' + t); return q.look.style + (q.assumed?.includes('胶色') ? '?' : ''); };
+    expect(['Brown Gatefold', 'Red Target', 'Purple Front', '3rd Press / Yellow Parlophone', 'Gold Stamped', 'Kevin Gray Mastering'].map(style)).toEqual(Array(6).fill('black?')); expect(['White Vinyl / Target Exclusive', 'Gatefold Red Vinyl', 'Gatefold Red Translucent', 'Green'].map(style)).toEqual(['solid', 'solid', 'translucent', 'solid']);
     const p = fromFormat({ id: '1', year: '', country: '', label: '', catno: '' }, 'LP, Album, Reissue, Gatefold, 180g, Red Splatter'); expect([p.look.style, p.weight, p.packaging, p.size]).toEqual(['splatter', 180, 'gatefold', 12]);
     const b = { id: '1', year: '', country: '', label: '', catno: '' };
     expect(fromFormat(b, 'LP, Test Pressing, White Label').look.style).toBe('black');

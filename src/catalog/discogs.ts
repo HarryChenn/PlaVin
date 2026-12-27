@@ -51,12 +51,14 @@ export function fromFormat(b: Base, f: string, detail?: string, discs?: string[]
   return { ...b, size, rpm, ...(spin ? { spin } : {}), weight: w ?? (old ? 200 : size === 7 ? 40 : 140), look: looks ? { ...looks[0], text: look.text } : words ? look : { ...look, text: old ? 'Shellac' : 'Black' }, ...(looks ? { looks } : {}), packaging: old ? 'paper' : parsePackaging(f), inner: old ? 'kraft' : 'white', ...(size === 7 && rpm === 45 && BIG_HOLE.test(b.country) && !shape ? { largeHole: true } : {}), inch: parseInch(f), ...(shape && shape !== 'unknown' ? { shape } : {}), holo, notes: f, sides: [], assumed: [shape === 'unknown' ? '外形' : '', old || words ? !looks && look.loose || '' : '胶色', w || old || size === 7 ? '' : '克重'].filter(Boolean) };
 }
 /** 从格式文字里留下真正说胶色和工艺的几段 */
-const colorWords = (t: string) => t.split(',').map(x => x.trim()).filter(x => x && !NOT_COLOR.test(x) && !NOT_DISC.test(x) && (/black/i.test(x) || parseVinylLook(x).style !== 'black')).join(', ');
+const colorWords = (t: string) => t.split(',').map(x => x.trim()).filter(x => x && !NOT_COLOR.test(x) && !NOT_DISC.test(x) && !NOT_DISC_EITHER.test(x) && (/black/i.test(x) || parseVinylLook(x).style !== 'black')).join(', ');
 /** 这些地方的 7 寸 45 转通常是大孔 */
 const BIG_HOLE = /^(US|USA.*|Canada|Japan)$/;
 const NOT_COLOR = /^(LP|EP|Album|Single|Reissue|Remastered|Repress|Stereo|Mono|Gatefold|(Deluxe|Limited|Special) Edition|Test Pressing|White Label|Promo|Mispress|Compilation|Numbered|\d+(\.\d+)?\s*(g|gr|grams?)|\d+\s*["×x].*)$/i;
 /** 说的是标芯、封套、贴纸或压片厂，里面的颜色不是胶色 */
 const NOT_DISC = /\b(labels?|\w*sleeves?|\w*covers?|jackets?|stickers?|obi|inserts?|inners?|logos?|text|print(ed|ing)?|fonts?|lettering|poster|booklet|pressing plant|pressed (at|by)|GmbH|Records Press\w*|rim|boxed|back|borders?|titles?|artwork|stereo|mono|letters|barcode|frame|number|injection|top bar|award|seal|boxes|liner notes|foil|slipcase|spine|360 sound|\d-?eye|deep groove)\b/i;
+/** 同上，不过写明了 vinyl、花纹或透光的，说的还是唱片（White Vinyl / Target Exclusive） */
+const NOT_DISC_EITHER = /^(?!.*\b(vinyls?|wax|marbled?|splatter|swirl|translucent|transparent|clear)\b)(.*\b(lbls?|targets?|backgrounds?|inscriptions?|fronts?|rear|tm|outlines?|tongue|banner|stem|stamp(s|ed)?|textured|press kit|mastering|misprint|parlophone|capitol|asylum|cbs|emi|columbia|for .* sale only)\b|[\w ]*\w (gatefold|box|circle|ring|dot|bag)$)|\bshrink\b/i;
 const sec = (d: string) => { const s = d ? d.split(/[:.]/).reduce((s, x) => s * 60 + Number(x), 0) : 0; return s > 0 ? s : 210; };
 /** 位置 A1、B、AA2 → 面；套装里 CD、DVD 的曲目不算 */
 const sideOf = (p: string) => { const m = /^([A-Z]{1,2})(?=\d|$|[.\-])/i.exec(p)?.[1]?.toUpperCase(); return m === 'CD' ? undefined : m; };
