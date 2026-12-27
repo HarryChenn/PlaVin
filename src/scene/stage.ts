@@ -205,15 +205,19 @@ export class Stage {
   pause() { const d = this.deck; if (this.T < 3 || d.atRest) this.stopAuto(); else if (!d.cueUp || d.job) { this.stopAuto(); d.setCue(true); } }
   /** 这个视频放不了；要另外说一句的就把话给回来 */
   onFail?: (id: string) => string | undefined;
+  /** 这首不用它的视频了：放不了，或者等不到、听的人要先听试听（tired） */
+  private noVideo(id: string, wanted: boolean, tired = false) {
+    const a = this.audio, d = this.deck, i = a.ahead(d), t = this.songs[i], mine = t?.video?.id === id; for (const x of this.pressing?.sides.flatMap(s => s.tracks) ?? []) if (x.video?.id === id) x.video = x.audioDuration = undefined; const note = tired ? undefined : this.onFail?.(id); a.relay(); if (!mine || !wanted || !d.groove) return note ? this.say(note, 6) : this.emit();
+    // 正要放它，才发现放不了：回到开头放试听；连试听都没有，往下由 mute 说清楚再去下一首
+    const r = radiusFor(d.groove, i, 0); if (t.audioUrl) { this.told = this.spotKey(i); this.say(tired ? L('这首先放 30 秒试听', 'Playing the 30-second preview of this one') : L('这首的视频放不了，换成 30 秒试听', 'That video is not available. Playing the 30-second preview.'), 4.5); } if (note) this.say(note, 6); if (d.job) d.job.r = r; else { d.armR = r; a.anchor(i, 0); } this.emit();
+  }
+  /** 视频一直不开始：这首先听试听，下一首照样放整首 */
+  spare() { const t = this.songs[this.audio.ahead(this.deck)]; if (t?.video && t.audioUrl) this.noVideo(t.video.id, true, true); }
   /** 在 box 里开放整首的小窗；给空的就关掉 */
   setTube(box: HTMLElement | null) {
     const now = box && this.wish ? this.offered : -1, over = this.audio.over === now, from = now < 0 ? 0 : this.audio.resume(now); if (box) this.wish = false; this.audio.tube?.dispose(); this.audio.lead = false;
     this.audio.tube = box ? new Tube(box, {
-      fail: (id, wanted) => {
-        const a = this.audio, d = this.deck, i = a.ahead(d), t = this.songs[i], mine = t?.video?.id === id; for (const x of this.pressing?.sides.flatMap(s => s.tracks) ?? []) if (x.video?.id === id) x.video = x.audioDuration = undefined; const note = this.onFail?.(id); a.relay(); if (!mine || !wanted || !d.groove) return note ? this.say(note, 6) : this.emit();
-        // 正要放它，才发现放不了：回到开头放试听；连试听都没有，往下由 mute 说清楚再去下一首
-        const r = radiusFor(d.groove, i, 0); if (t.audioUrl) { this.told = this.spotKey(i); this.say(L('这首的视频放不了，换成 30 秒试听', 'That video is not available. Playing the 30-second preview.'), 4.5); } if (note) this.say(note, 6); if (d.job) d.job.r = r; else { d.armR = r; a.anchor(i, 0); } this.emit();
-      },
+      fail: (id, wanted) => this.noVideo(id, wanted),
       dead: () => { this.setTube(null); this.setOffer(false); this.say(L('连不上 YouTube，先放 30 秒试听', 'Could not reach YouTube, using 30-second previews')); },
       paused: () => this.deck.setCue(true),
       // 在小窗里按了播放：视频不停，唱臂自己赶过去
