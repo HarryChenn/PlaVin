@@ -18,6 +18,7 @@ import { getLang, L, tr, useLang } from '../i18n';
 import { fmt } from '../audio/groove';
 import { DiscIcon, errText, IconBtn, Nav, packName, place, rpmText, Sleeve, Token, useOnline } from './bits';
 import { settle } from './trail';
+import { Others } from './Others';
 import { useTitle } from './media';
 import { prime } from '../audio/prime';
 import { consent } from '../audio/tube';
@@ -115,5 +116,5 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
         {same.length > 1 && <ul className="prints" aria-label={L('这种胶色的各个版本', 'Pressings in this color')}>{same.filter((p, i) => full || i < MORE || p.id === picked?.id).map(p => <li key={p.id}><button aria-pressed={picked?.id === p.id} onClick={() => choose(p.id)} {...peek(p.id)}><b>{p.year || '—'}</b><span>{countryName(p.country)}</span><span>{p.label} <em>{p.catno}</em></span><i>{detail(p).slice(0, 3).join(L('，', ', '))}</i></button></li>)}</ul>}
         {same.length > MORE && !full && <button className="text rest" onClick={() => setFull(true)}>{L(`全部 ${same.length} 个`, `Show all ${same.length}`)}</button>}
         {!busy && src === 'discogs' && <div className="fine"><Token onChange={() => setAgain(n => n + 1)} /></div>}</div>}
-      </section></div></main>;
+      </section></div>{!busy && <Others a={a} label={a.pressings[0]?.label.split(', ')[0] ?? ''} />}</main>;
 }

@@ -44,7 +44,7 @@ export async function findDeep(q: string, max = 160, put?: (l: Entry[]) => void)
   return out.slice(0, max);
 }
 /** 一位艺人的全部唱片，热门的在前。名单按艺人排：先从索引里找到他的一张，再顺着往两头读，就是他名下的全部；和别人合写的散在别处，从索引里挑 */
-export async function deepBy(name: string, put?: (l: Entry[]) => void): Promise<Entry[]> {
+export async function deepBy(name: string, put?: (l: Entry[]) => void, /** 有这么多张就够了，不用找全 */ enough = Infinity): Promise<Entry[]> {
   const n = fold(name), words = wordsOf(n), m = words.length ? await deepMeta() : undefined; if (!m) return [];
   const lists = await Promise.all(words.map(w => hits(m, w))), full = lists.filter(l => !l.part), use = [...full.length ? full : lists].sort((a, b) => a.at.size - b.at.size), found: [number, number][] = [];
   // 每个词都整个落在艺人名里的；太常见的词名单不全，取到名字以后再核对
@@ -56,7 +56,7 @@ export async function deepBy(name: string, put?: (l: Entry[]) => void): Promise<
     if (isBy(e.a, name) || rare && words.some(w => !a.includes(w))) { got.add(e); out.push(e); }
   };
   const some = async (from: number, to: number) => { const part = found.slice(from, to), l = await Promise.all(part.map(([i]) => row(m, i))); part.forEach(([i], j) => { const at = Math.floor(i / m.per); asked.add(at); if (l[j]) { const k = fold(l[j].a.artist); if (home < 0 && k === n) home = at; else if (near < 0 && k.startsWith(n + ' ')) near = at; } add(l[j]); }); if (to < found.length) put?.([...out]); };
-  await some(0, 24); await some(24, 48);
+  await some(0, 24); if (out.length >= enough) return out; await some(24, 48); if (out.length >= enough) return out;
   if (home < 0) home = near; if (home >= 0) {
     const his = (e?: Entry) => !!e && `${fold(e.a.artist)} `.startsWith(n + ' '), mid = await rows(m, home), run = [...mid];
     for (let i = home, l = mid; i > 0 && home - i < 8 && his(l[0]);) { l = await rows(m, --i); run.unshift(...l); }
