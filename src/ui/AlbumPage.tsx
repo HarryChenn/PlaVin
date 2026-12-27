@@ -11,7 +11,7 @@ import type { Album, Pressing, Holo } from '../catalog/types';
 import { Head } from './Head';
 import { SHAPE } from '../catalog/shape';
 import { countryName } from '../catalog/country';
-import { detail, hueText, lookText } from '../catalog/terms';
+import { detail, hueText, lookText, makerText } from '../catalog/terms';
 import { credits, nobody } from '../catalog/words';
 import { calledOf } from '../catalog/nick';
 import { styleName } from '../catalog/styles';
@@ -120,7 +120,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
         {picked && <div className="pick"><a className="go" href={href} aria-label={play} title={play} onClick={() => prime()}><Play /></a><IconBtn label={kept ? L('取消收藏', 'Remove from collection') : L('收藏', 'Save')} on={kept} onClick={() => { toggleSaved(a, picked); setTick(n => n + 1); }}><Heart /></IconBtn><Follow href={href!} p={picked} a={a} /></div>}
         {cur && <div className="spec" ref={spec}><h2>{hueText(cur)}</h2>
           {cur.looks && cur.looks.length > 2 && <Hues p={cur} a={a} />}
-          <p>{[cur.year, countryName(cur.country)].filter(Boolean).map(x => `${x} · `)}{cur.label.split(', ').map((x, i) => <span key={i}>{i > 0 && ', '}<Maker name={x} /></span>)} {cur.catno}</p>
+          <p>{[cur.year, countryName(cur.country)].filter(Boolean).map(x => `${x} · `)}{cur.label ? cur.label.split(', ').map((x, i) => <span key={i}>{i > 0 && ', '}<Maker name={x} /></span>) : makerText(cur)} {cur.catno}</p>
           <p>{[discs > 1 && L(`${discs} 张`, `${discs} discs`), [`${cur.inch ?? cur.size}″`, ...bonus(cur)].join(' + '), cur.shape && L(...SHAPE[cur.shape]), L(`${speeds(cur)} 转`, `${speeds(cur)} rpm`), `${cur.weight} g`, packName(cur.packaging)].filter(Boolean).join(' · ')}</p>
           {parseFloat(cur.inch ?? '') > 12 && <p>{L('广播电台用的大盘，家用唱机放不下，按 12″ 显示。', 'Too big for a home turntable, so it is shown at 12″.')}</p>}
           {cur.sides.some(s => s.rpm) && <p>{L(`${perSide(cur, '面', '转')}。资料没写哪面是哪个，这里是估的。`, `Side ${perSide(cur, 'at', 'rpm')}. The listing does not say which side is which, so this is a guess.`)}</p>}
@@ -132,7 +132,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
         {err && <p className="note bad" role="alert">{err}<button className="text" onClick={() => setAgain(n => n + 1)}>{L('再试一次', 'Try again')}</button></p>}
         {!busy && !err && !rows.length && <p className="note">{a.pressings.length ? L('没有符合条件的版本。', 'No pressings match.') : a.source === 'musicbrainz' ? L('MusicBrainz 上还没有登记这张专辑的黑胶版本。', 'MusicBrainz lists no vinyl pressings for this album.') : L('这张专辑没有登记黑胶版本。', 'No vinyl pressings are listed for this album.')}</p>}
         <ul className="versions" ref={grid}>{a.guess !== 'none' && a.guess !== 'missed' && [...groups].map(([k, l]) => { const p = l.find(x => x.id === picked?.id) ?? l.find(x => x.id === a.star) ?? l[0], on = same === l, name = called(l, p); return <li key={k} data-id={p.id}><button aria-pressed={on} onClick={() => { choose(p.id); setFull(false); }} {...peek(p.id)}><DiscIcon pair p={p} a={a} size={72} /><span>{name}</span>{' '}<small>{l.length > 1 ? many(l.length) : p.year || <time aria-hidden="true">—</time>}</small></button></li>; })}</ul>
-        {same.length > 1 && <ul className="prints" aria-label={L('这种胶色的各个版本', 'Pressings in this color')}>{same.filter((p, i) => full || i < MORE || p.id === picked?.id).map(p => <li key={p.id}><button aria-pressed={picked?.id === p.id} onClick={() => choose(p.id)} {...peek(p.id)}><b>{p.year || '—'}</b><span>{countryName(p.country)}</span><span>{p.label} <em>{p.catno}</em></span><i>{detail(p).slice(0, 3).join(L('，', ', '))}</i></button></li>)}</ul>}
+        {same.length > 1 && <ul className="prints" aria-label={L('这种胶色的各个版本', 'Pressings in this color')}>{same.filter((p, i) => full || i < MORE || p.id === picked?.id).map(p => <li key={p.id}><button aria-pressed={picked?.id === p.id} onClick={() => choose(p.id)} {...peek(p.id)}><b>{p.year || '—'}</b><span>{countryName(p.country)}</span><span>{makerText(p)} <em>{p.catno}</em></span><i>{detail(p).slice(0, 3).join(L('，', ', '))}</i></button></li>)}</ul>}
         {same.length > MORE && !full && <button className="text rest" onClick={() => setFull(true)}>{L(`全部 ${same.length} 个`, `Show all ${same.length}`)}</button>}
         {!busy && src === 'discogs' && <div className="fine"><Token onChange={() => setAgain(n => n + 1)} /></div>}</div>}
       </section></div>{!busy && <Others a={a} label={a.pressings[0]?.label.split(', ')[0] ?? ''} />}</main>;

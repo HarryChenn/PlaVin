@@ -91,6 +91,8 @@ export interface Pressing {
   /** 一套里几张碟大小或转速不同时（LP 附带一张 7 寸），每张一个；size 是最大那张的 */
   plates?: Plate[];
   packaging: Packaging;
+  /** 没有厂牌的（label 是空的）：self 是自己发行，none 是资料写明没有 */
+  indie?: 'self' | 'none';
   inner: InnerSleeve;
   /** 45 转大孔 */
   largeHole?: boolean;

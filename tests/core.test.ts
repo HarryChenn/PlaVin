@@ -81,7 +81,7 @@ describe('唱机', () => {
 });
 
 import { toPressing, toSides } from '../src/catalog/musicbrainz';
-import { discogsSides, fromFormat } from '../src/catalog/discogs';
+import { discogsSides, fromFormat, sec } from '../src/catalog/discogs';
 import { matchFiles } from '../src/catalog/localAudio';
 import { PULL, reach, ritualPose, unease } from '../src/scene/ritual';
 describe('外部数据转换', () => {
@@ -109,6 +109,7 @@ describe('外部数据转换', () => {
     const old = (f: string) => { const p = fromFormat({ ...b, country: 'US' }, f + ', Shellac', ''); return [p.rpm, p.spin]; }; expect([old('10", 80 RPM'), old('82 RPM, 12", Single Sided'), old('10"'), old('7", 45 RPM'), old('10", 33 ⅓ RPM'), old('12", 33 ⅓ RPM, 78 RPM')]).toEqual([[78, 80], [78, 82], [78, undefined], [45, undefined], [33, undefined], [78, undefined]]); expect(fromFormat({ ...b, country: 'US' }, '10", 80 RPM', '').spin).toBeUndefined();
     expect(fromFormat({ ...b, country: 'Japan' }, '7", 45 RPM, Single', '').largeHole).toBe(true);
     const e = (position: string, title: string, type_ = 'track', sub_tracks?: never) => ({ position, title, type_, duration: '1:00', sub_tracks }); expect(discogsSides([e('A1', 'a'), e('B', 'b'), e('CD1-1', 'a'), e('1', 'x')]).map(s => s.name + s.tracks.length)).toEqual(['A1', 'B1']);
+    expect(['7:16', '423', '2:323', '04:30:040', ':04:57', '3:141592', '1:02:11', '62:05', '', ':'].map(sec)).toEqual([436, 263, 152, 270, 297, 194, 3731, 3725, 210, 210]);
     // 面号的各种写法：一套几张各自从 A 数起、写明哪张碟、罗马数字、空格、双槽、空着的那面
     const of = (s: string, discs = 1) => discogsSides(s.split(' ').map(p => e(p.replace(/_/g, ' '), p)), discs).map(x => x.name + x.tracks.length).join(' ');
     expect(of('A1 A2 B1 B2 B3 A1 A2 B1', 2)).toBe('A2 B3 C2 D1'); expect(of('A1 A2 B1 C1 D1 D2 C D', 3)).toBe('A2 B1 C1 D2 E1 F1'); expect(of('A1 B1 A2 B2', 2)).toBe('A2 B2'); expect(of('A B A B')).toBe('A2 B2');
@@ -139,6 +140,11 @@ import { codeOf, countryName } from '../src/catalog/country';
 import { pickPreviews } from '../src/catalog/apple';
 import { paletteFrom } from '../src/scene/art';
 describe('国家与试听', () => {
+  it('没有厂牌的不当成一家厂牌', () => {
+    const of = (label: string) => { const p = fromFormat({ id: '1', year: '', country: '', label, catno: '' }, 'LP'); return [p.label, p.indie, makerText(p)]; }; setLang('zh');
+    expect(of('Not On Label')).toEqual(['', 'none', '没有厂牌']); expect(of('Not on label (Machine Head (3))')).toEqual(['', 'none', '没有厂牌']); expect(of('Not On Label (Shadow Of Intent Self-released)')).toEqual(['', 'self', '自主发行']); expect(of('Columbia')).toEqual(['Columbia', undefined, 'Columbia']); expect(of('')).toEqual(['', undefined, '']);
+    expect(['Ivory Coast', 'Congo, Democratic Republic of the', 'Bosnia & Herzegovina', 'Zaire'].map(countryName)).toEqual(['科特迪瓦', '刚果（金）', '波黑', '扎伊尔']);
+  });
   it('国家名', () => { setLang('zh'); expect(['XE', 'JP', 'US', 'Japan', 'UK, Europe & US', 'USA & Canada', '日本', ''].map(countryName)).toEqual(['欧洲', '日本', '美国', '日本', '英国、欧洲、美国', '美国、加拿大', '日本', '']); });
   it('国名换代码：跳过停用的旧代码', () => expect(['Germany', 'UK', 'US', 'France', 'Russia', 'Vietnam', 'Yugoslavia', 'Europe', 'UK & Europe', 'Japan'].map(codeOf)).toEqual(['DE', 'GB', 'US', 'FR', 'RU', 'VN', undefined, undefined, 'GB', 'JP']));
   it('混音、现场和原版分得清：有一样的就用一样的，只有别的版本时标出来', () => {
@@ -165,6 +171,7 @@ describe('国家与试听', () => {
 });
 
 import { getLang, L, setLang, tr } from '../src/i18n';
+import { makerText } from '../src/catalog/terms';
 import { TURNTABLES } from '../src/scene/turntables';
 describe('双语与直接操作', () => {
   it('精选目录和机型的中文说明都有英文', () => {
