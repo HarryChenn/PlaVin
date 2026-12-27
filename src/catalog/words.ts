@@ -53,7 +53,7 @@ export function split(q: string): { name: string; years: Span[] } {
 /** 名字里写着这个数，或者就是那几年出的 */
 export const inYears = (years: Span[], key: string, year: string) => years.every(y => key.includes(y.word) || +year >= y.from && +year <= y.to);
 
-const JOINT = /(\s+(?:\/|featuring|feat\.?|ft\.?|with|vs\.?|presents|meets)\s+)/i, PAIR = /(\s*,\s+|\s+(?:&|\+|and)\s+(?!(?:the|his|her|their|friends|orchestra|band)\b))/i, full = (x: string) => /\S\s+\S|[^\x00-\u024f]/.test(x.trim().replace(/^the\s+/i, ''));
+const JOINT = /(\s+(?:\/|[-–‧•·∙●]|featuring|feat\.?|ft\.?|with|vs\.?|presents|meets)\s+)/i, PAIR = /(\s*,\s+|\s+(?:&|\+|and)\s+(?!(?:the|his|her|their|friends|orchestra|band)\b))/i, full = (x: string) => /\S\s+\S|[^\x00-\u024f]/.test(x.trim().replace(/^the\s+/i, ''));
 /** 署名里肯定分得开的几方。“&”和逗号可能就在乐队名里，不拆；等号两边是同一个人的两种写法，也不拆 */
 export const parties = (s: string): string[] => s.split(JOINT).filter((_, i) => i % 2 === 0);
 /** 合辑、佚名，不是一个人 */

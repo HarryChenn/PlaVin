@@ -98,6 +98,19 @@ describe('版本和曲目', () => {
     const { fromDump } = await import('../src/catalog/discogs'), v = ['1', '', '', '', '', '1||LP', '0', ''], go = (...at: string[]) => { const p = fromDump(v, at.map(x => [x, 'T' + x, '5:00', ''])); return [p.sides.map(s => s.tracks.length), !!p.assumed?.includes('分面')]; };
     expect(go('1', '2', '3', '1', '2')).toEqual([[3, 2], false]); expect(go('1', '2')).toEqual([[1, 1], false]); expect(go('1', '2', '3', '4')).toEqual([[2, 2], true]); expect(go('A1', 'A2', 'B1')).toEqual([[2, 1], false]);
   });
+  it('面号的各种写法：B 面里的几段、第几面.第几首、第几张加哪一面、第几首加哪一面；蓝光、磁带不算', async () => {
+    const { fromDump } = await import('../src/catalog/discogs'), go = (n: number, ...at: string[]) => fromDump(['1', '', '', '', '', `${n}||LP`, '0', ''], at.map(x => [x, 'T' + x, '5:00', ''])).sides.filter(s => s.tracks.length).map(s => s.name + s.tracks.length).join(' ');
+    expect(go(1, 'A1', 'A2', 'Ba', 'Bb', 'Bc')).toBe('A2 B3'); expect(go(1, 'A', 'Aa')).toBe('A1 AA1'); expect(go(1, 'Ba', 'Bb', 'Bc', 'Bd')).toBe('B4');
+    expect(go(1, '1.1', '1.2', '1.3', '2.1', '2.2')).toBe('A3 B2'); expect(go(2, '1-1', '1-2', '2-1', '2-2')).toBe('A1 B1 C1 D1'); expect(go(2, '1-1', '2-1', '2-2', '3-1', '4-1')).toBe('A1 B2 C1 D1');
+    expect(go(2, '1A1', '1A2', '1B1', '2A1', '2B1')).toBe('A2 B1 C1 D1'); expect(go(2, '1-A1', '1-B1', '2-C1', '2-D1')).toBe('A1 B1 C1 D1'); expect(go(1, '1A', '2A', '3A', '1B', '2B')).toBe('A3 B2'); expect(go(2, '1A', '1B', '2A', '2B')).toBe('A1 B1 C1 D1');
+    expect(go(1, 'LP-A1', 'LP-A2', 'LP-B1', 'CD-1', 'CD-2')).toBe('A2 B1'); expect(go(1, 'A1', 'B1', 'BD-1', 'MC-A1', 'BR1')).toBe('A1 B1');
+  });
+  it('小标题记在曲目上：组曲只管那几段，单写一行的翻了面就不算，除非接着数；“Side A”这类不要', async () => {
+    const { fromDump } = await import('../src/catalog/discogs'), go = (...l: [string, string][]) => fromDump(['1', '', '', '', '', '2||LP', '0', ''], l.map(([at, t]) => [at, t, '', ''])).sides.filter(s => s.tracks.length).map(s => s.tracks.map(t => t.head ?? '').join('|'));
+    expect(go(['', 'Symphonie Nr. 3'], ['>A1', '1. Allegro'], ['>B1', '2. Marcia'], ['B2', 'Egmont'])).toEqual(['Symphonie Nr. 3', 'Symphonie Nr. 3|']);
+    expect(go(['', 'Side A'], ['A1', 'x'], ['', 'Bonus Tracks:'], ['A2', 'y'], ['B1', 'z'])).toEqual(['|Bonus Tracks', '']); expect(go(['', 'Rubber Soul'], ['A1', 'x'], ['B1', 'y'], ['', 'Revolver'], ['C1', 'z'], ['D1', 'w'])).toEqual(['Rubber Soul', '', 'Revolver', '']);
+    expect(go(['', 'Symphony No. 5'], ['A1', '1. Allegro'], ['B1', '3. Scherzo'], ['B2', '4. Finale'])).toEqual(['Symphony No. 5', 'Symphony No. 5|Symphony No. 5']); expect(go(['', 'Medley'], ['>A1', 'Medley'], ['B1', 'y'])).toEqual(['', '']);
+  });
 });
 
 describe('格式说明的中文', () => {

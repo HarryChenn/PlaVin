@@ -60,12 +60,31 @@ const NOT_DISC = /\b(labels?|\w*sleeves?|\w*covers?|jackets?|stickers?|obi|inser
 /** 同上，不过写明了 vinyl、花纹或透光的，说的还是唱片（White Vinyl / Target Exclusive） */
 const NOT_DISC_EITHER = /^(?!.*\b(vinyls?|wax|marbled?|splatter|swirl|translucent|transparent|clear)\b)(.*\b(lbls?|targets?|backgrounds?|inscriptions?|fronts?|rear|tm|outlines?|tongue|banner|stem|stamp(s|ed)?|textured|press kit|mastering|misprint|parlophone|capitol|asylum|cbs|emi|columbia|for .* sale only)\b|[\w ]*\w (gatefold|box|circle|ring|dot|bag)$)|\bshrink\b/i;
 const sec = (d: string) => { const s = d ? d.split(/[:.]/).reduce((s, x) => s * 60 + Number(x), 0) : 0; return s > 0 ? s : 210; };
-/** 位置 A1、B、AA2 → 面；套装里 CD、DVD 的曲目不算 */
-const sideOf = (p: string) => { const m = /^([A-Z]{1,2})(?=\d|$|[.\-])/i.exec(p)?.[1]?.toUpperCase(); return m === 'CD' ? undefined : m; };
+/** 套装里 CD、DVD、蓝光、磁带的曲目，不算唱片上的 */
+const NOT_VINYL = /^(?:CD|cd|SACD|DVD|dvd|BD|BR|MC|MP|VHS|Blu|File|No)(?=\d|$|[ .\-])/;
+/** 位置 A1、B、AA2 → 面；Ba、Bb 是 B 面里的几段，单一个 Aa 是双 A 面 */
+const sideOf = (p: string, _?: number, all: string[] = []) => { /* 几十张的套装真有 BD 面，前面会有 BC */ if (NOT_VINYL.test(p) && !(/^[A-Z]{2}/.test(p) && all.some(x => x.startsWith(p[0] + String.fromCharCode(p.charCodeAt(1) - 1))))) return undefined; const m = /^([A-Z])([a-z])(?=(\d)|$|[.\-])/.exec(p); return m && (m[3] || m[1].toLowerCase() !== m[2] || all.includes(m[1] + 'b')) ? m[1] : /^([A-Z]{1,2})(?=\d|$|[.\-])/i.exec(p)?.[1]?.toUpperCase(); };
+/** 每首在哪一面。也有写成“1A1”“2-B3”（第几张、哪一面，每张都从 A 数起的接着往下排），或者“1A 2A 1B”（第几首、哪一面）的 */
+const sidesOf = (raw: string[]): (string | undefined)[] => {
+  const ps = raw.map(p => p.replace(/^LP(?=[ \d.\-])[-. ]*/i, '')), l = ps.map(p => /^(\d{1,2})[-. ]?([A-Z])(?![a-z])(.?)/.exec(p)), lp = l.filter((_, i) => !NOT_VINYL.test(ps[i])); if (!lp.length || lp.some(m => !m)) return ps.map(sideOf);
+  const disc = lp.some(m => m![3]) || !lp.some((m, i) => i && m![2] === lp[i - 1]![2]), keys = [...new Set(lp.map(m => m![1] + m![2]))], again = new Set(lp.map(m => m![2])).size < keys.length;
+  return l.map(m => !m ? undefined : disc && again ? nameOf(keys.indexOf(m[1] + m[2])) : m[2]);
+};
+/** 第几面叫什么：A…Z、AA、BB */
+const nameOf = (i: number) => String.fromCharCode(65 + i % 26).repeat(Math.floor(i / 26) + 1);
+/** 只说第几面、第几张的小标题，面号已经说了 */
+const PLAIN_HEAD = /^(?:(?:side|face|seite|lado|cara|disc|disk|disque|record|platte|lp|vinyl|cd|dvd)s?\b\s*(?:\w{1,3}|one|two|three|four|five|six)?|untitled|\P{L}*|\p{L})$/iu, headOf = (s: string) => { const t = s.trim().replace(/\s*:$/, ''); return PLAIN_HEAD.test(t) ? undefined : t; };
+/** 一段的后半截：“3. Scherzo”“III. Adagio” */
+const LATER = /^(?:[2-9]|1\d|i[vx]|v?i{2,3}|vi{0,3}|x)\s*[.:)]/i;
 export function discogsSides(list: Release['tracklist']): Side[] {
   // 组曲：小段有自己的位置就按小段，否则整组算一首
-  const flat = list.flatMap(x => x.type_ === 'index' ? (x.sub_tracks?.some(t => t.position) ? x.sub_tracks : [{ ...x, position: x.position || x.sub_tracks?.[0]?.position || '' }]) : x.type_ === 'track' ? [x] : []), lettered = flat.some(t => sideOf(t.position));
-  const m = new Map<string, Side>(); for (const t of flat) { const k = sideOf(t.position) ?? (lettered ? undefined : 'A'); if (!k) continue; if (!m.has(k)) m.set(k, { name: k, tracks: [] }); m.get(k)!.tracks.push({ id: `${t.position}-${t.title}`, title: t.title, duration: sec(t.duration), ...(t.duration ? {} : { assumed: true }), ...(t.artists?.length ? { by: t.artists.map((x, i, l) => (x.anv || bareName(x.name)) + (i < l.length - 1 ? x.join && x.join !== ',' ? ` ${x.join} ` : ', ' : '')).join('') } : {}) }); }
+  // 小标题管到哪：组曲是整组；单独写一行的，管到下一行小标题
+  interface Head { of?: string; group: boolean } let head: Head | undefined; const heads = new Map<Entry, Head | undefined>(), under = (t: Entry, h = head) => { heads.set(t, h); return t; };
+  const flat = list.flatMap(x => { if (x.type_ === 'heading') { head = { of: headOf(x.title), group: false }; return []; } if (x.type_ === 'track') return [under(x)]; if (x.type_ !== 'index') return []; const l = x.sub_tracks ?? []; if (!l.some(t => t.position)) return [under({ ...x, position: x.position || l[0]?.position || '' })]; const h = { of: l.length === 1 && l[0].title === x.title ? undefined : headOf(x.title), group: true }; head = undefined; return l.map(t => under(t, h)); }), at = sidesOf(flat.map(t => t.position)), lettered = at.some(Boolean);
+  let was = '', over: Head | undefined; const m = new Map<string, Side>(), had = new Set<Head>(); for (const [i, t] of flat.entries()) { const k = at[i] ?? (lettered ? undefined : 'A'); if (!k) continue; if (!m.has(k)) m.set(k, { name: k, tracks: [] });
+    // 单独写的一行，翻了面还算不算说不准：这一面从“3. Scherzo”接着数的才算
+    const h = heads.get(t); if (h && k !== was && !h.group && had.has(h)) over = LATER.test(t.title) ? undefined : h; if (h) had.add(h); was = k; const of = h === over ? undefined : h?.of;
+    m.get(k)!.tracks.push({ id: `${t.position}-${t.title}`, title: t.title, ...(of ? { head: of } : {}), duration: sec(t.duration), ...(t.duration ? {} : { assumed: true }), ...(t.artists?.length ? { by: t.artists.map((x, i, l) => (x.anv || bareName(x.name)) + (i < l.length - 1 ? x.join && x.join !== ',' ? ` ${x.join} ` : ', ' : '')).join('') } : {}) }); }
   const out = [...m.values()]; if (out.length % 2) out.push({ name: String.fromCharCode(65 + out.length), tracks: [] }); return out;
 }
 /** 格式里只写“红”，备注写明“透明红胶”的，按备注 */
@@ -84,9 +103,13 @@ export function fromDump(v: string[], list: string[][] = []): Pressing {
   for (const [at, title, duration, by] of list) { const e = (position: string): Entry => ({ position, title, duration, type_: position || !any ? 'track' : 'heading', ...(by ? { artists: [{ name: by }] } : {}) }), last = all.at(-1); if (at[0] === '>' && last) { last.type_ = 'index'; (last.sub_tracks ??= []).push(e(latin(at.slice(1)))); } else all.push(e(latin(at))); }
   let sides = discogsSides(all), guessed = false; const discs = Number(/^(\d+) ?×/.exec(p.notes ?? '')?.[1] ?? 1);
   // 只写了数字的：从 1 重新数起就是翻面了；两首一面一首；其余按时长分，标明是估的
-  if (sides.length && !all.some(t => sideOf(t.position) || t.sub_tracks?.some(x => sideOf(x.position)))) {
-    const ts = sides.flatMap(s => s.tracks), no = all.filter(t => t.type_ !== 'heading').map(t => parseInt(t.position) || 0), cut = no.length === ts.length ? no.flatMap((n, i) => i && n === 1 && no[i - 1] >= 1 ? [i] : []) : [];
-    if (cut.length || ts.length === 2) { const c = [0, ...(cut.length ? cut : [1]), ts.length]; sides = c.slice(1).map((e, i) => ({ name: String.fromCharCode(65 + i), tracks: ts.slice(c[i], e) })); if (sides.length % 2) sides.push({ name: String.fromCharCode(65 + sides.length), tracks: [] }); } else if (ts.length > 2) { sides = splitSides(ts, discs); guessed = true; }
+  const ps = all.flatMap(t => t.type_ === 'heading' ? [] : t.sub_tracks?.some(x => x.position) ? t.sub_tracks : [{ position: t.position || t.sub_tracks?.[0]?.position || '' }]).map(t => t.position);
+  if (sides.length && !sidesOf(ps).some(Boolean)) {
+    const ts = sides.flatMap(s => s.tracks), same = ps.length === ts.length, no = ps.map(p => parseInt(p) || 0), cut = same ? no.flatMap((n, i) => i && n === 1 && (no[i - 1] > 1 || ps[i] === ps[i - 1]) ? [i] : []) : [];
+    // “1.1 … 2.1”：前一个数比张数多，说的是第几面；不然是第几张，一张分两面
+    const pair = ps.map(p => /^(\d{1,2})[.-]\d{1,3}[a-z]?$/.exec(p)?.[1]), groups = [...new Set(pair)];
+    if (same && groups.length > 1 && !groups.includes(undefined)) { const each = groups.map(g => ts.filter((_, i) => pair[i] === g)); if (groups.length > discs) sides = each.map((tracks, i) => ({ name: nameOf(i), tracks })); else { sides = each.flatMap(l => splitSides(l, 1)).map((x, i) => ({ ...x, name: nameOf(i) })); guessed = true; } if (sides.length % 2) sides.push({ name: nameOf(sides.length), tracks: [] }); }
+    else if (cut.length || ts.length === 2) { const c = [0, ...(cut.length ? cut : [1]), ts.length]; sides = c.slice(1).map((e, i) => ({ name: String.fromCharCode(65 + i), tracks: ts.slice(c[i], e) })); if (sides.length % 2) sides.push({ name: String.fromCharCode(65 + sides.length), tracks: [] }); } else if (ts.length > 2) { sides = splitSides(ts, discs); guessed = true; }
   }
   sides = fitSides(sides, p.size); const see = withNotes(p, seeNotes(p.look, notes)); return { ...see, holo: findHolo(p, sides, notes), sides, ...(guessed ? { assumed: [...see.assumed ?? [], '分面'] } : {}) };
 }

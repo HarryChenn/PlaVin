@@ -34,6 +34,8 @@ export interface Track {
   title: string;
   /** 曲目真实时长（秒），决定沟槽宽度 */
   duration: number;
+  /** 属于哪一段：套装里的哪张专辑、哪首交响曲（资料里的小标题） */
+  head?: string;
   /** 合辑里这首是谁唱的 */
   by?: string;
   /** 试听是同一首歌的另一个版本（原版顶混音版、录音室版顶现场） */
