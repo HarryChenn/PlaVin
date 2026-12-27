@@ -14,12 +14,14 @@ export interface Fix { of: string; to: string; same: boolean; also: boolean; /**
 /** 手里有的几份名单 */
 export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]; old: Album[]; fix?: Fix }
 
-/** 打的是拼音就不用等整份名单：分片里没几张时马上去认，认出来先列 */
-export async function heard(text: string, rows: Entry[], deeper: (t: string) => Promise<Entry[]>): Promise<Fix | undefined> {
-  const to = rows.length > 12 ? '' : await sounded(text, rows.length > 0).catch(() => ''); return to ? { of: text, to, same: false, also: rows.length > 0, han: true, rows: await deeper(to) } : undefined;
+/** 按名字到分片里找，每到一批交给 put */
+type Deeper = (t: string, put?: (l: Entry[]) => void) => Promise<Entry[]>;
+/** 打的是拼音就不用等整份名单：分片里没几张时马上去认，认出来先列，到一批列一批 */
+export async function heard(text: string, rows: Entry[], deeper: Deeper, put: (f: Fix) => void): Promise<void> {
+  const to = rows.length > 12 ? '' : await sounded(text, rows.length > 0).catch(() => ''); if (!to) return; const show = (l: Entry[]) => { if (l.length) put({ of: text, to, same: false, also: rows.length > 0, han: true, rows: l }); }; show(await deeper(to, show));
 }
 /** 看看打的字是不是换个写法更对。rows 是照原样搜到的 */
-export async function mend(text: string, rows: Entry[], pk: Album[], deeper: (t: string) => Promise<Entry[]>): Promise<Fix | undefined> {
+export async function mend(text: string, rows: Entry[], pk: Album[], deeper: Deeper): Promise<Fix | undefined> {
   const near = joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), said = near || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
     // 拼错了又碰巧搜到几张冷门的（micheal jackson、madona）：没有艺人叫这个，改对了又正好是一位有名的，也列出来
     typo = near || said || hot.length > 3 || rows.filter(e => isBy(e.a, text)).length > 3 ? '' : spelled(state.list, text), to = near || said || (!found || state.list.slice(0, 6000).some(e => e.a.artist === typo) ? typo : ''), more = to ? await deeper(to) : [];
@@ -40,9 +42,9 @@ export async function searchAll(text: string, put: (f: Found) => void, live: () 
   const p: Piles = { pk: [], all: [], deep: [], more: [], old: [] }, meta = deepMeta(), tunes = findSongs(text).catch(() => []); let songs: Song[] = [], n = 0;
   const show = (done = false) => { if (!live()) return; const { list, guess } = merge(text, { ...p, all: state.list }); n = list.length; if (n || songs.length || done) put({ of: text, list, songs, fix: p.fix, guess, done }); };
   const rows = findDeep(text, undefined, l => { p.deep = keep(l); void tunes.then(() => show()); }).then(keep).catch(() => []), old = text.length > 1 ? oldRecords().then(l => { p.old = l; }, () => {}) : undefined;
-  const deeper = async (t: string) => keep(await findDeep(t).catch(() => []));
-  void rows.then(async l => { const f = await heard(text, l, deeper); if (f && !p.fix) { p.deep = l; p.fix = f; show(); } }).catch(() => {});
+  const deeper: Deeper = async (t, put) => keep(await findDeep(t, undefined, put && (l => put(keep(l)))).catch(() => [])); let sure = false;
+  void rows.then(l => heard(text, l, deeper, f => { if (!sure) { p.deep = l; p.fix = f; show(); } })).catch(() => {});
   [p.pk, songs] = await Promise.all([picks(), tunes]); show(); p.deep = await rows; show(); await Promise.all([loadAll(meta).catch(() => {}), old]); if (!live()) return;
-  p.fix = await mend(text, p.deep, p.pk, deeper).catch(() => p.fix); show(); if (n || !live() || text.length < 2 && !/[^\x00-\x7f]/.test(text)) return show(true);
+  p.fix = await mend(text, p.deep, p.pk, deeper).catch(() => p.fix); sure = true; show(); if (n || !live() || text.length < 2 && !/[^\x00-\x7f]/.test(text)) return show(true);
   await searchOnline(text, l => { p.more = l; show(); return live(); }, p.deep).catch(() => {}); show(true);
 }

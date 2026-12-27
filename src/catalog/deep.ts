@@ -35,6 +35,8 @@ export async function findDeep(q: string, max = 160, put?: (l: Entry[]) => void)
   // 头一批小一点，先有东西看；取多少还是每 24 张看一次
   for (let k = 0, end = 12; k < found.length && (k === 12 || out.length < max && asked.size < 36); k = end, end = k === 12 ? 24 : k + 24) {
     const some = found.slice(k, end); some.forEach(([i]) => asked.add(Math.floor(i / m.per)));
+    // 下一批和这一批一起上路，不用等这一批看完
+    if (asked.size < 36) for (const [i] of found.slice(end, end === 12 ? 24 : end + 24)) void row(m, i).catch(() => {});
     for (const [k, e] of (await Promise.all(some.map(([i]) => row(m, i)))).entries()) { if (!e) continue; const doubt = words.filter((_, w) => !lists[w].at.has(some[k][0])); if (years.length && !inYears(years, e.key ||= fold(`${e.a.artist} ${e.a.title}`), e.a.year)) continue; if (doubt.length) { const have = wordsOf(e.key ||= fold(`${e.a.artist} ${e.a.title}`)); if (!doubt.every(w => have.some(h => h === w || loose(w) && h.startsWith(w)))) continue; } out.push(e); }
     if (out.length && end < found.length) put?.(out.slice(0, max));
   }

@@ -49,7 +49,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
   const known = async (id: number) => {
     // 歌曲排在唱片上面，两样都有了才一起露出来，免得把正在看的往下推
     const songs = by ? Promise.resolve([]) : findSongs(text).catch(() => []), show = async (part: Entry[]) => { const l = await songs; if (id !== run.current) return; setTunes({ of: text, l }); if (part.length) setDeep(part); };
-    const rows = await deeper(text, l => void show(l)); await show(rows); if (!by) void heard(text, rows, t => deeper(t)).then(f => { if (f && id === run.current) setFix(o => o?.of === text ? o : f); }, () => {}); await loadAll(deepMeta()); if (id !== run.current || by) return rows; const f = await mend(text, rows, pk, t => deeper(t)); if (id === run.current) setFix(f); return rows;
+    const rows = await deeper(text, l => void show(l)); await show(rows); let sure = false; if (!by) void heard(text, rows, deeper, f => { if (!sure && id === run.current) setFix(f); }).catch(() => {}); await loadAll(deepMeta()); if (id !== run.current || by) return rows; const f = await mend(text, rows, pk, deeper); sure = true; if (id === run.current) setFix(f); return rows;
   };
   const online = async () => { clearTimeout(timer.current); const id = ++run.current; if (text.length < 2 && !/[^\x00-\x7f]/.test(text)) return; setNet('busy'); const rows = await known(id); if (id !== run.current) return; setDeep(rows);
     // 打的正好是一位艺人的名字，前面这些又没列完：把他其余的唱片接在后面
