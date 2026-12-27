@@ -22,7 +22,7 @@ export async function model(n: string, withAo = true): Promise<{ scene: THREE.Gr
 }
 
 /** 趁空闲先下载：房间、音响和选好的那台唱机，进唱机页时就在缓存里了 */
-export const fetchModels = (tt: string, room: string, tiles: string[]) => Promise.all([...['room-' + room, 'hifi', 'tt-' + tt].map(n => url(GLB, n + '.glb')), ...[`room-${room}-day`, 'hifi', 'tt-' + tt, ...[...new Set([...tiles, 'brush', 'walnut'])].concat(tt === 'slim' || tt === 'horn' ? ['felt'] : []).map(n => 'tex/' + n), `room-${room}-lamp`, `room-${room}-floor`].map(n => url(IMG, n + '.webp'))].map(u => fetch(u, { priority: 'low' } as RequestInit).then(r => r.blob()).catch(() => null)));
+export const fetchModels = (tt: string, room: string, tiles: string[]) => Promise.all([...['room-' + room, 'hifi', 'tt-' + tt].map(n => url(GLB, n + '.glb')), ...[`room-${room}-day`, 'hifi', 'tt-' + tt, ...[...new Set([...tiles, 'brush', 'walnut'])].concat(tt === 'slim' ? ['felt'] : tt === 'horn' ? ['felt', 'tiger'] : []).map(n => 'tex/' + n), `room-${room}-lamp`, `room-${room}-floor`].map(n => url(IMG, n + '.webp'))].map(u => fetch(u, { priority: 'low' } as RequestInit).then(r => r.blob()).catch(() => null)));
 
 export type Look = THREE.MeshPhysicalMaterialParameters & { /** 拉丝 */ brush?: boolean; /** 厚玻璃板：底面多高、多厚。侧边看进去发绿，上下两道抛光边发亮 */ slab?: [number, number] };
 function edge(m: THREE.Material, [y, h]: [number, number]) {

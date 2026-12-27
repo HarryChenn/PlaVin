@@ -5,11 +5,11 @@
 - 首页的“全部唱片”先列一份轻目录 `public/catalog/*.json`（按收藏人数排的七万多张，由 `tools/fetch-index.mjs` 生成，不手改）。搜索、版本、曲目来自 Discogs 每月公开的整份数据（CC0，出过黑胶的 439 万张专辑、860 万个版本）：`tools/dump/get.sh` 下载 → `tools/dump/*.go` 提取切片 → `tools/pack-find.mjs` 做索引 → `tools/pack-songs.mjs` 做曲名索引，放在 `public/find/`（加上曲名索引 951 MB，不进代码分支；整个网站 981 MB，上限 1 GB）。打成的包切段放在 `data` 分支（只放数据），地址写在 `tools/find.json`，构建时 `tools/get-find.mjs` 取来。整首的 YouTube 视频也配在这份数据里（`tools/dump/videos.go`，改规则先过 `go test tools/dump/*.go`；只改这个就用 `tools/pack-videos.mjs` 打补丁包，不重推整包）。改了 `src/catalog/words.ts` 的切词规则要重新打包。Discogs 的接口都要 token；GitHub Actions 下不了 `data.discogs.com`（对方拒绝），别绕。
 - `public/catalog/han.json`（中文艺人名和专辑名，拼音搜索用）由 `tools/han.mjs` 从 `public/find` 生成，不手改；换了新一期数据要重跑。
 - “整首”一类的名单 `public/catalog/old.json` 由 `tools/fetch-old.mjs` 生成，不手改：只收 1925 年中以前、年份靠得住的 78 转（美国公有领域）；录音和标芯照片运行时向 Internet Archive 取，不进仓库。
-- 不引入有版权的录音、封面或真实品牌唱机商标到仓库。首页精选用真实唱片：`src/catalog/picks.json` 只存 Discogs 的目录资料，由 `tools/fetch-picks.mjs` 生成；封面和试听运行时向 Apple 取。资料没写的（时长、胶色）留空或标明，不编。`src/catalog/pinyin.json` 由 `tools/pinyin.py` 生成，不手改。
+- 不引入有版权的录音、封面、照片或厂家的标志图形到仓库。唱机用真实型号（用户 2026-12-27 要求），铭牌只用开源字体排字；README 和场景面板里写明商标归各自的所有者。首页精选用真实唱片：`src/catalog/picks.json` 只存 Discogs 的目录资料，由 `tools/fetch-picks.mjs` 生成；封面和试听运行时向 Apple 取。资料没写的（时长、胶色）留空或标明，不编。`src/catalog/pinyin.json` 由 `tools/pinyin.py` 生成，不手改。
 - 3D 单位 1 = 10 cm。位姿保持为进度的纯函数，不要在动画里累积状态。
 - 界面风格：白底、近黑文字、少边框、大封面；Geist + 思源黑体，Archivo 只用在封面和标芯上。朱红只标“正在播放”。
 - 操作直接落在 3D 物件上（拖封套、唱片、唱针，按唱机上的键），不做成一排文字按钮；必须有的按钮用图标（lucide）加 aria-label。
 - 这是模拟器，不加刷子、灰尘、针压、品相、调时间这类琐碎环节。
 - 用户 2026-12-25 要求：不要停，自己找要优化的地方循环着做；额度用完由“每 5 小时接着优化”这个定时任务叫醒。待办清单在 `docs/ROADMAP.md` 的“正在做”，做完就自己截图挑毛病、补新的。
 - 中文字体 `src/ui/sc.css`、`src/ui/sc-*.woff2` 由 `tools/font.py` 生成（`pip install fonttools brotli`），不手改；界面添了不少新字要重跑，`tests/font.test.ts` 会提醒。
-- 房间和唱机的模型用 Blender（`pip install bpy`）脚本生成：`tools/models/*.py` → `src/models/`，不手改产物。房间有四套（`src/scene/rooms.ts`，`THEME=` 选哪套），一套固定配一台唱机（`deck`；造型参照现实的经典款式，牌子虚构），78 转另有留声机；烤好用 `sh tools/models/rooms.sh 目录` 搬进去。
+- 房间和唱机的模型用 Blender（`pip install bpy`）脚本生成：`tools/models/*.py` → `src/models/`，不手改产物。房间有四套（`src/scene/rooms.ts`，`THEME=` 选哪套），唱机是场景自带的（`deck`）：原木 Rega Planar 3、胡桃 Thorens TD 124 II + SME 3009、纯白 B&O Beogram 4000、深夜 Technics SL-1210MK2；放不了 78 转的场景换 Victor V 留声机。界面上只选场景，不提换唱机；造型和操作都对着实物来；烤好用 `sh tools/models/rooms.sh 目录` 搬进去。

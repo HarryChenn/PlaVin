@@ -45,9 +45,15 @@ def staves(h, w, seed, cols, widths, archs, rings, pores=1.0, gap=.72, bend=1.0,
         b = board(y1 - y0, w, seed + 40 * (i + 1), *cols, rings=rings * widths[i], arch=archs[i], pores=pores, bend=bend, core=core); b = np.roll(b, int(R.random() * w), 1); b = b * (.95 + .10 * R.random()) * (1 + (R.random() - .5) * np.array([.02, 0, -.05])); b[0] *= gap; b[-1] *= (1 + gap) / 2; a[y0:y1] = b
     return a
 
-which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'cloth', 'wool', 'felt', 'rug', 'leaf', 'art', 'halves', 'plaster', 'concrete', 'brush']
+which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'tiger', 'cloth', 'wool', 'felt', 'rug', 'leaf', 'art', 'halves', 'plaster', 'concrete', 'brush']
 if 'oak' in which: save('oak', staves(1024, 2048, 11, ('#dccbb0', '#cbb594', '#957757'), [13, 17, 12], [0, .26, 0], 1.5, pores=.62, gap=.86), 88)
 if 'walnut' in which: save('walnut', staves(1024, 2048, 47, ('#8d6246', '#5f3d29', '#2a1912'), [1], [.085], 50, pores=.8, gap=1, bend=.3, core=.03), 88)
+if 'tiger' in which:
+    # 四开橡木：深色导管细线，上面斜着爬过一片片发亮的髓斑，老留声机都用它
+    H, W = 768, 1536; a = np.concatenate([board(H // 2, W, 300 + i * 9, '#b9854a', '#8f5c2b', '#33190a', rings=15 + i * 3, pores=1.25, bend=.35) * (1 - .05 * i) for i in range(2)])
+    y, x = np.mgrid[0:H, 0:W]; sway = noise(H, W, 34, 60, 310) * 9; pick = lambda m, k: map_coordinates(m, [(y + k * x * H / W + sway) % H, x], order=1, mode='grid-wrap')
+    f = smooth(pick(noise(H, W, 2.6, 19, 311), 1), .75, 1.5) * smooth(noise(H, W, 40, 70, 312), -.7, .5); f = np.maximum(f, .7 * smooth(pick(noise(H, W, 1.6, 11, 313), 1), 1.35, 2.1)); edge = np.clip(gaussian_filter(f, 2.2, mode='wrap') - f, 0, 1)
+    a = mix(a, hexc('#d9a865'), .62 * f) * (1 - .30 * edge[..., None]); save('tiger', a, 86)
 if 'floor' in which:
     N, K = 2048, 8; a = np.zeros((N, N, 3)); ph = N // K; g = np.ones((N, N)); R = rs(5)
     for i in range(K):

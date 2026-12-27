@@ -65,8 +65,8 @@ export class Stage {
 
   private spec: TurntableSpec; private dark = 0; private darkGoal = 0; 
   private tune() { const s = this.spec, d = this.deck; d.up = s.up; d.brake = s.down; d.autoReturn = s.autoReturn; d.autoStart = s.autoPlay; if (!s.speeds.includes(d.speed)) d.speed = s.speeds[0]; }
-  /** 一套桌面配一台唱机；78 转的老唱片另搬一台留声机来 */
-  fitting(rpm: Rpm, room = this.place): TurntableSpec { return turntable(rpm === 78 ? 'horn' : room.deck); }
+  /** 唱机跟着场景走；它放不了的转速，另搬一台留声机来 */
+  fitting(rpm: Rpm, room = this.place): TurntableSpec { const own = turntable(room.deck); return own.speeds.includes(rpm) ? own : turntable('horn'); }
   private get fits() { return this.spec.speeds.includes(this.pressing!.rpm); }
   /** 下载一台唱机，先不摆出来 */
   private async bring(s: TurntableSpec): Promise<TurntableRig> { const rig = buildTurntable(s); try { await rig.ready; await Promise.race([laid(), wait(6000)]); return rig; } catch (e) { disposeTree(rig.root); throw e; } }
@@ -263,6 +263,8 @@ export class Stage {
     const d = this.deck; if (this.spec.autoPlay && this.T >= 3 && d.groove && this.fits) { if (d.motor) { this.stopAuto(); this.cont = false; this.audio.click(); this.rig.press('start'); d.goHome(); return; } if (d.atRest) { this.cueTrack(0); return; } }
     this.toggleMotor();
   }
+  /** 没有转速键的：换上哪张，皮带就挪到哪一格 */
+  private shiftBelt() { const r = this.pressing?.rpm; if (!this.spec.belt || !r || this.T < 2.98 || this.deck.speed === r || !this.fits) return; this.setSpeed(r); this.say(L(`皮带挪到 ${rpmText(r)} 转那一格了`, `Moved the belt to the ${rpmText(r)} step`)); }
   setSpeed(s: Rpm) { if (!this.spec.speeds.includes(s)) { this.say(L(`这台唱机没有 ${rpmText(s)} 转`, `This turntable has no ${rpmText(s)} rpm`)); return; } this.unlock(); this.audio.click(); this.rig.press(`rpm${s}`); this.deck.speed = s; }
   toggleCue() { this.unlock(); if (!this.deck.setCue(!this.deck.cueUp)) this.say(L('唱臂还没到唱片上方', 'The arm is not over the record yet')); }
   park() { this.deck.park(); }
@@ -364,14 +366,17 @@ export class Stage {
     this.ctl.enabled = !id; if (!id) { this.empty = [e.clientX, e.clientY]; return; }
     this.r.domElement.setPointerCapture(e.pointerId); this.r.domElement.style.cursor = 'grabbing'; this.drag = { id, x: e.clientX, y: e.clientY, T: this.T, yaw: this.yaw, pitch: this.pitchA, moved: false, dp: this.audio.volume, gate: this.gate, off: 0, base: 0, a0: 0, dir: 1, sx: this.shift.x, sy: this.shift.y, px: e.clientX, py: e.clientY, cx: this.cam.position.x };
     if (id === 'arm') { this.stopAuto(); this.drag.off = this.deck.armR - (this.armPoint(e) ?? this.deck.armR); this.deck.grab(); }
-    if (id === 'spin') this.drag.a0 = this.platterAngle(e) ?? 0; this.rig.hold(/^(start|rpm|cue|power)/.test(id) ? id : '');
+    if (id === 'spin') this.drag.a0 = this.platterAngle(e) ?? 0; this.rig.hold(/^(start|off|rpm|cue|power)/.test(id) ? id : ''); /* 四向板的左右：按住就一直移 */ this.shove = id === 'cuein' ? -1 : id === 'cueout' ? 1 : 0; if (this.shove) { this.stopAuto(); this.cont = false; this.shoved = this.deck.armR; }
   };
+  private shove = 0; private shoved = 0;
+  /** 四向板的左右松开了：只点了一下就挪一小步，挪到唱片外面就收回去 */
+  private endShove() { const k = this.shove, d = this.deck; this.shove = 0; this.audio.click(); if (Math.abs(d.armR - this.shoved) < 0.03) d.moveTo(Math.min(REST_R, Math.max(0.52, this.shoved + k * 0.05)), false); else if (d.armR > 1.78) d.goHome(); }
   private empty: [number, number] | null = null; private tapRoom = '';
   /** 手里东西那个深度上，一个像素是多少世界单位 */
   private wpp() { const c = this.cam, R = dimsOf(this.pressing!).far, v = new THREE.Vector3(0, HELD.y, HELD.z + (1.508 - R) * 2.6).sub(c.position); return 2 * v.dot(c.getWorldDirection(new THREE.Vector3())) * Math.tan(c.fov * Math.PI / 360) / c.zoom / this.el.clientHeight; }
   private onMove = (e: PointerEvent) => {
     if (this.empty && Math.hypot(e.clientX - this.empty[0], e.clientY - this.empty[1]) > 5) { this.tapDeck = false; this.tapRoom = ''; if (this.view !== 'free') this.setView('free'); }
-    const d = this.drag; if (!d) { if (e.pointerType === 'mouse' && !this.empty) { const id = this.pick(e), h = this.hot(id) ? id : ''; this.r.domElement.style.cursor = !h ? '' : /^(start|rpm|cue|power|store|mate|deck|lamp|shelf|wall)/.test(h) ? 'pointer' : 'grab'; this.setHover(h, e.clientX, e.clientY); } return; }
+    const d = this.drag; if (!d) { if (e.pointerType === 'mouse' && !this.empty) { const id = this.pick(e), h = this.hot(id) ? id : ''; this.r.domElement.style.cursor = !h ? '' : /^(start|off|rpm|cue|power|store|mate|deck|lamp|shelf|wall)/.test(h) ? 'pointer' : 'grab'; this.setHover(h, e.clientX, e.clientY); } return; }
     const H = Math.min(this.el.clientHeight, this.el.clientWidth), dx = (e.clientX - d.x) / H, dy = (e.clientY - d.y) / H;
     if (d.id === 'spin') { const a = this.platterAngle(e); if (a !== null) { const k = a - d.a0; this.deck.push(Math.atan2(Math.sin(k), Math.cos(k))); d.a0 = a; } d.moved = true; return; }
     if (!d.moved && Math.hypot(dx, dy) * H > 6) {
@@ -407,7 +412,7 @@ export class Stage {
   }
   private onUp = () => {
     // 触屏上手指离开才算点击，浏览器这时才放行声音
-    this.unlock(); const d = this.drag; this.drag = null; this.empty = null; this.rig.hold(''); if (this.tapRoom === 'lamp') this.toggleLamp(); else if (this.tapRoom === 'shelf') this.onShelf?.(); else if (this.tapRoom) { const x = this.wall.item(this.tapRoom); if (x) this.onWall?.(x); } this.tapRoom = ''; if (this.tapDeck) { this.tapDeck = false; this.stopAuto(); if (this.T < 2.5) this.goto(3); } this.ctl.enabled = this.view === 'free'; this.r.domElement.style.cursor = ''; if (!d) return; this.deck.touch(false);
+    this.unlock(); const d = this.drag; this.drag = null; this.empty = null; this.rig.hold(''); if (this.tapRoom === 'lamp') this.toggleLamp(); else if (this.tapRoom === 'shelf') this.onShelf?.(); else if (this.tapRoom) { const x = this.wall.item(this.tapRoom); if (x) this.onWall?.(x); } this.tapRoom = ''; if (this.tapDeck) { this.tapDeck = false; this.stopAuto(); if (this.T < 2.5) this.goto(3); } this.ctl.enabled = this.view === 'free'; this.r.domElement.style.cursor = ''; if (this.shove) { this.endShove(); return; } if (!d) return; this.deck.touch(false);
     if (this.deck.held) { if (d.moved) this.deck.release(); else { /* 光点一直是“下一步”：轮到唱臂时点一下也行，自己落到第一首，或者放完收回去 */ this.deck.held = false; const n = this.next(); if (n === 'arm' || n === 'lift') this.doNext(); else this.say(L('按住唱臂拖到唱片上，松手落针', 'Drag the arm over the record and let go')); } return; }
     if (d.id === 'spin') return;
     if (d.moved) {
@@ -420,7 +425,7 @@ export class Stage {
     if (this.onDot(d.x, d.y)) { this.doNext(); return; }
     if (d.id === 'vol' || (this.deck.down && d.id === 'disc')) return; this.stopAuto(); const T = this.T;
     if (d.id === 'sleeve' || d.id === 'edge') this.goto(1); else if (d.id === 'gate') this.toggleGate(); else if (d.id === 'inner') this.goto(T < 0.5 ? 1 : 2); else if (d.id === 'disc') void this.turnOver(); else if (d.id === 'store') void this.putAway(); else if (d.id.startsWith('mate')) void this.swap(+d.id.slice(4));
-    else if (d.id === 'start') this.pressStart(); else if (d.id.startsWith('rpm')) { this.setSpeed(Number(d.id.slice(3)) as Rpm); /* 旋钮从 OFF 拧到哪一档，就开始转 */ if (this.spec.start === 'turn') this.power = this.deck.motor = true; } else if (d.id === 'cue') this.toggleCue(); else if (d.id === 'power') { this.power = !this.power; if (!this.power) this.deck.motor = false; this.audio.click(); }
+    else if (d.id === 'start') { /* 另有停止键的，开始键只管开始 */ if (this.spec.at.off && this.deck.motor) { this.audio.click(); this.rig.press('start'); } else this.pressStart(); } else if (d.id === 'off') { this.audio.click(); this.rig.press('off'); this.cont = false; if (this.deck.motor || !this.deck.atRest) this.deck.goHome(); } else if (d.id === 'cueup' || d.id === 'cuedown') { this.audio.click(); this.rig.press(d.id); if (this.deck.cueUp !== (d.id === 'cueup')) this.toggleCue(); } else if (d.id.startsWith('rpm')) { this.setSpeed(Number(d.id.slice(3)) as Rpm); /* 旋钮从 OFF 拧到哪一档，就开始转 */ if (this.spec.start === 'turn') this.power = this.deck.motor = true; } else if (d.id === 'cue') this.toggleCue(); else if (d.id === 'power') { this.power = !this.power; if (!this.power) this.deck.motor = false; this.audio.click(); }
   };
   /** 点到提示的光点上了：光点一直是“下一步”，写着什么就做什么，不管底下压着的是唱片还是唱臂 */
   private onDot(x: number, y: number) { const n = this.next(); if (!n) return false; const b = this.el.getBoundingClientRect(), [u, v] = this.spotOf(n); return Math.hypot(x - b.left - u, y - b.top - v) < 40; }
@@ -503,6 +508,7 @@ export class Stage {
     if (this.drag?.id !== 'disc' || !this.drag.moved) this.shift.multiplyScalar(Math.exp(-dt * 6));
     const fd = this.flipGoal - this.flip; this.flip = Math.abs(fd) < 0.004 ? this.flipGoal : this.flip + Math.sign(fd) * Math.min(Math.abs(fd), Math.max(0.12, Math.min(3.4, Math.abs(fd) * 3.4)) * dt);
     this.gate += (this.gateGoal - this.gate) * (1 - Math.exp(-dt * 5)); if (this.drag?.id !== 'sleeve' || !this.drag.moved) { this.yaw += (this.yawGoal - this.yaw) * (1 - Math.exp(-dt * 7)); this.pitchA += (this.pitchGoal - this.pitchA) * (1 - Math.exp(-dt * 7)); }
+    this.shiftBelt(); if (this.shove) { const d = this.deck; d.cueUp = true; d.job = null; d.drag(d.armR + this.shove * dt * 0.3); if (d.motor) this.power = true; }
     for (let left = dt; left > 0; left -= 1 / 60) this.deck.step(Math.min(left, 1 / 60));
     this.held = this.calm ? this.heldGoal : Math.min(1, Math.max(0, this.held + (this.heldGoal ? dt / 0.75 : -dt / 0.5)));
     // 手指停着，镜头还在跟：手里的东西也要跟着手指
@@ -577,7 +583,7 @@ export class Stage {
     else if (this.view === 'room') {
       const { x, w, top } = this.wall.size, W = Math.max(w + 0.5, asp < 0.8 ? 5.6 : 12), lo = -1.1, H = Math.max(top, 4.4) + 0.3 - lo, h = this.span.y, free = Math.max(0.3, 1 - (2 * Math.abs(this.pad.y) + /* 上下给按钮留的地方；横着拿的手机，按钮都在角上，少留一点 */ (asp < 0.8 ? 150 : Math.min(235, Math.max(110, h * 0.31)))) / h), t17 = Math.tan(this.cam.fov * Math.PI / 360), need = Math.max(H / 2 / (t17 * free), W / 2 / (t17 * room)), d = Math.min(27, need), cy = lo + H / 2 - (this.pad.y > 8 ? 0 : asp < 0.8 ? 4 : 10) * 2 * t17 * d / h; /* 退到后墙还不够，就把镜头放广 */ zoom = Math.max(0.78, d / need); g.t.set(x, cy, -1.2); g.p.set(x, cy + d * 0.13, -1.2 + d);
     }
-    else { const pan = up * 0.7 * (1 - sm(this.T, 2.1, 2.7)) * (this.record?.position.x ?? 0), low = up * (1 - Math.min(1, Math.abs(this.pad.y) / (0.1 * this.span.y))), held = new THREE.Vector3(pan, HELD.y + 0.05, HELD.z), hp = new THREE.Vector3(pan, 3.7, HELD.z + 7.6 * Math.max(1, 1.55 / room * (0.6 + 0.4 * pair), tall)), hi = sm(room, 1.35, 2), /* 唱机矮，镜头也低一点 */ sit = 0.7 * (this.spec.top - 1.3), /* 竖屏：机身宽的那几台，镜头往右让、再退一点 */ broad = up * Math.max(0, this.spec.right - 2.7), /* 竖屏：唱机放低到曲名上面，机位也低一点，上半截让给墙上的收藏 */ drop = low * Math.min(0.2 * this.span.y, Math.max(0, this.span.y / 2 - 110 - 0.29 * this.span.x)) / this.span.y * 5.8 * wide, dt0 = new THREE.Vector3(0.5 - 1.15 * hi - 0.08 * up + 0.55 * broad, 0.95 + sit - 0.05 * hi + drop, 0.1), far = wide * (1 + 0.16 * hi + 0.2 * broad), dp = new THREE.Vector3(0.1 - 0.75 * hi + 0.32 * up + 0.55 * broad, 1 + sit + (4.5 - 0.7 * low) * far, 0.1 + (6.1 + 0.5 * low) * far); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k); }
+    else { const pan = up * 0.7 * (1 - sm(this.T, 2.1, 2.7)) * (this.record?.position.x ?? 0), low = up * (1 - Math.min(1, Math.abs(this.pad.y) / (0.1 * this.span.y))), held = new THREE.Vector3(pan, HELD.y + 0.05, HELD.z), hp = new THREE.Vector3(pan, 3.7, HELD.z + 7.6 * Math.max(1, 1.55 / room * (0.6 + 0.4 * pair), tall)), hi = sm(room, 1.35, 2), /* 唱机矮，镜头也低一点 */ sit = 0.7 * (this.spec.top - 1.3), /* 竖屏：机身宽的那几台，镜头往右让、再退一点 */ broad = up * Math.max(0, this.spec.right - 2.7), /* 留声机：退后抬高，把喇叭收进来 */ bell = this.spec.id === 'horn' ? 1 - 0.75 * up : 0, /* 竖屏：唱机放低到曲名上面，机位也低一点，上半截让给墙上的收藏 */ drop = low * Math.min(0.2 * this.span.y, Math.max(0, this.span.y / 2 - 110 - 0.29 * this.span.x)) / this.span.y * 5.8 * wide, dt0 = new THREE.Vector3(0.5 - 1.15 * hi - 0.08 * up + 0.55 * broad + (0.55 + 0.5 * hi) * bell, 0.95 + sit - 0.05 * hi + drop + 1.12 * bell, 0.1), far = wide * (1 + 0.16 * hi + 0.2 * broad + 0.42 * bell), dp = new THREE.Vector3(0.1 - 0.75 * hi + 0.32 * up + 0.55 * broad, 1 + sit + (4.5 - 0.7 * low) * far, 0.1 + (6.1 + 0.5 * low) * far); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k); }
     const e = this.camInit && !this.calm ? 1 - Math.exp(-dt * 3.2) : 1; this.camInit = true; this.cam.position.lerp(g.p, e); this.ctl.target.lerp(g.t, e); this.cam.lookAt(this.ctl.target);
     if (Math.abs(this.cam.zoom - zoom) > 1e-4) { this.cam.zoom += (zoom - this.cam.zoom) * e; this.cam.updateProjectionMatrix(); }
   }

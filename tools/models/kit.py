@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix, Quaternion
 
 P = lambda x, y, z: Vector((x, -z, y))
 """每张贴图铺多大（世界单位）：u 顺着木纹、v 横着"""
-SIZE = {'oak': (10, 5), 'floor': (15.2, 15.2), 'walnut': (9, 4.5), 'cloth': (2.6, 2.6), 'wool': (2.2, 2.2), 'brush': (3, 3), 'plaster': (14, 14)}
+SIZE = {'oak': (10, 5), 'floor': (15.2, 15.2), 'walnut': (9, 4.5), 'tiger': (6, 3), 'cloth': (2.6, 2.6), 'wool': (2.2, 2.2), 'brush': (3, 3), 'plaster': (14, 14)}
 AXES = {'x': 0, 'y': 1, 'z': 2}
 bag = []          # 做好的物体
 
@@ -189,10 +189,10 @@ def turned(pts, m, base=(0, 0, 0), axis=(0, 1, 0), n=64, b=.008, **k):
     return lathe(out, m, base, axis, n, group=k.pop('group', state['group']), angle=k.pop('angle', 50), **k)
 
 FONT = {}
-def text(t, x, y, z, size, m, face='top', align='CENTER', turn=0, path=None, space=1.0):
+def text(t, x, y, z, size, m, face='top', align='CENTER', turn=0, path=None, space=1.0, font='f'):
     """印上去的字：直接用字形做成薄片，凑多近都清楚"""
     c = bpy.data.curves.new('t', 'FONT'); c.body = t; c.size = size; c.align_x = align; c.align_y = 'CENTER'; c.resolution_u = 3; c.space_character = space
-    if path or FONT: c.font = FONT.get('f') or FONT.setdefault('f', bpy.data.fonts.load(path))
+    if path or FONT: c.font = FONT.get(font) or FONT.get('f') or FONT.setdefault('f', bpy.data.fonts.load(path))
     o = raw(c, 't'); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
     R = {'top': Matrix.Identity(4), 'front': Matrix.Rotation(math.pi / 2, 4, 'X'), 'back': Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')}[face]; me.transform(Matrix.Translation(P(x, y, z)) @ R @ Matrix.Rotation(math.radians(turn), 4, 'Z')); return add(me, 'text', m, None, state['group'], smooth=False)
 

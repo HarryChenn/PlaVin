@@ -49,14 +49,14 @@ The keyboard works too:
 
 ![Eight saved records on the wall above a turntable, amplifier and speakers](docs/wall.jpg)
 
-**Rooms and turntables.** Four rooms, each with its own turntable, all worked by their own switches and tonearms. Daylight follows your local time, except in Late night, where it is always evening.
+**Scenes.** Four scenes, each with its own turntable modeled on a real one and worked by its own switches, knobs and tonearm. Daylight follows your local time, except in Late night, where it is always evening.
 
 | Oak | Walnut | White | Late night |
 | :-: | :-: | :-: | :-: |
 | ![Oak](src/ui/rooms/oak.webp) | ![Walnut](src/ui/rooms/walnut.webp) | ![White](src/ui/rooms/white.webp) | ![Late night](src/ui/rooms/night.webp) |
-| Slim base, glass platter, straight arm | Walnut plinth, cast deck, rotary switch | Aluminium top, linear arm, one-touch automatic | Direct drive, strobe platter, S-shaped arm |
+| Rega Planar 3 | Thorens TD 124 II with an SME 3009 arm | B&O Beogram 4000 | Technics SL-1210MK2 |
 
-All four play 33⅓ and 45 rpm. For 78s, a gramophone takes the turntable's place.
+They work the way the real ones do. The Planar 3 has its switch under the front left corner and changes speed by moving the belt, which happens for you when you change records. The TD 124 starts when you turn its knob to a speed. The Beogram cues and drops its own arm when you press ON. The SL-1210 has START·STOP. The TD 124 also plays 78s; in the other scenes a Victor V gramophone takes over for those.
 
 **Also.** The interface is in Chinese and English, fits phones, and can be installed as an app. There are no accounts: your shelf, history and added audio stay on your device. You can share your shelf as a link.
 
@@ -114,7 +114,7 @@ It is built with TypeScript, React, Three.js and Vite, with no backend and no da
 
 - Record data comes from the monthly Discogs data release (CC0) and [MusicBrainz](https://musicbrainz.org/).
 - Covers load from Apple, the [Cover Art Archive](https://coverartarchive.org/) and Discogs when you open a page. Previews come from Apple, and full songs play in YouTube's own player. The repository contains no recordings and no real covers.
-- The turntables follow a few classic real-world layouts, but their names and badges are fictional and they are not products of any real brand. The audio equipment and rooms are original designs. The record in the pictures here is fictional.
+- The turntables were modeled from scratch using photos and published dimensions of the real ones, and the model names only say which one each is based on. Rega, Thorens, SME, Bang & Olufsen, Technics, Victor and other trademarks belong to their owners, who have no connection with this project. Badges are set in open-source typefaces (Besley and Jost), without the makers' logo artwork. The audio equipment and rooms are original designs. The record in the pictures here is fictional.
 - Licenses for the fonts, libraries and pinyin data are in [licenses.txt](https://harrychenn.github.io/Vinyl_Player_Simulator/licenses.txt) on the site.
 - This project is not affiliated with Discogs, MusicBrainz, Apple, YouTube or the Internet Archive.
 - The repository has no open-source license yet. If you want to use the code elsewhere, please open an issue and ask first.

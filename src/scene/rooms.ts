@@ -1,7 +1,7 @@
-import { L } from '../i18n';
+import { turntable } from './turntables';
 import type { Look } from './room';
 
-/** 房间和桌面的几套布置，一套配一台唱机。形体和光照在 `tools/models/room.py`（THEME=名字），这里是材质、桌上摆什么、镜头要绕开什么 */
+/** 几套场景，唱机是场景自带的。形体和光照在 `tools/models/room.py`（THEME=名字），这里是材质、桌上摆什么、镜头要绕开什么 */
 type Box = [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
 export interface RoomSpec {
   id: string; name: string; /** 这套桌面上摆的唱机 */ deck: string;
@@ -36,10 +36,5 @@ export const ROOMS: RoomSpec[] = [
 const KEY = 'vinyl-room';
 export const savedRoom = () => { let id: string | null = null; try { id = localStorage.getItem(KEY); } catch { /* 禁用存储 */ } return ROOMS.find(t => t.id === id) ?? ROOMS[0]; };
 export const saveRoom = (id: string) => { try { localStorage.setItem(KEY, id); } catch { /* 禁用存储 */ } };
-/** 选桌面时图底下的两行：叫什么、摆的是什么唱机 */
-export const roomSays = (r: RoomSpec) => ({
-  oak: L('薄底座，玻璃唱盘', 'Slim base, glass platter'),
-  walnut: L('胡桃木座，旋钮换挡', 'Walnut plinth, rotary switch'),
-  white: L('直线唱臂，一键全自动', 'Linear arm, one-touch auto'),
-  night: L('直驱唱机，总在晚上', 'Direct drive, always night'),
-})[r.id]!;
+/** 选场景时图底下的小字：这套里摆的唱机 */
+export const roomSays = (r: RoomSpec) => turntable(r.deck).name;

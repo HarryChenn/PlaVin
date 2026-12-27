@@ -1,18 +1,23 @@
-"""五台唱机：前四台各配一套桌面，留声机放 78 转。比例和布局照真实唱机的几种经典做法来，牌子和名字是虚构的。用法：python turntables.py 字体.ttf 输出目录 [机型…]；环境变量 RES 遮蔽图边长、SPP 采样
+"""五台唱机，照真实型号做，每套桌面配一台：Rega Planar 3（slim）、Thorens TD 124 MkII 装 SME 3009（idler）、Beogram 4000（radial）、Technics SL-1210MK2（direct），放 78 转的 Victor V 留声机（horn）。铭牌是用开源字体排的字，不是各家的标志图形。
+用法：python turntables.py 字体.ttf 输出目录 [机型…]；环境变量 RES 遮蔽图边长、SPP 采样、FONTS 放 serif.ttf（Besley 700）、round.ttf（Jost 400）、roundb.ttf（Jost 600）的目录
 每个能动的部件是一个节点（platter、arm、yoke、start、rpm33、cue、vol、power、crank…），网页按名字接上动作。唱臂在自己的坐标里做：原点是支点，x 指向唱头。"""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 
-FONT_FILE, OUT = sys.argv[1], sys.argv[2]; WHICH = sys.argv[3:] or ['slim', 'idler', 'radial', 'direct', 'horn']; RES = int(os.environ.get('RES', 512)); SPP = int(os.environ.get('SPP', 32))
+FONT_FILE, OUT = sys.argv[1], sys.argv[2]; WHICH = sys.argv[3:] or ['slim', 'idler', 'radial', 'direct', 'horn']; RES = int(os.environ.get('RES', 512)); SPP = int(os.environ.get('SPP', 32)); FONTS = os.environ.get('FONTS', '')
 # 和网页里同一套尺寸
 HALF, ARM_Y, PIVOT_DIST, ARM_LEN, BETA = .011, .2, 2.15, 2.3, .37
 def dims(top, deck):
     """盘面、台面离桌子多高：每台不一样，和 `src/scene/turntables.ts` 里的 top、deck 对得上"""
     global Y0, DECK, TOP; Y0, DECK, TOP = top, deck, top + HALF + ARM_Y
-dims(1.3, 1.14); PX, PZ = 1.75, -1.25; ang = lambda r: math.acos((PIVOT_DIST ** 2 + ARM_LEN ** 2 - r * r) / (2 * PIVOT_DIST * ARM_LEN)); BASE = math.atan2(-PZ, -PX); REST = BASE - ang(2.04)
+ang = lambda r: math.acos((PIVOT_DIST ** 2 + ARM_LEN ** 2 - r * r) / (2 * PIVOT_DIST * ARM_LEN))
+def pivot(x, z):
+    """唱臂支点在哪：每台不一样，离主轴都是 215 毫米。和 `src/scene/turntables.ts` 里的 pivot 对得上"""
+    global PX, PZ, BASE, REST; PX, PZ = x, z; BASE = math.atan2(-z, -x); REST = BASE - ang(2.04)
+dims(1.3, 1.14); pivot(1.75, -1.25)
 CB, SB = math.cos(BETA), math.sin(BETA); NX, NZ = ARM_LEN - .52 * CB, -.52 * SB
-NAMES = 'body body2 alu steel satin black gun rubber dark wood felt glass brass leather cream grille gold white red ink inkl accent lamp33 lamp45 lampP lampT enamel w1 w2 w3 w4'.split()
+NAMES = 'body body2 alu steel satin black gun rubber dark wood felt glass brass leather cream grille gold white red ink inkl accent lamp33 lamp45 lampP lampT enamel w1 w2 w3 w4 lime gloss seam'.split()
 
 # ---------- 唱臂 ----------
 def cartridge(kind, M):
@@ -68,9 +73,11 @@ def arm_base(M, y=None, disc='satin', ring='satin', r0=.45, ticks='ink'):
     a0 = REST; q = [(PX + math.cos(a0 + d) * .47, TOP - .052, PZ + math.sin(a0 + d) * .47) for d in (-.34, -.1, .16, .42, .62)]; tube(q, .011, M['steel'], 10, 6, **g())
     for d in (-.1, .42): rod((PX + math.cos(a0 + d) * .47, y + .02, PZ + math.sin(a0 + d) * .47), (PX + math.cos(a0 + d) * .47, TOP - .05, PZ + math.sin(a0 + d) * .47), .015, .015, M['steel'], 14, .003, **g()); turned([(0, 0), (.035, 0), (.035, .03), (0, .03)], M['satin'], (PX + math.cos(a0 + d) * .47, y, PZ + math.sin(a0 + d) * .47), n=24, b=.004)
 
-def arm_rest(M, y=None, post='black', clip='black'):
-    y = y or DECK; node('static'); x, z = PX + math.cos(REST) * 1.02, PZ + math.sin(REST) * 1.02
-    turned([(0, 0), (.055, 0), (.055, .03), (.03, .045), (.026, TOP - y - .1), (.034, TOP - y - .075), (0, TOP - y - .07)], M[post], (x, y, z), n=28, b=.004); k = len(bag)
+def arm_rest(M, y=None, post='black', clip='black', hang=0):
+    """停臂的夹子：立在台面上，或者（hang）从底座伸出一条托臂，离支点多远"""
+    y = y or DECK; node('static'); d = hang or 1.02; x, z = PX + math.cos(REST) * d, PZ + math.sin(REST) * d
+    if hang: k = len(bag); plate(.08, d + .045, -.038, .038, -.205, -.165, M[post], .03, .010, 3); moved(k, Matrix.Translation(P(PX, TOP, PZ)) @ AIM(REST)); turned([(0, 0), (.032, 0), (.026, .05), (.03, .12), (0, .125)], M[post], (x, TOP - .185, z), n=24, b=.004); k = len(bag)
+    else: turned([(0, 0), (.055, 0), (.055, .03), (.03, .045), (.026, TOP - y - .1), (.034, TOP - y - .075), (0, TOP - y - .07)], M[post], (x, y, z), n=28, b=.004); k = len(bag)
     tube([(0, .062, -.056), (0, .02, -.056), (0, -.036, -.04), (0, -.052, 0), (0, -.036, .04), (0, .035, .056), (0, .075, .034)], .0125, M[clip], 10, 6, **g()); moved(k, Matrix.Translation(P(x, TOP - .008, z)) @ rot('y', -math.degrees(REST)))
 
 def cue_lever(M, y=None, knob='black', x=2.32, z=-.98):
@@ -119,74 +126,81 @@ def belt(M, mx, mz, R1, R2, y, h=.016):
     me = bpy.data.meshes.new('belt'); bm.to_mesh(me); bm.free(); o = add(me, 'belt', M['rubber'], None, 'static', angle=60); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .008; s.offset = 0; bake_mods(o)
 AIM = lambda a: rot('y', -math.degrees(a))   # 把 +x 转到俯视角度 a
 
-# ---------- 原木：薄底座、玻璃唱盘 ----------
+# ---------- 原木：Rega Planar 3 ----------
 def slim(M):
-    dims(.86, .56); node('static'); y0 = .335
-    plate(-1.74, 2.73, -1.8, 1.8, y0, DECK, M['body'], .10, .02, 4, [ccut(0, 0, .74, DECK - .05, 2, 96)], .006)
-    for x, z in ((-1.38, 1.40), (2.36, 1.40), (.5, -1.44)): turned([(0, 0), (.11, 0), (.165, .025), (.175, .085), (.15, .15), (.12, .20), (.15, y0 - .03), (.16, y0), (0, y0)], M['rubber'], (x, 0, z), n=56, b=.008)
-    # 轴承到唱臂根部那条金属筋，盘边和唱臂之间露一截
+    dims(.86, .56); pivot(1.75, -1.25); node('static'); y0 = .35
+    plate(-1.74, 2.73, -1.72, 1.8, y0, DECK, M['body'], .03, .014, 3, [ccut(0, 0, .74, DECK - .05, 2, 96)], .006)
+    for x, z in ((-1.40, 1.44), (2.38, 1.44), (.5, -1.40)): turned([(0, 0), (.11, 0), (.165, .025), (.175, .085), (.15, .15), (.12, .20), (.15, y0 - .03), (.16, y0), (0, y0)], M['rubber'], (x, 0, z), n=56, b=.008)
+    for x in (-1.32, 2.22): plate(x - .17, x + .17, -1.79, -1.71, y0 + .035, DECK - .03, M['black'], 0, .012, 2)   # 防尘罩的两个铰座
+    # 轴承到唱臂根部那条加强筋，盘边和唱臂之间露一截
     k = len(bag); plate(.3, PIVOT_DIST + .19, -.155, .155, 0, .026, M['satin'], .06, .006, 2, [ccut(1.72, 0, .05, -1, 1, 32)], .003); moved(k, Matrix.Translation(P(0, DECK, 0)) @ AIM(math.atan2(PZ, PX)))
     turned([(0, 0), (.2, 0), (.2, .05), (0, .05)], M['satin'], (0, DECK - .05, 0), n=64, b=.006); mx, mz = -.52, -.62
     turned([(0, 0), (.16, 0), (.16, .02), (0, .02)], M['dark'], (mx, DECK - .05, mz), n=48, b=.004); turned([(0, .02), (.06, .02), (.07, .05), (.06, .08), (.07, .11), (.06, .14), (0, .145)], M['alu'], (mx, DECK - .05, mz), n=36, b=.003); belt(M, mx, mz, .603, .065, DECK + .05)
-    rear(M, y0 + .02, DECK - .015, -1.8, 1.55, .85); y = DECK + .0012
-    # 左前角：船形开关和两档转速
-    plate(-1.42 - .115, -1.42 + .115, 1.5 - .165, 1.5 + .165, DECK - .01, DECK + .014, M['dark'], .02, .006, 2, [bcut(-1.42 - .088, -1.42 + .088, 1.5 - .137, 1.5 + .137, DECK - .02, 2, .008)], .003)
-    node('start'); o = raw(prism([(-.13, -.02), (.13, -.02), (.13, .042), (.115, .048), (0, .026), (-.115, .034), (-.13, .028)], -.081, .081, .005, 2), 'r'); me = bake_mods(o); bpy.data.objects.remove(o); me.transform(Matrix.Translation(P(-1.42, DECK, 1.5)) @ AIM(-math.pi / 2) @ rot('x', 90) @ Matrix.Identity(4)); add(me, 'rocker', M['black'], None, 'start', angle=30)
-    node('static'); text('Halo', 2.30, y, 1.56, .115, M['ink'])
-    for r, x in ((33, -1.04), (45, -.77)): button(f'rpm{r}', x, 1.575, M, r=.072, h=.034); node('static'); text(str(r), x, y, 1.70, .042, M['ink'], space=1.1); lathe([(0, 0), (.011, 0), (.01, .004), (0, .007)], M[f'lamp{r}'], (x, DECK, 1.465), n=16, **g())
+    rear(M, y0 + .015, DECK - .02, -1.72, 1.55, .85); y = DECK + .0012; text('rega', 2.27, y, 1.56, .17, M['ink'], font='round', space=1.05); text('PLANAR 3', 2.27, y, 1.688, .046, M['ink'], font='round', space=1.25)
+    # 开关在左前角底座下面：面上没有一个键，手伸到沿下面拨
+    plate(-1.66, -1.34, 1.40, 1.745, y0 - .05, y0 + .01, M['dark'], .02, .008, 2); node('start'); plate(-1.60, -1.40, 1.56, 1.862, y0 - .085, y0 - .022, M['black'], .03, .02, 3); plate(-1.545, -1.455, 1.858, 1.8655, y0 - .058, y0 - .05, M['inkl'], 0, 0, 1, fine=0); node('static')
     # 唱臂底座：三颗螺丝的法兰、一根立柱、伸出去的托架
     h = TOP - .24 - DECK; turned([(0, 0), (.27, 0), (.27, .03), (.2, .045), (.155, .06), (.155, h), (0, h)], M['black'], (PX, DECK + .026, PZ), n=72, b=.006)
     for i in range(3): a = i / 3 * math.tau + .5; screw(PX + math.cos(a) * .225, DECK + .056, PZ + math.sin(a) * .225, .026, M['steel'], dark=M['ink'], kind='hex')
     a0 = REST; q = [(PX + math.cos(a0 + d) * .40, TOP - .068, PZ + math.sin(a0 + d) * .40) for d in (-.3, 0, .3, .55)]; tube(q, .012, M['black'], 10, 6, **g()); a = a0 + .1; plate(0, 0, 0, 0, TOP - .13, TOP - .09, M['black'], 0, .008, 2, pts=[(PX + math.cos(a + d) * R, PZ + math.sin(a + d) * R) for d, R in ((-.35, .12), (-.12, .42), (.12, .42), (.35, .12))])
     for d in (-.05, .25): rod((PX + math.cos(a0 + d) * .40, TOP - .12, PZ + math.sin(a0 + d) * .40), (PX + math.cos(a0 + d) * .40, TOP - .066, PZ + math.sin(a0 + d) * .40), .012, .012, M['steel'], 12, .002, **g())
-    arm_rest(M); cue_lever(M, x=2.24, z=-1.0)
+    arm_rest(M, hang=.68)
+    # 抬臂杆：从底座右边伸出来的短杆，头上是黑色圆柱钮
+    cy = TOP - .20; rod((PX + .12, cy, -1.14), (2.17, cy, -1.14), .034, .034, M['black'], 24, .008, **g()); node('cue'); turned([(0, -.055), (.05, -.055), (.05, .055), (0, .055)], M['black'], (2.10, cy, -1.14), (1, 0, 0), 28, .006); tube([(2.10, cy, -1.12), (2.10, cy + .012, -.98), (2.10, cy + .03, -.84)], .017, M['steel'], 12, 6, **g()); turned([(0, 0), (.036, 0), (.046, .02), (.046, .15), (.038, .16), (0, .162)], M['black'], (2.10, cy + .024, -.88), (0, .1, 1), 36, .006)
     node('platter'); turned([(0, 0), (.62, 0), (.62, .02), (.6, .024), (.6, .076), (.62, .08), (.62, .1), (0, .1)], M['dark'], (0, DECK + .02, 0), n=96, b=.003); turned([(0, -.12), (1.515, -.12), (1.525, -.112), (1.525, -.008), (1.515, 0), (0, 0)], M['glass'], (0, Y0 - .02, 0), n=192, b=.004); turned([(.038, -.02), (.038, 0), (1.478, 0), (1.485, -.006), (1.485, -.02)][::-1], M['felt'], (0, Y0, 0), n=160, b=.004, tex='wool'); spindle(M); adaptor(M)
-    # 唱臂：一体铸出来的锥管，根部粗、唱头壳和管子连着
+    # RB330：一体铸出来的锥管，根部粗、唱头壳和管子连着
     node('yoke'); turned([(0, -.24), (.155, -.24), (.155, -.165), (.13, -.15), (0, -.15)], M['black'], n=56, b=.006); plate(-.09, .09, -.165, .165, -.155, -.115, M['black'], .03, .008, 3)
     for s in (-1, 1): plate(-.075, .075, s * .15 - .018, s * .15 + .018, -.13, .07, M['black'], .012, .02, 3); turned([(0, 0), (.028, 0), (.028, .012), (0, .016)], M['steel'], (0, 0, s * .168), (0, 0, s), 20, .003)
     knurled([(0, 0), (.115, 0), (.115, .045), (.1, .055), (0, .055)], M['black'], (0, -.01, .186), (0, 0, 1), teeth=48, depth=.004, band=(.004, .042))
     for i in range(7): a = math.radians(-60 + i * 20) + math.pi / 2; quad3((math.cos(a) * .078, -.01 + math.sin(a) * .078, .2415), (-math.sin(a) * .0022, math.cos(a) * .0022, 0), (math.cos(a) * .014, math.sin(a) * .014, 0), M['inkl'])
-    node('arm'); plate(-.12, .13, -.085, .085, -.075, .08, M['black'], .04, .03, 4); k = len(bag)
+    node('arm'); plate(-.12, .13, -.085, .085, -.075, .08, M['black'], .04, .03, 4); text('RB330', .0, .0812, 0, .05, M['inkl'], turn=-90, font='round', space=1.1); k = len(bag)
     lathe([(0, 0), (.07, 0), (.066, .05), (.052, .5), (.04, 1.1), (.0325, 1.6), (.0315, math.hypot(NX, NZ) + .03), (0, math.hypot(NX, NZ) + .03)], M['black'], (0, 0, 0), (1, 0, 0), 40, group='arm', angle=60); moved(k, AIM(math.atan2(NZ, NX)))
     rod((-.42, 0, 0), (-.1, 0, 0), .034, .034, M['steel'], 24, .006, **g()); turned([(0, 0), (.15, 0), (.158, .01), (.158, .175), (.15, .185), (0, .185)], M['gun'], (-.19, -.012, 0), (-1, 0, 0), 72, .006); turned([(.1575, .1), (.1595, .102), (.1595, .108), (.1575, .11)], M['steel'], (-.19, -.012, 0), (-1, 0, 0), 72, .001)
-    k = len(bag); plate(0, 0, 0, 0, -.019, .014, M['black'], 0, .01, 3, (), .004, pts=[(-.09, -.034), (.06, -.05), (.17, -.092), (.47, -.092), (.50, -.07), (.50, .07), (.47, .092), (.17, .092), (.06, .05), (-.09, .034)]); 
-    for q in (-.054, .054): screw(.355, .014, q, .02, M['steel'], dark=M['ink'], kind='hex')
+    k = len(bag); plate(0, 0, 0, 0, -.019, .014, M['black'], 0, .01, 3, (), .004, pts=[(-.09, -.034), (.06, -.05), (.17, -.092), (.47, -.092), (.50, -.07), (.50, .07), (.47, .092), (.17, .092), (.06, .05), (-.09, .034)])
+    for x, q in ((.355, -.054), (.355, .054), (.21, 0)): screw(x, .014, q, .02, M['steel'], dark=M['ink'], kind='hex')
     tube([(.39, .004, -.085), (.42, .008, -.15), (.45, .02, -.205), (.462, .045, -.24)], lambda t: .013 - .004 * t, M['black'], 12, 6, .6, **g()); cartridge('mm', M); moved(k, Matrix.Translation(P(NX, 0, NZ)) @ rot('y', -math.degrees(BETA)))
 
-# ---------- 胡桃：斜角木座、奶白铸铝台面、旋钮换挡、带滑轨的长臂 ----------
+# ---------- 胡桃：Thorens TD 124 MkII，装 SME 3009 唱臂 ----------
 def idler(M):
-    dims(1.36, 1.10); node('static'); X0, X1, Z = -1.92, 2.92, 1.95
-    plate(X0 + .14, X1 - .14, -Z + .14, Z - .14, .05, .2, M['dark'], .02, .006, 1, both=False); feet(M, .07, 'plain', (-1.55, 2.55), (-1.6, 1.6)); mitred(X0, X1, -Z, Z, .15, .98, .17, M)
-    plate(X0 + .165, X1 - .165, -Z + .165, Z - .165, .86, .93, M['dark'], .02, 0, 1, fine=0); rear(M, .42, .72, -Z, 1.55)
-    # 台面：铸铝喷漆，边上一圈台阶
-    plate(-1.725, 2.725, -1.755, 1.755, .95, 1.045, M['enamel'], .24, .03, 4, (), .006); plate(-1.67, 2.67, -1.70, 1.70, 1.0, DECK, M['enamel'], .20, .035, 5, [ccut(0, 0, 1.56, DECK - .05, 2, 160), bcut(1.635, 2.565, -1.585, .945, DECK - .045, 2, .05)], .01, both=False)
-    turned([(0, 0), (1.555, 0), (1.555, .004), (0, .004)], M['dark'], (0, DECK - .05, 0), n=128, b=.001); 
-    for x, z in ((-1.52, -1.55), (2.42, 1.52), (-.02, 1.63)): screw(x, DECK, z, .036, M['steel'], dark=M['ink'], kind='hex')
-    # 唱臂板：一块胡桃木，三颗螺丝
-    yb = DECK + .04; plate(1.615, 2.585, -1.605, .965, DECK - .045, yb, M['wood'], .04, .014, 3, (), .004, 'walnut', 'z', off=(.62, .11))
-    for x, z in ((1.71, -1.51), (2.49, -1.51), (2.10, .87)): screw(x, yb, z, .034, M['steel'], dark=M['ink'], kind='hex')
-    # 换挡旋钮：OFF 朝前，左 33 右 45
-    cx, cz = -1.36, 1.37; turned([(0, 0), (.232, 0), (.232, .012), (.22, .018), (0, .018)], M['steel'], (cx, DECK, cz), n=80, b=.003); y = DECK + .0012
-    for a, t in ((math.pi, '33'), (0, '45'), (math.pi / 2, 'OFF')): text(t, cx + math.cos(a) * .315, y, cz + math.sin(a) * (.31 if t != 'OFF' else .285), .078 if t != 'OFF' else .05, M['ink'], space=1.05)
-    for i in range(13): a = math.pi * i / 12; strip_r(cx, cz, .242, .262 if i % 6 else .272, a, .0032, y, M['ink'])
-    node('start'); knurled([(0, .018), (.2, .018), (.205, .024), (.205, .062), (.19, .072), (0, .072)], M['black'], (cx, DECK, cz), teeth=72, depth=.004, band=(.023, .063)); k = len(bag)
-    plate(-.055, .055, -.17, .17, .07, .175, M['black'], .05, .02, 4, (), .004); plate(-.0055, .0055, .02, .15, .1745, .1765, M['inkl'], 0, 0, 1, fine=0); moved(k, Matrix.Translation(P(cx, DECK, cz)))
-    # 频闪小窗、铭牌
-    node('static'); wx, wz = 1.22, 1.52; plate(wx - .20, wx + .20, wz - .095, wz + .095, DECK - .01, DECK + .022, M['steel'], .07, .01, 3, [bcut(wx - .15, wx + .15, wz - .05, wz + .05, DECK - .1, 2, .045)], .004); plate(wx - .152, wx + .152, wz - .052, wz + .052, DECK + .0005, DECK + .004, M['lampP'], .045, 0, 1, fine=0)
-    for j in range(3):
-        for i in range(9): plate(wx - .128 + i * .032 - .007, wx - .128 + i * .032 + .007, wz - .033 + j * .033 - .009, wz - .033 + j * .033 + .009, DECK + .004, DECK + .0055, M['ink'], 0, 0, 1, fine=0)
-    plate(1.80, 2.30, 1.385, 1.535, DECK - .005, DECK + .012, M['black'], .02, .004, 2); text('ORCHARD', 2.05, DECK + .0132, 1.443, .066, M['gold'], space=1.2); text('TRANSCRIPTION  No. 2', 2.05, DECK + .0132, 1.503, .026, M['gold'], space=1.15)
+    dims(1.36, 1.10); pivot(1.87, -1.061); node('static'); X0, X1, Z = -2.0, 2.80, 1.98
+    plate(X0 + .14, X1 - .14, -Z + .14, Z - .14, .05, .2, M['dark'], .02, .006, 1, both=False); feet(M, .07, 'plain', (-1.6, 2.4), (-1.6, 1.6)); mitred(X0, X1, -Z, Z, .15, .90, .52, M)
+    plate(X0 + .5, X1 - .5, -Z + .5, Z - .5, .78, .88, M['dark'], .02, 0, 1, fine=0); rear(M, .40, .70, -Z, 1.55)
+    # 台面 394 × 324 毫米：铸铝喷浅灰漆，下沿比上沿宽一点；四角各留一个口，里面是调平的滚花轮
+    A0, A1, B0, B1 = -1.56, 2.38, -1.56, 1.68; wheels = [(-1.36, B1), (2.16, B1), (-1.36, B0), (2.16, B0)]; slots = [bcut(x - .12, x + .12, z - .09, z + .13, .5, 2, .03) for x, z in wheels]
+    plate(A0, A1, B0, B1, .903, 1.0, M['enamel'], .20, .02, 3, slots, .006, both=False); plate(A0 + .025, A1 - .025, B0 + .025, B1 - .025, .97, DECK, M['enamel'], .18, .035, 5, [ccut(0, 0, 1.555, DECK - .05, 2, 160), bcut(1.47, 3, -3, 3, DECK - .045, 2, .02), *slots], .008, both=False)
+    turned([(0, 0), (1.55, 0), (1.55, .004), (0, .004)], M['dark'], (0, DECK - .05, 0), n=128, b=.001)
+    for x, z in wheels: s = 1 if z > 0 else -1; knurled([(0, 0), (.094, 0), (.10, .008), (.10, .12), (.094, .128), (0, .128)], M['satin'], (x, .915, z - s * .085), teeth=44, depth=.006, band=(.01, .118)); rod((x, .85, z - s * .085), (x, 1.075, z - s * .085), .024, .024, M['steel'], 16, .004, **g())
+    # 唱臂板：一条胡桃木占住整个右边，三颗螺丝
+    yb = DECK + .03; plate(1.48, A1 - .025, B0 + .025, B1 - .025, DECK - .045, yb, M['wood'], .05, .014, 3, slots[1::2], .004, 'walnut', 'z', off=(.62, .11))
+    for x, z in ((1.57, -1.44), (1.57, 1.50), (2.27, .62)): screw(x, yb, z, .034, M['steel'], dark=M['ink'], kind='hex')
+    # 左前角沿着盘边的弯月形铝牌：旋钮、四档转速、频闪窗。档与档之间都是停
+    cx, cz = -1.19, 1.27; y = DECK + .009; arc = [(math.cos(math.radians(a)) * 1.592, math.sin(math.radians(a)) * 1.592) for a in range(143, 98, -3)]; rim = [Vector((x, z, 0)) for x, z in ((-.25, 1.575), (-.34, 1.602), (-.62, 1.606), (-1.0, 1.606), (-1.28, 1.60), (-1.45, 1.50), (-1.492, 1.30), (-1.455, 1.10), (-1.36, .985), (-1.30, .955))]
+    plate(0, 0, 0, 0, DECK - .01, DECK + .008, M['satin'], 0, .004, 2, (), 0, pts=arc + [(v.x, v.y) for v in spline(rim, 5)])
+    for i, t in enumerate(('16', '0', '33', '0', '45', '0', '78')):
+        a = math.pi - math.pi * i / 6 * 1.0; c, s = math.cos(a), math.sin(a)
+        if t == '0': turned([(0, 0), (.0085, 0), (.0085, .001), (0, .001)], M['ink'], (cx + c * .226, y - .0005, cz + s * .226), n=16, b=0)
+        else: text(t, cx + c * .243, y, cz + s * .236, .062, M['ink'], font='roundb')
+    node('start'); knurled([(0, .008), (.168, .008), (.173, .014), (.173, .06), (.16, .07), (0, .07)], M['black'], (cx, DECK, cz), teeth=60, depth=.004, band=(.013, .061)); k = len(bag)
+    turned([(0, .07), (.125, .07), (.118, .15), (.108, .172), (.09, .18), (0, .18)], M['black'], n=56, b=.006); plate(-.03, .03, -.02, .165, .068, .186, M['black'], .02, .012, 3, (), .004); plate(-.006, .006, .05, .155, .1855, .1872, M['inkl'], 0, 0, 1, fine=0); moved(k, Matrix.Translation(P(cx, DECK, cz)))
+    # 频闪窗：斜着的小镜子照出盘底的点子
+    node('static'); wx, wz = -.60, 1.545; plate(wx - .20, wx + .20, wz - .058, wz + .052, DECK - .004, DECK + .02, M['steel'], .04, .008, 3, [bcut(wx - .172, wx + .172, wz - .034, wz + .030, DECK - .1, 2, .024)], .003); plate(wx - .174, wx + .174, wz - .036, wz + .032, DECK + .0085, DECK + .011, M['lampP'], .024, 0, 1, fine=0)
+    for j in range(2):
+        for i in range(11): plate(wx - .152 + i * .0305 - .006, wx - .152 + i * .0305 + .006, wz - .017 + j * .03 - .009, wz - .017 + j * .03 + .009, DECK + .011, DECK + .0122, M['ink'], 0, 0, 1, fine=0)
+    y = DECK + .0012; text('THORENS', .82, y, 1.535, .092, M['ink'], font='roundb', space=1.12); text('TD 124 / II', .82, y, 1.615, .046, M['ink'], font='round', space=1.1)
+    # 离合拨片：把上面那层铝盘从惰轮上抬起来；旁边是调平用的圆水平泡
+    plate(1.20, 1.265, .98, 1.20, DECK - .004, DECK + .004, M['ink'], .03, 0, 2, fine=0); plate(1.195, 1.27, 1.0, 1.075, DECK, DECK + .075, M['black'], .02, .014, 3)
+    turned([(.085, 0), (.125, 0), (.125, .02), (.112, .03), (.085, .03)], M['steel'], (1.26, DECK, 1.42), n=56, b=.004); turned([(0, 0), (.087, 0), (.087, .02), (0, .024)], M['lime'], (1.26, DECK, 1.42), n=48, b=.002); turned([(.034, 0), (.037, 0), (.037, .001), (.034, .001)], M['ink'], (1.26, DECK + .0225, 1.42), n=40, b=0); turned([(0, 0), (.026, 0), (.024, .003), (0, .004)], M['white'], (1.266, DECK + .0225, 1.414), n=28, b=.001)
     # 唱臂底座：带长槽的滑轨板，立柱能前后挪
-    k = len(bag); plate(-.62, .40, -.235, .235, 0, .045, M['black'], .23, .012, 3, [bcut(-.46, .24, -.085, .085, -1, 1, .08)], .005); plate(-.27, .20, -.16, .16, .043, .085, M['satin'], .05, .012, 3)
+    k = len(bag); plate(-.50, .40, -.225, .225, 0, .045, M['black'], .22, .012, 3, [bcut(-.36, .24, -.085, .085, -1, 1, .08)], .005); plate(-.27, .20, -.16, .16, .043, .085, M['satin'], .05, .012, 3)
     for x in (-.21, .14): screw(x, .085, -.105, .028, M['steel'], dark=M['ink'], kind='hex'); screw(x, .085, .105, .028, M['steel'], dark=M['ink'], kind='hex')
-    for x in (-.535, .32): screw(x, .045, 0, .036, M['steel'], dark=M['ink'], kind='hex')
-    moved(k, Matrix.Translation(P(PX, yb, PZ)) @ AIM(BASE)); h = TOP - .2 - yb; turned([(0, .08), (.125, .08), (.125, .13), (.1, .145), (.075, .15), (.075, h), (0, h)], M['satin'], (PX, yb, PZ), n=64, b=.005); turned([(.072, h - .05), (.098, h - .05), (.098, h - .015), (.072, h - .015)], M['steel'], (PX, yb, PZ), n=48, b=.004)
+    for x in (-.43, .32): screw(x, .045, 0, .034, M['steel'], dark=M['ink'], kind='hex')
+    text('SME', -.05, .0862, .122, .042, M['ink'], turn=180, font='roundb'); moved(k, Matrix.Translation(P(PX, yb, PZ)) @ AIM(BASE)); h = TOP - .2 - yb; turned([(0, .08), (.125, .08), (.125, .13), (.1, .145), (.075, .15), (.075, h), (0, h)], M['satin'], (PX, yb, PZ), n=64, b=.005); turned([(.072, h - .05), (.098, h - .05), (.098, h - .015), (.072, h - .015)], M['steel'], (PX, yb, PZ), n=48, b=.004)
     a0 = REST; q = [(PX + math.cos(a0 + d) * .47, TOP - .05, PZ + math.sin(a0 + d) * .47) for d in (-.32, -.05, .2, .5)]; tube(q, .0115, M['steel'], 10, 6, **g()); d = .1; rod((PX + math.cos(a0 + d) * .47, yb, PZ + math.sin(a0 + d) * .47), (PX + math.cos(a0 + d) * .47, TOP - .05, PZ + math.sin(a0 + d) * .47), .02, .02, M['steel'], 16, .003, **g()); turned([(0, 0), (.055, 0), (.055, .1), (.03, .12), (0, .12)], M['satin'], (PX + math.cos(a0 + d) * .47, yb, PZ + math.sin(a0 + d) * .47), n=32, b=.004)
-    arm_rest(M, yb, 'steel', 'steel'); cue_lever(M, yb, x=2.36, z=-.86)
-    node('platter'); turned([(0, -.2), (1.42, -.2), (1.45, -.185), (1.47, -.15), (1.505, -.14), (1.515, -.13), (1.515, -.035), (1.505, -.025), (1.46, -.022), (0, -.022)], M['alu'], (0, Y0, 0), n=192, b=.006)
-    for j in range(2): turned([(1.5148, -.105 + j * .035), (1.5175, -.103 + j * .035), (1.5175, -.095 + j * .035), (1.5148, -.093 + j * .035)], M['black'], (0, Y0, 0), n=160, b=.001)
-    mat_rings(M, 1.485, .53, step=.08); spindle(M); adaptor(M)
-    # 细长的 J 形钢管臂，打孔的唱头壳，两截配重和一根挂着小砝码的侧杆
+    arm_rest(M, yb, 'steel', 'steel'); cue_lever(M, yb, x=2.22, z=-.80)
+    # 盘：铝盖盖在十斤重的铁盘上，边是素的；胶垫一圈圈细棱
+    node('platter'); turned([(0, -.2), (1.40, -.2), (1.44, -.185), (1.46, -.155), (1.495, -.15), (1.508, -.14), (1.508, -.04), (1.498, -.026), (1.46, -.022), (0, -.022)], M['alu'], (0, Y0, 0), n=192, b=.006)
+    mat_rings(M, 1.478, .53, step=.08); spindle(M); adaptor(M)
+    # SME 3009：细长的 J 形钢管臂，打孔的唱头壳，两截配重和一根挂着小砝码的侧杆
     node('yoke'); turned([(0, -.205), (.07, -.205), (.07, -.15), (.055, -.14), (.055, -.09), (0, -.09)], M['steel'], n=48, b=.004); plate(-.075, .075, -.15, .15, -.1, -.07, M['satin'], .02, .008, 3)
     for s in (-1, 1): plate(-.06, .06, s * .135 - .014, s * .135 + .014, -.08, .045, M['satin'], .008, .012, 3); screw(0, 0, s * .149, .026, M['steel'], (0, 0, s), M['ink'], 'hex')
     node('arm'); plate(-.1, .1, -.075, .075, -.05, .062, M['satin'], .02, .016, 3); rod((0, 0, -.13), (0, 0, .13), .014, .014, M['steel'], 14, .002, **g()); plate(-.05, .05, -.045, .045, .06, .074, M['black'], .012, .005, 2)
@@ -196,116 +210,137 @@ def idler(M):
     for i in range(6): quad3((-.02 - i * .022 * 1.0, .0098, .125), (.001, 0, 0), (0, 0, .0055), M['ink'])
     k = len(bag); knurled([(0, -.06), (.036, -.06), (.044, -.05), (.044, .02), (.036, .03), (0, .03)], M['satin'], (0, 0, 0), (1, 0, 0), 32, .003, (-.045, .018)); shell(M, 'holes', 'satin'); cartridge('coil', M); moved(k, Matrix.Translation(P(NX, 0, NZ)) @ rot('y', -math.degrees(BETA)))
 
-# ---------- 纯白：直线唱臂的全自动机，一整块拉丝铝 ----------
+# ---------- 纯白：Bang & Olufsen Beogram 4000。各处位置是从正俯视的实物照片上量的 ----------
 RZ = -1.5    # 滑车那条线离主轴多远
 def radial(M):
-    dims(.92, .80); node('static'); X0, X1, Z = -1.86, 2.98, 1.92
-    plate(X0 + .2, X1 - .2, -Z + .2, Z - .2, 0, .3, M['dark'], .05, .01, 2, both=False); mitred(X0, X1, -Z, Z, .26, .745, .1, M, .012); rear(M, .30, .56, -Z, 1.55)
-    plate(X0 + .09, X1 - .09, -Z + .09, Z - .09, .60, .70, M['dark'], .02, 0, 1, fine=0); S = 2.235; slot = bcut(.06, 2.15, RZ - .215, RZ + .215, DECK - .5, 2, .05); T0 = .735
-    plate(X0 + .012, S - .006, -Z + .012, Z - .012, T0, DECK, M['alu'], .035, .010, 3, [ccut(0, 0, 1.60, .5, 2, 192), slot], .006); bx0, bx1, bz0, bz1 = 2.32, 2.88, .26, 1.70
-    plate(S + .006, X1 - .012, -Z + .012, Z - .012, T0, DECK, M['alu'], .035, .010, 3, [bcut(bx0 - .012, bx1 + .012, bz0 - .012, bz1 + .012, .5, 2, .02)], .006); plate(bx0 - .012, bx1 + .012, bz0 - .012, bz1 + .012, .70, DECK - .045, M['dark'], .01, 0, 1, fine=0)
-    turned([(0, 0), (1.605, 0), (1.605, .01), (0, .01)], M['dark'], (0, .70, 0), n=128, b=.001)
-    # 滑车底下的两根导轨和丝杠
-    for z, r_ in ((RZ - .15, .017), (RZ + .15, .017)): rod((.0, .735, z), (2.2, .735, z), r_, r_, M['steel'], 16, .002, **g())
-    lathe([(0, 0)] + [(.012 + .005 * (i % 2), i * .0125) for i in range(176)] + [(0, 176 * .0125)], M['brass'], (.0, .73, RZ), (1, 0, 0), 12, group='static', angle=60); y = DECK + .0012
-    text('Meridian', X0 + .14, y, Z - .16, .085, M['ink'], align='LEFT'); text('LINEAR  TRACKING', X0 + .14, y, Z - .075, .028, M['ink'], align='LEFT', space=1.2)
-    # 停臂位置的小托
-    plate(2.0, 2.08, -.30, -.18, DECK, DECK + .035, M['dark'], .02, .008, 2)
-    # 右前角一整块按键
-    def key(n, x0, x1, z0, z1, t='', size=.075):
-        node(n); plate(x0 + .006, x1 - .006, z0 + .006, z1 - .006, DECK - .06, DECK - .004, M['satin'], .012, .008, 3, (), .004)
-        if t: text(t, (x0 + x1) / 2, DECK - .0028, (z0 + z1) / 2, size, M['ink'], space=1.05)
-    m = (bx0 + bx1) / 2; key('rpm33', bx0, m, bz0, .62, '33'); key('rpm45', m, bx1, bz0, .62, '45'); key('cue', bx0, bx1, .62, 1.04); key('start', bx0, bx1, 1.04, bz1, 'ON', .11)
-    node('cue'); 
-    for s in (-1, 1): o = raw(prism([(m + s * .09 - .045, .83 + .022 * s), (m + s * .09 + .045, .83 + .022 * s), (m + s * .09, .83 - .045 * s + .0)][::s], DECK - .0045, DECK - .0028), 't'); me = bake_mods(o); bpy.data.objects.remove(o); add(me, 'tri', M['ink'], None, 'cue', smooth=False)
-    node('static')
-    for r, x in ((33, bx0 + .045), (45, m + .045)): lathe([(0, 0), (.011, 0), (.01, .004), (0, .006)], M[f'lamp{r}'], (x, DECK - .004, bz0 + .045), n=16, **g())
-    # 唱盘：黑色，二十四条长短相间的筋托着唱片
-    node('platter'); turned([(0, -.17), (1.54, -.17), (1.565, -.15), (1.565, -.045), (1.555, -.035), (1.52, -.034), (0, -.034)], M['black'], (0, Y0, 0), n=192, b=.005); turned([(1.5655, -.13), (1.571, -.126), (1.571, -.058), (1.5655, -.054)], M['steel'], (0, Y0, 0), n=192, b=.002); turned([(.0, -.034), (.40, -.034), (.40, -.012), (.38, -.006), (.06, -.006), (0, -.006)], M['black'], (0, Y0, 0), n=96, b=.004)
-    for i in range(24):
-        a = i / 24 * math.tau; r0 = .52 if i % 2 == 0 else 1.0; k = len(bag); plate(r0, 1.49, -.022, .022, Y0 - .036, Y0, M['rubber'], .02, .009, 3, (), 0); moved(k, AIM(a))
+    dims(.865, .80); node('static'); X0, X1, Z = -1.72, 3.10, 1.71; T0 = .725; S = 1.631; y = DECK + .0012
+    plate(X0 + .2, X1 - .2, -Z + .2, Z - .2, 0, .3, M['dark'], .05, .01, 2, both=False); mitred(X0, X1, -Z, Z, .24, .785, .058, M, .008); rear(M, .30, .56, -Z - .02, 1.55); plate(X0 + .05, X1 - .05, -Z + .05, Z - .05, .58, .69, M['dark'], .02, 0, 1, fine=0)
+    # 后沿是烟色罩子的铰座
+    o = raw(prism([(-Z - .22, .34), (-Z - .02, .34), (-Z - .02, DECK + .035), (-Z - .16, DECK + .035)], X0 + .02, X1 - .06, .01, 2), 'h'); me = bake_mods(o); bpy.data.objects.remove(o); me.transform(Matrix(((0, 0, 1, 0), (-1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 0, 1)))); add(me, 'hinge', M['dark'], None, 'static', angle=30)
+    plate(-.01, 2.34, -Z - .01, -Z + .07, .70, .789, M['dark'], 0, 0, 1, fine=0)   # 滑车走的缝底下是黑的
+    # 台面分四块：左边一大块带盘井，右后一块，右前是显示条和按键
+    a0, a1, b0, b1 = X0 + .063, X1 - .066, -Z + .012, Z - .063; slot = bcut(.0, 2.33, -Z - 1, -Z + .055, DECK - .5, 2, 0); G = .005
+    plate(a0, S - G, b0, b1, T0, DECK, M['alu'], .008, .005, 2, [ccut(0, 0, 1.532, .5, 2, 192), slot], .004); plate(S + G, a1, b0, .247, T0, DECK, M['alu'], .008, .005, 2, [slot], .004)
+    W = (1.678, 1.818), (1.878, 2.972); plate(S + G, a1, .257, .708, T0, DECK, M['alu'], .008, .005, 2, [bcut(p, q, .409, .557, .5, 2, .004) for p, q in W], .003)
+    for p, q in W: plate(p - .01, q + .01, .40, .566, DECK - .04, DECK - .008, M['gloss'], 0, 0, 1, fine=0)
+    for i in range(41): strip(1.925 + i * .025 - .0012, 1.925 + i * .025 + .0012, DECK - .0072, .53 - (.022 if i % 5 == 0 else .011), .53, M['inkl'])
+    text('BEOGRAM 4000', 2.90, y, .362, .052, M['ink'], font='round', align='RIGHT', space=1.05); text('B&O', 2.955, y, .352, .05, M['ink'], font='roundb', align='CENTER', space=.86)
+    for r, x, s in ((33, 2.096, 1), (45, 2.553, -1)): turned([(0, 0), (.02, 0), (.017, .004), (0, .006)], M[f'lamp{r}'], (x, DECK, .652), n=24, b=.001); text(str(r), x + s * .062, y, .652, .038, M['ink'], font='round')
+    turned([(0, 0), (1.533, 0), (1.533, .01), (0, .01)], M['dark'], (0, .69, 0), n=128, b=.001)
+    # 三块铝板就是全部按键：左边一条管转速，中间一整块按四个方向管唱臂，右边一条开和关
+    P0, P1, Q0, Q1 = 1.865, 2.796, .718, b1
+    def pad(n, x0, x1): node(n); plate(x0 + G, x1 - G, Q0, Q1, DECK - .06, DECK - .001, M['alu'], .008, .005, 2, (), .003)
+    y = DECK + .0003; pad('rpm33', S, P0); text('45', (S + P0) / 2, y, .785, .05, M['ink'], font='round'); text('33', (S + P0) / 2, y, 1.578, .05, M['ink'], font='round'); pad('start', P1, a1 + G); text('OFF', (P1 + a1) / 2, y, .785, .05, M['ink'], font='round'); text('ON', (P1 + a1) / 2, y, 1.578, .05, M['ink'], font='round'); pad('cue', P0, P1); mx, mz = (P0 + P1) / 2, (Q0 + Q1) / 2
+    for dx, dz, ex, ez in ((0, -1, 0, .39), (0, 1, 0, .39), (-1, 0, .40, 0), (1, 0, .40, 0)):
+        tx, tz = mx + dx * ex, mz + dz * ez; k = len(bag)
+        for s in (-1, 1): plate(-.032, .003, -.0028, .0028, 0, .0012, M['ink'], 0, 0, 1, fine=0); bag[-1].data.transform(rot('y', s * 45))
+        moved(k, Matrix.Translation(P(tx, y - .0005, tz)) @ AIM(math.atan2(dz, dx)))
+    # 唱盘：和台面齐平的拉丝铝，二十四条黑色细筋托着唱片，外圈一道黑缝
+    node('platter'); t = .834 - Y0; turned([(0, -.13), (1.49, -.13), (1.503, -.12), (1.503, t), (0, t)], M['alu'], (0, Y0, 0), n=192, b=.004)
+    for i in range(24): k = len(bag); plate(.49, 1.44, -.0195, .0195, Y0 + t - .004, Y0, M['rubber'], .006, .006, 2, (), 0); moved(k, AIM(i / 24 * math.tau))
     spindle(M); adaptor(M)
-    # 滑车和两根平行的臂：右边拾音，左边找唱片边缘。坐标原点在滑车中心
-    node('yoke'); lo = DECK - TOP; plate(-.375, .115, -.17, .17, lo - .05, lo + .012, M['dark'], .02, .004, 2)
-    # 侧面是斜的：前脸往后倒，臂从一条黑缝里伸出来
-    side = [(-.15, lo + .02), (.15, lo + .02), (.12, -.045), (.075, .058), (-.135, .058), (-.15, .04)]; o = raw(prism([(a, b) for a, b in side], -.35, .09, .012, 3), 'c'); me = bake_mods(o); bpy.data.objects.remove(o); me.transform(Matrix(((0, 0, 1, 0), (-1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 0, 1)))); world_uv(me, 'brush', 'x'); add(me, 'carriage', M['satin'], None, 'yoke', angle=30); plate(-.345, .085, .06, .128, -.036, .036, M['dark'], .004, 0, 1, fine=0)
-    plate(-.288, -.232, .1, 1.40, -.022, .022, M['satin'], .01, .009, 3, (), .003); plate(-.302, -.218, 1.34, 1.53, -.07, .026, M['satin'], .016, .014, 3, (), .003); plate(-.285, -.235, 1.40, 1.47, -.079, -.073, M['lampT'], .01, 0, 1, fine=0)
-    node('arm'); plate(-.028, .028, .0, 1.25, -.022, .022, M['satin'], .01, .009, 3, (), .003); plate(-.052, .052, 1.2, 1.545, -.012, .026, M['satin'], .016, .012, 3, (), .003); plate(-.05, .05, 1.225, 1.53, -.125, -.008, M['black'], .016, .014, 3, (), .003); plate(-.05, .05, 1.30, 1.306, -.1255, .0, M['steel'], 0, 0, 1, fine=0)
-    tube([(.045, .02, 1.42), (.08, .02, 1.46), (.115, .022, 1.485)], .008, M['steel'], 10, 6, .6, **g()); rod((0, -.122, 1.42), (0, -.186, 1.497), .008, .005, M['steel'], 12, .002, **g()); lathe([(0, 0), (.0022, .004), (.007, .02), (.007, .026), (0, .026)], M['steel'], (0, -ARM_Y, 1.5), (0, 1, 0), 12, group='arm')
+    # 滑车和两根平行的臂：右边拾音，左边探唱片边缘。坐标原点在拾音臂的根部
+    node('yoke'); lo = DECK - TOP; plate(-.30, .10, -.195, -.165, lo - .06, lo + .03, M['dark'], .01, 0, 1, fine=0); plate(-.418, .243, -.209, .03, lo + .022, .045, M['satin'], .01, .008, 3, (), .003, tex='brush')
+    text('TRACKING  WEIGHT  ADJUSTING', -.12, .0462, -.078, .036, M['ink'], font='roundb', space=.98); plate(.168, .206, -.178, -.060, .044, .0465, M['gloss'], .003, 0, 1, fine=0); plate(.170, .204, -.112, -.104, .0465, .0472, M['red'], 0, 0, 1, fine=0)
+    plate(-.327, -.255, .02, 1.50, -.03, .018, M['satin'], .004, .005, 2, (), .002); plate(-.327, -.255, 1.488, 1.503, -.034, .0185, M['dark'], 0, .002, 1); plate(-.31, -.272, 1.40, 1.46, -.036, -.0295, M['lampT'], .006, 0, 1, fine=0)
+    node('arm'); plate(-.038, .038, .02, 1.33, -.03, .018, M['satin'], .004, .005, 2, (), .002)
+    # 插进去的唱头：浅灰的小方块，前面一截透出磁极的窗
+    plate(-.047, .047, 1.315, 1.48, -.085, .012, M['white'], .010, .010, 3, (), .003); plate(-.036, .036, 1.40, 1.483, -.135, -.08, M['white'], .012, .010, 3, (), .003); plate(-.026, .026, 1.345, 1.40, .0118, .0128, M['dark'], .004, 0, 1, fine=0)
+    tube([(.0, .008, 1.47), (.0, .012, 1.515), (.0, .03, 1.55)], .006, M['white'], 10, 6, 1.6, **g()); rod((0, -.125, 1.43), (0, -.188, 1.499), .0075, .005, M['steel'], 12, .002, **g()); lathe([(0, 0), (.0022, .004), (.007, .02), (.007, .026), (0, .026)], M['steel'], (0, -ARM_Y, 1.5), (0, 1, 0), 12, group='arm')
 
-# ---------- 深夜：直驱 ----------
+# ---------- 深夜：Technics SL-1210MK2。各处位置是把实物照片拉正以后量的 ----------
 def direct(M):
-    dims(1.24, 1.06); node('static'); X0, X1, Z = -1.765, 2.765, 1.765; y = DECK + .0012
-    plate(X0 + .05, X1 - .05, -Z + .05, Z - .05, .2, .54, M['rubber'], .14, .05, 4, both=True); plate(X0 + .02, X1 - .02, -Z + .02, Z - .02, .525, .60, M['dark'], .12, .012, 2)
-    S, K = (-1.42, 1.48), (-1.0, -.72); pocket = [bcut(S[0] - .235, S[0] + .235, S[1] - .175, S[1] + .175, DECK - .05, 2, .03)] + [bcut(x - .118, x + .118, 1.575 - .082, 1.575 + .082, DECK - .04, 2, .02) for x in K]
-    px, pz0, pz1 = 2.44, .30, 1.52
-    plate(X0, X1, -Z, Z, .585, DECK, M['body'], .10, .055, 6, [ccut(0, 0, 1.70, DECK - .06, 2, 192), ccut(-1.40, -1.40, .205, DECK - .035, 2, 64), bcut(px - .05, px + .05, pz0, pz1, DECK - .05, 2, .03), *pocket], .010)
-    for x, z in ((-1.63, -1.63), (2.63, -1.63), (2.63, 1.63), (-.45, 1.655)): turned([(0, 0), (.03, 0), (.03, .005), (0, .005)], M['steel'], (x, DECK, z), n=24, b=.002); lathe([(0, 0), (.016, 0), (0, .0005)], M['ink'], (x, DECK + .0055, z), n=6, **g())
-    for x in (-.95, 1.95): plate(x - .2, x + .2, -Z - .055, -Z + .02, .70, .98, M['black'], .0, .015, 3); plate(x - .14, x + .14, -Z - .075, -Z - .045, .76, .92, M['dark'], 0, .01, 2)
-    feet(M, .24, xs=(-1.42, 2.42), zs=(-1.40, 1.40)); rear(M, .26, .5, -Z + .05)
-    turned([(0, 0), (.186, 0), (.186, .03), (.16, .046), (.055, .05), (.037, .046), (.037, .0)], M['satin'], (-1.40, DECK - .035, -1.40), n=72, b=.004); text('45', -1.40, y, -1.155, .045, M['inkl'])
-    text('START · STOP', S[0], y, 1.262, .04, M['inkl'], space=1.1); text('STATIC LINE', 1.93, .83, Z + .0015, .082, M['inkl'], 'front', align='RIGHT', space=1.15); text('D–33', 2.02, .83, Z + .0015, .082, M['inkl'], 'front', align='LEFT', space=1.1); text('QUARTZ  DIRECT  DRIVE', -1.55, .83, Z + .0015, .045, M['inkl'], 'front', align='LEFT', space=1.25)
-    for r, x in zip((33, 45), K): lathe([(0, 0), (.012, 0), (.011, .005), (0, .008)], M[f'lamp{r}'], (x, DECK, 1.452), n=16, **g())
-    # 右边一条推子：刻度和中间的绿灯
-    plate(px - .05, px + .05, pz0, pz1, DECK - .055, DECK - .045, M['ink'], 0, 0, 1, fine=0); pc = (pz0 + pz1) / 2; plate(px - .006, px + .006, pz0 + .05, pz1 - .05, DECK - .046, DECK - .04, M['steel'], 0, 0, 1, fine=0)
-    for i in range(17): z = pc + (i - 8) * .065; L = .055 if i % 4 == 0 else .03; strip(px - .075 - L, px - .075, y, z - .0022, z + .0022, M['inkl'])
-    for i, t in ((0, '–8'), (4, '4'), (8, '0'), (12, '4'), (16, '+8')): text(t, px - .185, y, pc + (i - 8) * .065, .042, M['inkl'], align='CENTER')
-    lathe([(0, 0), (.011, 0), (.01, .004), (0, .007)], M['w3'], (px + .095, DECK, pc), n=16, **g()); text('PITCH', px, y, pz0 - .07, .034, M['inkl'], space=1.1)
-    plate(px - .085, px + .085, pc - .06, pc + .06, DECK + .006, DECK + .055, M['satin'], .015, .012, 3, (), .004); plate(px - .02, px + .02, pc - .03, pc + .03, DECK - .045, DECK + .01, M['dark'], 0, 0, 1, fine=0); plate(px - .082, px + .082, pc - .004, pc + .004, DECK + .0545, DECK + .0562, M['ink'], 0, 0, 1, fine=0)
-    # 照唱针的小灯：从台面里弹起来一截
-    lx, lz = 1.56, 1.13; turned([(.088, 0), (.118, 0), (.118, .01), (.088, .01)], M['steel'], (lx, DECK, lz), n=48, b=.002); turned([(0, 0), (.084, 0), (.084, .125), (.076, .133), (0, .133)], M['satin'], (lx, DECK, lz), n=48, b=.004); k = len(bag); plate(.081, .087, -.034, .034, .07, .11, M['lampT'], .006, 0, 1, fine=0); moved(k, Matrix.Translation(P(lx, DECK, lz)) @ AIM(math.atan2(-lz, -lx)))
-    # 抗滑旋钮
-    knurled([(0, 0), (.1, 0), (.105, .008), (.105, .062), (.095, .07), (0, .07)], M['satin'], (2.44, DECK, -1.44), teeth=60, depth=.005, band=(.007, .063)); strip(2.436, 2.444, DECK + .0715, -1.535, -1.47, M['ink'])
-    for i in range(9): strip_r(2.44, -1.44, .125, .15 if i % 2 else .165, -math.pi * .95 + i / 8 * math.pi * .9, .003, y, M['inkl'])
-    arm_base(M, ring='black', r0=.47); arm_rest(M); cue_lever(M, z=-1.0)
-    button('start', *S, M, .43, .31, h=.03)
-    for r, x in zip((33, 45), K): button(f'rpm{r}', x, 1.575, M, .205, .135, h=.022, label=str(r), size=.066)
-    node('power'); tx, tz = -1.55, .98; turned([(0, 0), (.15, 0), (.15, .03), (0, .03)], M['satin'], (tx, DECK, tz), n=56, b=.006); knurled([(.112, .03), (.118, .036), (.118, .10), (.112, .106), (.104, .11), (.104, .19), (.09, .205), (0, .21)], M['satin'], (tx, DECK, tz), teeth=56, depth=.005, band=(.035, .101))
-    k = len(bag); plate(.085, .125, -.045, .045, .115, .18, M['black'], .01, .008, 2); plate(.122, .1275, -.03, .03, .127, .168, M['lampP'], .004, 0, 1, fine=0); moved(k, Matrix.Translation(P(tx, DECK, tz)) @ AIM(math.atan2(-tz, -tx))); node('static'); text('ON · OFF', tx, y, 1.175, .032, M['inkl'])
+    dims(1.24, 1.06); pivot(1.985, -.826); node('static'); X0, X1, Z = -1.765, 2.765, 1.765; y = DECK + .0012; SL = .80
+    # 下半截是橡胶底座，上半截是压铸铝面板
+    plate(X0 + .045, X1 - .045, -Z + .045, Z - .045, .33, SL + .01, M['rubber'], .07, .03, 3); S, K = (-1.435, 1.505), (-1.045, -.80); pocket = [bcut(S[0] - .222, S[0] + .222, S[1] - .187, S[1] + .187, DECK - .05, 2, .012), bcut(-1.19, -.655, 1.587, 1.697, DECK - .04, 2, .012)]
+    px, pz0, pz1 = 2.36, .21, 1.36; plate(X0, X1, -Z, Z, SL, DECK, M['body'], .055, .022, 4, [ccut(0, 0, 1.70, DECK - .06, 2, 192), ccut(-1.31, -1.42, .205, DECK - .035, 2, 64), bcut(px - .038, px + .038, pz0, pz1, DECK - .05, 2, .03), bcut(2.25, 2.47, -.135, -.06, DECK - .05, 2, .01), *pocket], .008)
+    for p in ((S[0], S[1], .22, .185), (-.9225, 1.642, .265, .053)): plate(p[0] - p[2], p[0] + p[2], p[1] - p[3], p[1] + p[3], DECK - .051, DECK - .045, M['ink'], 0, 0, 1, fine=0)
+    for x in (-.85, 1.85): plate(x - .2, x + .2, -Z - .05, -Z + .06, .62, DECK - .03, M['black'], 0, .015, 3); plate(x - .14, x + .14, -Z - .07, -Z - .04, .70, .92, M['dark'], 0, .01, 2)
+    for x in (-1.42, 2.42):
+        for z in (-1.40, 1.40): turned([(0, 0), (.17, 0), (.185, .02), (.185, .06), (0, .06)], M['rubber'], (x, 0, z), n=56, b=.006); knurled([(0, .05), (.222, .05), (.23, .058), (.23, .18), (.222, .188), (0, .188)], M['black'], (x, 0, z), teeth=70, depth=.007, band=(.057, .181)); turned([(0, .18), (.205, .18), (.205, .34), (0, .34)], M['black'], (x, 0, z), n=64, b=.008)
+    rear(M, .42, .68, -Z + .045); turned([(0, 0), (.186, 0), (.186, .03), (.16, .046), (.055, .05), (.037, .046), (.037, .0)], M['satin'], (-1.31, DECK - .035, -1.42), n=72, b=.004)
+    text('Technics', 1.19, y, 1.572, .118, M['inkl'], font='serif', align='LEFT', space=.98); text('DIRECT DRIVE TURNTABLE SYSTEM  SL-1210MK2', 1.194, y, 1.662, .031, M['inkl'], align='LEFT', space=1.02)
+    # 变速推杆：左边一排刻度，正中有绿灯
+    plate(px - .095, px + .12, .10, 1.40, DECK - .002, DECK + .0012, M['dark'], .012, 0, 2, [bcut(px - .037, px + .037, pz0 + .001, pz1 - .001, 0, 2, .03)], 0); plate(px - .04, px + .04, pz0 - .01, pz1 + .01, DECK - .055, DECK - .045, M['ink'], 0, 0, 1, fine=0); pc = .72; plate(px - .006, px + .006, pz0 + .04, pz1 - .04, DECK - .046, DECK - .04, M['steel'], 0, 0, 1, fine=0)
+    for i in range(9): turned([(0, 0), (.008, 0), (.008, .001), (0, .001)], M['inkl'], (px - .125, DECK + .0002, pc + (i - 4) * .125), n=16, b=0); text(('8', '6', '4', '2', '0', '2', '4', '6', '8')[i], px - .175, y, pc + (i - 4) * .125, .042, M['inkl'])
+    text('–', px - .215, y, pc - .5, .042, M['inkl']); text('+', px - .215, y, pc + .5, .042, M['inkl']); text('PITCH ADJ.', px + .02, y, 1.445, .034, M['inkl'], space=1.05); lathe([(0, 0), (.011, 0), (.01, .004), (0, .007)], M['w3'], (px + .085, DECK + .001, pc), n=16, **g())
+    plate(px - .078, px + .078, pc - .075, pc + .075, DECK + .006, DECK + .062, M['satin'], .012, .012, 3, (), .004); plate(px - .02, px + .02, pc - .03, pc + .03, DECK - .045, DECK + .01, M['dark'], 0, 0, 1, fine=0); plate(px - .076, px + .076, pc - .004, pc + .004, DECK + .0615, DECK + .0632, M['ink'], 0, 0, 1, fine=0)
+    # 照唱针的小灯：从台面里弹起来一截，旁边是把它按出来的钮
+    lx, lz = .81, 1.615; turned([(.062, 0), (.082, 0), (.082, .008), (.062, .008)], M['steel'], (lx, DECK, lz), n=48, b=.002); turned([(0, 0), (.058, 0), (.058, .125), (.052, .133), (0, .133)], M['satin'], (lx, DECK, lz), n=48, b=.004); k = len(bag); plate(.055, .0605, -.026, .026, .07, .11, M['lampT'], .006, 0, 1, fine=0); moved(k, Matrix.Translation(P(lx, DECK, lz)) @ AIM(math.atan2(-lz, .75 - lx)))
+    turned([(.04, 0), (.055, 0), (.055, .006), (.04, .006)], M['steel'], (.945, DECK, 1.64), n=36, b=.001); turned([(0, 0), (.037, 0), (.037, .012), (0, .016)], M['satin'], (.945, DECK, 1.64), n=36, b=.003)
+    # 唱臂底座：银圈、黑色的调高刻度环、右边立着防滑钮
+    h = TOP - .24 - DECK; turned([(0, 0), (.555, 0), (.555, .012), (.54, .018), (.5, .018), (.49, .008), (0, .008)], M['satin'], (PX, DECK, PZ), n=128, b=.003); knurled([(0, .008), (.47, .008), (.47, .02), (.462, .024), (.462, .075), (.45, .084), (0, .084)], M['black'], (PX, DECK, PZ), teeth=150, depth=.004, band=(.023, .076))
+    for i in range(36): a = i / 36 * math.tau; strip_r(PX, PZ, .40 if i % 6 else .375, .435, a, .0032, DECK + .0852, M['inkl'])
+    turned([(0, .084), (.35, .084), (.35, .10), (.33, .112), (.27, .114), (.27, h - .012), (.25, h), (0, h)], M['satin'], (PX, DECK, PZ), n=96, b=.005); ax, az = PX + .43, PZ - .10; turned([(0, 0), (.10, 0), (.10, .10), (0, .10)], M['black'], (ax, DECK + .008, az), n=48, b=.006); knurled([(0, .10), (.088, .10), (.094, .108), (.094, .185), (.084, .195), (0, .195)], M['satin'], (ax, DECK + .008, az), teeth=48, depth=.005, band=(.107, .186))
+    for i in range(7): strip_r(ax, az, .03, .07 if i % 3 else .078, i / 7 * math.tau, .0028, DECK + .2042, M['ink'])
+    a0 = REST; q = [(PX + math.cos(a0 + d) * .47, TOP - .052, PZ + math.sin(a0 + d) * .47) for d in (-.30, -.05, .2, .45, .62)]; tube(q, .012, M['black'], 10, 6, **g())
+    for d in (0, .4): rod((PX + math.cos(a0 + d) * .47, DECK + .02, PZ + math.sin(a0 + d) * .47), (PX + math.cos(a0 + d) * .47, TOP - .05, PZ + math.sin(a0 + d) * .47), .015, .015, M['steel'], 14, .003, **g())
+    arm_rest(M, hang=.74, y=DECK)
+    # 抬臂杆：右边台面上一片会翘起来的金属舌头
+    plate(2.25, 2.47, -.135, -.06, DECK - .052, DECK - .045, M['ink'], 0, 0, 1, fine=0)
+    node('cue'); cy = DECK + .03; rod((2.262, cy, -.10), (2.458, cy, -.10), .022, .022, M['satin'], 20, .004, **g()); plate(2.275, 2.445, -.105, .055, cy + .004, cy + .024, M['satin'], .018, .008, 3); plate(2.275, 2.445, .035, .06, cy + .01, cy + .042, M['satin'], .006, .006, 2)
+    node('start'); plate(S[0] - .215, S[0] + .215, S[1] - .18, S[1] + .18, DECK - .03, DECK + .028, M['body'], .012, .010, 3); text('START · STOP', S[0], DECK + .0295, S[1] - .05, .040, M['inkl'], space=1.12)
+    for r, x in zip((33, 45), K): node(f'rpm{r}'); plate(x - .117, x + .117, 1.596, 1.688, DECK - .03, DECK + .016, M['body'], .008, .006, 2); text(str(r), x - .03, DECK + .0172, 1.642, .05, M['inkl']); lathe([(0, 0), (.0105, 0), (.0095, .003), (0, .005)], M[f'lamp{r}'], (x + .062, DECK + .0155, 1.642), n=16, **g())
+    # 电源钮就是频闪灯的灯筒：拧上面一圈开关
+    node('power'); tx, tz = -1.505, 1.05; turned([(0, 0), (.142, 0), (.142, .11), (0, .11)], M['satin'], (tx, DECK, tz), n=64, b=.006); knurled([(0, .11), (.128, .11), (.134, .118), (.134, .20), (.124, .212), (0, .212)], M['black'], (tx, DECK, tz), teeth=64, depth=.005, band=(.117, .201)); strip(tx - .004, tx + .004, DECK + .2132, tz + .03, tz + .115, M['inkl'])
+    k = len(bag); plate(.12, .1445, -.05, .05, .03, .095, M['black'], .008, .006, 2); plate(.143, .1465, -.034, .034, .042, .083, M['lampP'], .004, 0, 1, fine=0); moved(k, Matrix.Translation(P(tx, DECK, tz)) @ AIM(math.atan2(-tz, -tx))); node('static')
+    for j, t in enumerate(('+6%', '+3.3', '0', '–3.3')):
+        zz = 1.185 + j * .026
+        for i in range(3): turned([(0, 0), (.0065 if j != 2 else .009, 0), (.006, .0008), (0, .0008)], M['inkl'], (-1.40 + i * .026, y - .0008, zz), n=12, b=0)
+        text(t, -1.325, y, zz, .024, M['inkl'], align='LEFT')
     node('platter'); q = Y0 - 1.3; turned([(1.52, .0), (1.60, .0), (1.603, -.006), (1.597, -.012), (1.50, -.012)][::-1], M['alu'], (0, 1.283 + q, 0), n=192, b=.003); turned([(1.45, 1.135 + q), (1.672, 1.135 + q), (1.676, 1.139 + q), (1.668, 1.145 + q)], M['alu'], (0, 0, 0), n=192, b=.002); turned([(0, 1.268 + q), (1.53, 1.268 + q), (1.53, 1.283 + q)], M['alu'], n=128, b=.003); mat_rings(M, 1.51); spindle(M); adaptor(M)
     arm('s', M, shell_='black')
 
-# ---------- 78 转老唱片：留声机 ----------
+# ---------- 78 转老唱片：Victor V，橡木箱、橡木喇叭 ----------
 def horn(M):
-    dims(1.3, 1.14); node('static')
-    W = lambda x0, x1, z0, z1, a, b, rc=.05, rb=.03, cuts=(), gr='x', o=None: plate(x0, x1, z0, z1, a, b, M['wood'], rc, rb, 4, cuts, .01, 'walnut', gr, off=o)
-    W(-1.95, 2.95, -2.0, 2.0, .08, .24, .06, .05); W(-1.86, 2.86, -1.91, 1.91, .22, .33, .05, .05); W(-1.75, 2.75, -1.8, 1.8, .3, .98, .04, .02, o=(.1, .3)); W(-1.86, 2.86, -1.91, 1.91, .96, 1.05, .05, .04); W(-1.80, 2.80, -1.85, 1.85, 1.03, DECK, .05, .035, [ccut(0, 0, 1.63, DECK - .04, 2, 128)], o=(.5, .15))
-    feet(M, .1, 'plain', (-1.6, 2.6), (-1.6, 1.6))
-    # 四角圆柱、四面嵌线
-    for x in (-1.70, 2.70):
-        for z in (-1.75, 1.75): lathe([(.0, .33), (.10, .33), (.11, .35), (.11, .38), (.075, .41), (.085, .5), (.095, .65), (.085, .8), (.075, .88), (.11, .91), (.11, .94), (.10, .96), (0, .96)], M['wood'], (x, 0, z), n=36, tex='walnut', group='static', angle=60)
-    for a, b in ((-1.45, .4), (.6, 2.45)): plate(a, b, 1.795, 1.83, .42, .86, M['wood'], .0, .02, 3, [prism([(a + .09, 1.81), (b - .09, 1.81), (b - .09, 2), (a + .09, 2)], .51, .77)], .008, 'walnut', 'x')
-    plate(.32, .68, 1.822, 1.842, .56, .72, M['brass'], 0, .008, 2); plate(.336, .664, 1.83, 1.8435, .576, .704, M['black'], 0, .001, 1); text('SERENADE', .5, .64, 1.8445, .055, M['inkl'], 'front', space=1.1)
-    # 右前角：快慢旋钮和装唱针的小铜碗
-    sx, sz = 2.22, 1.42; turned([(0, 0), (.17, 0), (.17, .012), (.155, .018), (0, .018)], M['brass'], (sx, DECK, sz), n=64, b=.003); knurled([(0, .018), (.075, .018), (.08, .024), (.08, .07), (.07, .08), (0, .08)], M['steel'], (sx, DECK, sz), teeth=40, depth=.004, band=(.023, .071))
-    for i in range(9): strip_r(sx, sz, .1, .135 if i % 4 else .148, -math.pi * .85 + i / 8 * math.pi * .7, .003, DECK + .0192, M['ink'])
-    text('SLOW', sx - .15, DECK + .0015, sz + .235, .038, M['gold'], space=1.1); text('FAST', sx + .15, DECK + .0015, sz + .235, .038, M['gold'], space=1.1)
-    turned([(0, .012), (.10, .012), (.128, .03), (.135, .055), (.142, .06), (.148, .055), (.14, .02), (.11, 0), (0, 0)], M['brass'], (2.34, DECK, .55), n=56, b=.002, angle=60)
-    for i in range(7): a = i * 1.7; x, z = 2.34 + math.cos(a) * .045, .55 + math.sin(a * 1.3) * .045; rod((x, DECK + .016 + i * .003, z), (x + math.cos(a * 2) * .06, DECK + .02 + i * .004, z + math.sin(a * 2) * .06), .0045, .001, M['steel'], 8, .0005, **g())
-    # 喇叭：十瓣，口沿起伏，瓣间有棱
-    k = len(bag); N = 10; prof = [(.095, 0), (.105, .3), (.13, .6), (.19, .9), (.30, 1.2), (.47, 1.5), (.74, 1.82), (1.12, 2.1), (1.50, 2.28), (1.72, 2.34)]
-    def hf(u, v):
-        t = v * (len(prof) - 1); i = min(int(t), len(prof) - 2); q = spl(prof, i, t - i); a = u * math.tau; s = smoothstep(q[1], .9, 2.3); seam = abs(math.cos(a * N / 2)); r = q[0] * (1 + s * (.055 * (1 - (1 - seam) ** 2) ) - s * .05 * (seam < .05)); lip = s * .10 * (seam ** .8 - .5); return (math.cos(a) * r, q[1] + lip, math.sin(a) * r)
-    for d, fl in ((0, False), (.012, True)): sheet(lambda u, v: (lambda p: (p[0] * (1 + d * .3), p[1] - d, p[2] * (1 + d * .3)))(hf(u, v)), N * 16, 44, M['brass'], flip=not fl, group='static', angle=50)
-    tube([hf(i / 160, 1) for i in range(161)], .016, M['brass'], 8, 1, **g())
-    for y, r in ((.02, .115), (.42, .125)): turned([(r - .02, 0), (r + .012, 0), (r + .012, .05), (r - .02, .05)], M['steel'], (0, y, 0), n=40, b=.008)
-    E = Matrix.Translation(P(1.72, 2.0, -1.55)) @ (rot('x', math.degrees(.62)) @ rot('z', math.degrees(.42))); moved(k, E)
-    tube([(1.75, DECK - .02, -1.66), (1.78, 1.45, -1.80), (1.76, 1.75, -1.72), (1.72, 2.02, -1.54)], lambda t: .125 - .025 * t, M['brass'], 24, 12, **g()); turned([(0, 0), (.3, 0), (.3, .03), (.2, .06), (.16, .10), (0, .1)], M['brass'], (1.75, DECK, -1.62), n=64, b=.01); turned([(0, 0), (.30, 0), (.30, .03), (.24, .055), (.17, .07), (.145, .12), (.145, TOP - .26 - DECK), (0, TOP - .26 - DECK)], M['brass'], (PX, DECK, PZ), n=72, b=.008); arm_rest(M, post='brass', clip='brass')
-    for i in range(4): a = i / 4 * math.tau + .6; screw(PX + math.cos(a) * .255, DECK + .045, PZ + math.sin(a) * .255, .024, M['steel'], dark=M['ink'], kind='hex')
+    dims(1.72, 1.55); pivot(.30, -2.129); node('static'); CX, CZ = .12, -.06
+    def W(h, a, b, rc=.03, rb=.03, cuts=(), o=None): plate(CX - h, CX + h, CZ - h, CZ + h, a, b, M['wood'], rc, rb, 4, cuts, .008, 'tiger', 'x', off=o)
+    # 箱子一层层收进去：三级底座、箱身、外挑的顶板
+    W(2.03, .04, .17, .03, .02); W(1.96, .15, .27, .04, .05); W(1.84, .25, .37, .03, .04); W(1.62, .33, 1.24, .02, .01, o=(.1, .3)); W(1.79, 1.20, 1.32, .03, .03); W(1.88, 1.30, 1.42, .04, .05); W(1.98, 1.40, DECK, .05, .045, o=(.5, .15)); feet(M, .05, 'plain', (-1.6, 1.84), (-1.72, 1.6))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            x, z = CX + sx * 1.60, CZ + sz * 1.60
+            for h, a, b, rb in ((.20, .35, .53, .02), (.165, .50, 1.10, .012), (.18, 1.06, 1.12, .015), (.20, 1.10, 1.24, .02)): plate(x - h, x + h, z - h, z + h, a, b, M['wood'], .015, rb, 3, (), .004, 'tiger', 'y')
+    fz = CZ + 1.62; plate(.86, 1.34, fz - .01, fz + .016, .94, 1.07, M['brass'], 0, .006, 2); plate(.875, 1.325, fz, fz + .0175, .955, 1.055, M['black'], 0, .001, 1); text('VICTOR', 1.10, .992, fz + .0185, .062, M['gold'], 'front', font='serif', space=1.1); text('TYPE  V', 1.10, .966 + .068, fz + .0185, .024, M['gold'], 'front', font='roundb', space=1.2)
+    # 右前角：调快慢的滚花钮；放唱针的小铜碗
+    sx, sz = 1.58, 1.42; turned([(0, 0), (.13, 0), (.13, .012), (.118, .018), (0, .018)], M['steel'], (sx, DECK, sz), n=64, b=.003); knurled([(0, .018), (.062, .018), (.068, .024), (.068, .075), (.058, .085), (0, .085)], M['steel'], (sx, DECK, sz), teeth=36, depth=.004, band=(.023, .076))
+    for i in range(9): strip_r(sx, sz, .08, .105 if i % 4 else .113, -math.pi * .85 + i / 8 * math.pi * .7, .0026, DECK + .0192, M['ink'])
+    turned([(0, .012), (.09, .012), (.115, .03), (.122, .055), (.128, .06), (.134, .055), (.126, .02), (.10, 0), (0, 0)], M['steel'], (1.82, DECK, .62), n=56, b=.002, angle=60)
+    for i in range(7): a = i * 1.7; x, z = 1.82 + math.cos(a) * .04, .62 + math.sin(a * 1.3) * .04; rod((x, DECK + .016 + i * .003, z), (x + math.cos(a * 2) * .055, DECK + .02 + i * .004, z + math.sin(a * 2) * .055), .0045, .001, M['steel'], 8, .0005, **g())
+    # 箱背上的铸铁托架：托着弯管和喇叭
+    tube([(PX, .72, -1.70), (PX, .86, -1.98), (PX, 1.15, -2.36), (PX, 1.6, -2.47), (PX, TOP + .22, -2.45), (PX, TOP + .34, -2.36)], lambda t: .085 - .02 * t, M['black'], 16, 8, 1.5, **g()); plate(PX - .22, PX + .22, -1.72, -1.66, .52, .98, M['black'], 0, .02, 3)
+    for y in (.60, .90): screw(PX, y, -1.72, .04, M['steel'], (0, 0, -1), M['ink'])
+    turned([(.145, 0), (.215, 0), (.215, .10), (.145, .10)], M['black'], (PX, TOP + .28, PZ), n=56, b=.012); knurled([(0, 0), (.03, 0), (.045, .012), (.045, .06), (0, .07)], M['steel'], (PX + .20, TOP + .33, PZ), (1, 0, 0), teeth=24, depth=.004, band=(.014, .058))
+    # 弯头：从托架的圈里出来，拐向喇叭；喇叭可以转，这里斜着朝右前，不挡唱片
+    az, el, L, R1 = math.radians(HORN[0]), math.radians(HORN[1]), HORN[2], HORN[3]; d = Vector((math.cos(az) * math.cos(el), math.sin(el), math.sin(az) * math.cos(el))); o = Vector((PX, TOP + .30, PZ)); e = o + Vector((0, .42, 0)) + d * .22
+    tube([tuple(o - Vector((0, .04, 0))), tuple(o + Vector((0, .16, 0))), tuple(o + Vector((0, .34, 0)) + d * .04), tuple(e), tuple(e + d * .30)], .135, M['steel'], 32, 12, **g())
+    # 橡木喇叭：八片拼成，片与片之间一道缝，靠口沿嵌着一圈矛尖形的木片
+    w = d.cross(Vector((0, 1, 0))).normalized(); q = w.cross(d).normalized(); b0 = e + d * .16; prof = [(.165, 0), (.20, .12), (.27, .27), (.38, .43), (.55, .58), (.80, .72), (1.15, .84), (1.62, .93), (2.05, .98), (2.45, 1.0)]
+    def rad(v): t = v * (len(prof) - 1); i = min(int(t), len(prof) - 2); return spl(prof, i, t - i)
+    def hf(u, v, off=0): r, s = rad(v); r = .165 + (r - .165) * (R1 - .165) / (2.45 - .165) + off; a = u * math.tau; return tuple(b0 + d * (s * L) + w * (math.cos(a) * r) + q * (math.sin(a) * r))
+    for off, fl in ((0, False), (.022, True)): sheet(lambda u, v: hf(u, v, off), 160, 44, M['wood'], flip=fl, uv=lambda a, b: (b * .9 + .1, a * 4.0), group='static', angle=80)
+    tube([hf(i / 160, 1, .011) for i in range(161)], .024, M['wood'], 10, 1, **g()); N = 8
+    turned([(.15, 0), (.20, 0), (.20, .16), (.185, .18), (.15, .18)], M['steel'], tuple(b0 - d * .10), tuple(d), n=48, b=.01)
+    for i in range(N):
+        u0 = i / N; tube([hf(u0, .04 + .96 * j / 24, .011) for j in range(25)], .0145, M['seam'], 8, 1, **g())
+        for s in (-1, 1): tube([hf(u0 + (.5 + s * .30 * (1 - (j / 20) ** 1.7)) / N, 1 - .40 * j / 20, .011) for j in range(21)], .0135, M['seam'], 8, 1, **g())
     # 刹车：一根扳杆，头上的皮垫顶着盘边
-    node('static'); bx, bz = 1.36, 1.42; turned([(0, 0), (.1, 0), (.1, .02), (.085, .03), (0, .03)], M['brass'], (bx, DECK, bz), n=48, b=.004); node('start'); turned([(0, .03), (.05, .03), (.05, .07), (.03, .085), (0, .09)], M['steel'], (bx, DECK, bz), n=36, b=.004)
-    tube([(bx - .24, DECK + .055, bz - .26), (bx - .1, DECK + .055, bz - .12), (bx, DECK + .055, bz), (bx + .16, DECK + .06, bz + .08), (bx + .3, DECK + .08, bz + .1)], .018, M['steel'], 12, 6, .7, **g()); turned([(0, 0), (.03, 0), (.044, .03), (.04, .08), (0, .095)], M['wood'], (bx + .28, DECK + .078, bz + .1), (1, .1, .1), 28, .006, tex='walnut'); rod((bx - .245, DECK + .03, bz - .262), (bx - .245, DECK + .12, bz - .262), .042, .042, M['leather'], 24, .006, **g())
-    node('crank'); turned([(0, 0), (.1, 0), (.1, .03), (.05, .05), (.038, .06), (.038, .3), (0, .3)], M['brass'], (2.76, .66, .5), (1, 0, 0), 32, .006); tube([(3.03, .66, .5), (3.10, .62, .5), (3.12, .5, .5), (3.12, .15, .5), (3.14, .05, .5), (3.22, .02, .5)], .034, M['steel'], 14, 8, **g()); turned([(0, 0), (.05, 0), (.075, .05), (.08, .15), (.07, .26), (.05, .30), (0, .31)], M['wood'], (3.2, .02, .5), (1, 0, 0), 36, .01, tex='walnut')
-    node('platter'); turned([(0, -.12), (1.5, -.12), (1.55, -.10), (1.55, -.03), (1.535, -.008), (0, -.008)], M['steel'], (0, 1.29, 0), n=160, b=.008); turned([(.038, -.015), (.038, 0), (1.52, 0), (1.53, -.006), (1.53, -.015)][::-1], M['felt'], (0, Y0, 0), n=128, b=.004, tex='wool'); spindle(M); adaptor(M)
-    # 音臂是一根往前渐细的铜管，头上是带振膜的音头
-    node('yoke'); turned([(0, -.24), (.13, -.24), (.13, -.10), (.11, -.07), (0, -.07)], M['brass'], n=48, b=.008)
-    node('arm'); lathe([(0, -.13), (.09, -.10), (.125, 0), (.09, .10), (0, .13)], M['brass'], n=40, group='arm', angle=80); tube([(0, .0, 0), (.35, .05, .0), (.9, .055, .02), (1.38, .03, -.04), *[(NX + x * CB - z * SB, y, NZ + x * SB + z * CB) for x, y, z in ((-.12, .02, -.10), (.14, .03, -.185), (.29, .03, -.165), (.33, .03, -.05))]], lambda t: .10 - .05 * t, M['brass'], 24, 10, **g()); rod((-.34, 0, 0), (-.06, 0, 0), .05, .05, M['steel'], 20, .01, **g()); turned([(0, 0), (.12, 0), (.14, .02), (.14, .15), (.1, .18), (0, .18)], M['brass'], (-.22, 0, 0), (-1, 0, 0), 56, .01)
-    k = len(bag); turned([(0, -.06), (.17, -.06), (.205, -.045), (.205, .03), (.18, .045), (.165, .02), (.10, .014), (.03, .03), (0, .034)], M['steel'], (.33, .03, 0), (0, 0, 1), 72, .006); turned([(0, 0), (.02, 0), (.02, .02), (0, .024)], M['brass'], (.33, .03, .032), (0, 0, 1), 20, .003)
+    bx, bz = -.82, 1.49; turned([(0, 0), (.1, 0), (.1, .02), (.085, .03), (0, .03)], M['steel'], (bx, DECK, bz), n=48, b=.004); node('start'); turned([(0, .03), (.05, .03), (.05, .08), (.03, .095), (0, .10)], M['steel'], (bx, DECK, bz), n=36, b=.004)
+    tube([(bx - .271, DECK + .075, bz - .213), (bx - .13, DECK + .065, bz - .11), (bx, DECK + .062, bz), (bx + .16, DECK + .066, bz + .07), (bx + .34, DECK + .085, bz + .12)], .018, M['steel'], 12, 6, .7, **g()); turned([(0, 0), (.026, 0), (.04, .03), (.036, .09), (0, .105)], M['black'], (bx + .32, DECK + .082, bz + .115), (1, .1, .3), 28, .006); rod((bx - .275, DECK + .03, bz - .217), (bx - .275, DECK + .135, bz - .217), .042, .042, M['leather'], 24, .006, **g())
+    node('crank'); cy, cz = .86, .2; turned([(0, 0), (.13, 0), (.13, .02), (.06, .04), (.042, .05), (.042, .32), (0, .32)], M['steel'], (CX + 1.62, cy, cz), (1, 0, 0), 32, .006); x = CX + 1.92; tube([(x, cy, cz), (x + .08, cy - .04, cz), (x + .10, cy - .16, cz), (x + .10, cy - .52, cz), (x + .13, cy - .62, cz), (x + .21, cy - .65, cz)], .036, M['steel'], 14, 8, **g()); turned([(0, 0), (.05, 0), (.075, .05), (.08, .15), (.07, .26), (.05, .30), (0, .31)], M['black'], (x + .19, cy - .65, cz), (1, 0, 0), 36, .01)
+    node('platter'); turned([(0, -.115), (1.49, -.115), (1.525, -.10), (1.525, -.02), (1.51, -.006), (0, -.006)], M['steel'], (0, Y0 - .008, 0), n=160, b=.008); turned([(.038, -.015), (.038, 0), (1.49, 0), (1.50, -.006), (1.50, -.015)][::-1], M['felt'], (0, Y0, 0), n=128, b=.004, tex='wool'); spindle(M); adaptor(M)
+    # 音臂：一根往前渐细的镀镍管，后头拐上去接弯头，前头的鹅颈管上夹着 Exhibition 音头
+    node('yoke'); turned([(.0, .10), (.16, .10), (.16, .20), (.145, .22), (.145, .30), (0, .30)], M['steel'], n=56, b=.01)
+    node('arm'); tube([(0, .22, 0), (.0, .10, 0), (.05, .02, .0), (.18, -.005, 0), (.6, .02, .0), (1.05, .04, .01), (1.42, .035, -.03), *[(NX + x * CB - z * SB, y, NZ + x * SB + z * CB) for x, y, z in ((-.14, .03, -.12), (.12, .04, -.20), (.28, .035, -.175), (.33, .03, -.05))]], lambda t: .128 - .075 * t, M['steel'], 26, 10, **g())
+    k = len(bag); turned([(0, -.07), (.155, -.07), (.19, -.055), (.19, .035), (.172, .048), (.155, .03), (.145, .016), (0, .016)], M['black'], (.33, .03, 0), (0, 0, 1), 72, .006); turned([(0, .016), (.143, .016), (.10, .020), (.04, .024), (.03, .034), (0, .036)], M['alu'], (.33, .03, 0), (0, 0, 1), 64, .003)
+    for i in range(3): a = i / 3 * math.tau + .5; screw(.33 + math.cos(a) * .17, .03 + math.sin(a) * .17, .047, .014, M['steel'], (0, 0, 1), M['ink'])
     tube([(.33, .03, .07), (.38, -.02, .075), (.46, -.115, .04), (.485, -.145, 0)], .011, M['steel'], 10, 6, **g()); turned([(0, 0), (.026, 0), (.026, .06), (0, .06)], M['steel'], (.475, -.12, 0), (.6, -.8, 0), 20, .004); rod((.49, -.14, 0), (.52, -ARM_Y, 0), .009, .002, M['steel'], 10, .001, **g()); moved(k, Matrix.Translation(P(NX, 0, NZ)) @ rot('y', -math.degrees(BETA)))
+
+HORN = (48, 33, 5.2, 2.42)   # 喇叭朝哪：俯视角度、仰角、长、口沿半径
 
 def smoothstep(x, a, b): t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 def spl(p, i, t):
     a, b, c, d = p[max(i - 1, 0)], p[i], p[i + 1], p[min(i + 2, len(p) - 1)]; return [.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3) for k in (0, 1)]
 
 for w in WHICH:
-    reset(); FONT.clear(); FONT['f'] = bpy.data.fonts.load(FONT_FILE); M = {n: mat(n) for n in NAMES}; node('static'); globals()[w](M); finish(OUT, w, RES, SPP, lambda n: '~arm' if n in ('arm', 'yoke') else '~' + n if n == 'adaptor' else 'body')
+    reset(); FONT.clear(); FONT['f'] = bpy.data.fonts.load(FONT_FILE); FONT.update({n: bpy.data.fonts.load(p) for n in ('serif', 'round', 'roundb') if os.path.exists(p := os.path.join(FONTS, n + '.ttf'))}); M = {n: mat(n) for n in NAMES}; node('static'); globals()[w](M); finish(OUT, w, RES, SPP, lambda n: '~arm' if n in ('arm', 'yoke') else '~' + n if n == 'adaptor' else 'body')
