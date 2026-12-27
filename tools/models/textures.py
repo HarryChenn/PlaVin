@@ -45,8 +45,8 @@ def staves(h, w, seed, cols, widths, archs, rings, pores=1.0, gap=.72, bend=1.0,
         b = board(y1 - y0, w, seed + 40 * (i + 1), *cols, rings=rings * widths[i], arch=archs[i], pores=pores, bend=bend, core=core); b = np.roll(b, int(R.random() * w), 1); b = b * (.95 + .10 * R.random()) * (1 + (R.random() - .5) * np.array([.02, 0, -.05])); b[0] *= gap; b[-1] *= (1 + gap) / 2; a[y0:y1] = b
     return a
 
-which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'cloth', 'wool', 'felt', 'rug', 'leaf', 'art', 'brush']
-if 'oak' in which: save('oak', staves(1024, 2048, 11, ('#dcc4a0', '#c0a078', '#7a583a'), [10, 12, 8, 11, 9], [0, .30, 0, .22, 0], 1.7), 88)
+which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'cloth', 'wool', 'felt', 'rug', 'leaf', 'art', 'halves', 'plaster', 'concrete', 'brush']
+if 'oak' in which: save('oak', staves(1024, 2048, 11, ('#dccbb0', '#cbb594', '#957757'), [13, 17, 12], [0, .26, 0], 1.5, pores=.62, gap=.86), 88)
 if 'walnut' in which: save('walnut', staves(1024, 2048, 47, ('#8d6246', '#5f3d29', '#2a1912'), [1], [.085], 50, pores=.8, gap=1, bend=.3, core=.03), 88)
 if 'floor' in which:
     N, K = 2048, 8; a = np.zeros((N, N, 3)); ph = N // K; g = np.ones((N, N)); R = rs(5)
@@ -112,6 +112,19 @@ if 'art' in which:
     d.rectangle(s(110, 618, 856, 624), fill='#1f2426'); d.ellipse(s(812, 84, 924, 196), fill='#b9502f')
     im = im.resize((1024, 720), Image.LANCZOS); a = np.asarray(im, float) / 255; a = a * (1 + .018 * noise(720, 1024, .8, .8, 31) + .015 * noise(720, 1024, 5, 5, 32))[..., None]; save('art', a, 84)
 
+if 'halves' in which:
+    # 另一张画，原创：一张唱片横着切开，上下两半错开
+    S = 4; W, H = 1024 * S, 720 * S; im = Image.new('RGB', (W, H), '#e6dbc6'); d = ImageDraw.Draw(im); s = lambda *a: [v * S for v in a]
+    d.pieslice(s(150, 110, 650, 610), 180, 360, fill='#24352d'); d.pieslice(s(374, 110, 874, 610), 0, 180, fill='#b8692f')
+    for r in range(96, 240, 13): d.arc(s(400 - r, 360 - r, 400 + r, 360 + r), 180, 360, fill='#33483e', width=S); d.arc(s(624 - r, 360 - r, 624 + r, 360 + r), 0, 180, fill='#c67a40', width=S)
+    d.pieslice(s(340, 300, 460, 420), 180, 360, fill='#e6dbc6'); d.pieslice(s(564, 300, 684, 420), 0, 180, fill='#e6dbc6')
+    a = np.asarray(im.resize((1024, 720), Image.LANCZOS), float) / 255; a = a * (1 + .02 * noise(720, 1024, .8, .8, 35) + .016 * noise(720, 1024, 5, 5, 36))[..., None]; save('halves', a, 84)
+if 'plaster' in which:
+    # 抹灰墙：刮板留下的很淡的云纹。只管深浅，颜色由材质给
+    N = 1024; v = .955 + .011 * noise(N, N, 70, 110, 51) + .008 * noise(N, N, 16, 40, 52) + .006 * noise(N, N, 3, 7, 53) + .006 * noise(N, N, .7, .7, 54); save('plaster', np.repeat(v[..., None], 3, 2), 70)
+if 'concrete' in which:
+    # 磨平的水泥：大块云纹、细砂、零星小气孔
+    N = 1024; c = noise(N, N, 60, 80, 55) * .6 + noise(N, N, 18, 24, 56) * .4; v = .88 + .035 * c + .012 * noise(N, N, 5, 5, 57) + .016 * noise(N, N, .7, .7, 58); v = v - .22 * smooth(noise(N, N, 1.6, 1.6, 59), 3.1, 3.7); save('concrete', np.repeat(v[..., None], 3, 2) * np.array([1, .995, .985]), 76)
 if 'spines' in which:
     # 唱片柜里的书脊：64 条，名字都是编的
     from PIL import ImageFont

@@ -49,11 +49,11 @@ export class Stain {
   room(s: { uniforms: object; fragmentShader: string }, near: boolean) {
     Object.assign(s.uniforms, this.u);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', Stain.HEAD + `
-    uniform float sun;
+    uniform float sun; uniform vec3 deskLo, deskHi;
     float sunny(vec3 P, vec3 L) {
       if (sun < .01 || L.x > -.05) return 0.; float t = (-17. - P.x) / L.x, y = P.y + L.y * t, z = P.z + L.z * t, a = .06 + t * .008, bar = max(max(smoothstep(.2 + a, .2 - a, abs(z - 9.8)), smoothstep(.13 + a, .13 - a, abs(y - 4.2))), smoothstep(.13 + a, .13 - a, abs(y - 9.9)));
       float k = smoothstep(-1.4 - a, -1.4 + a, y) * smoothstep(15.6 + a, 15.6 - a, y) * smoothstep(2.2 - a, 2.2 + a, z) * smoothstep(17.4 + a, 17.4 - a, z) * (1. - bar) * mix(1., .3, max(smoothstep(8.4, 7.9, z), smoothstep(12., 12.5, z)));
-      vec3 lo = (vec3(-6.9, -4.35, -3.4) - P) / L, hi = (vec3(10.4, 0., 2.9) - P) / L, n = min(lo, hi), f = max(lo, hi); float e = max(max(n.x, n.y), max(n.z, 0.)), q = min(f.x, min(f.y, f.z)); return k * smoothstep(.25, -.05, q - e) * sun;
+      vec3 lo = (deskLo - P) / L, hi = (deskHi - P) / L, n = min(lo, hi), f = max(lo, hi); float e = max(max(n.x, n.y), max(n.z, 0.)), q = min(f.x, min(f.y, f.z)); return k * smoothstep(.25, -.05, q - e) * sun;
     }`).replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= [^;]*getShadow\( directionalShadowMap[^;]*;)/, `$1\n\t\tdirectLight.color *= ${near ? 'pane( toWorld( geometryPosition ) ) * stain( toWorld( geometryPosition ), directLight.direction * mat3( viewMatrix ) )' : 'sunny( toWorld( geometryPosition ), directLight.direction * mat3( viewMatrix ) )'};`)
       // 补光和射灯是给唱机打的，房间不吃
       .replace(/(getDirectionalLightInfo\([^;]*;[\s\S]*?)(\n\t\tRE_Direct)/, '$1\n\t\t#if ( UNROLLED_LOOP_INDEX >= NUM_DIR_LIGHT_SHADOWS )\n\t\tdirectLight.color = vec3( 0. );\n\t\t#endif$2').replace(/(getSpotLightInfo\([^;]*;)/, '$1 directLight.color = vec3( 0. );'));

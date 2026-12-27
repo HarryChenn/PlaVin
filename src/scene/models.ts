@@ -22,7 +22,7 @@ export async function model(n: string, withAo = true): Promise<{ scene: THREE.Gr
 }
 
 /** 趁空闲先下载：房间、音响和选好的那台唱机，进唱机页时就在缓存里了 */
-export const fetchModels = (tt: string) => Promise.all([...['room', 'hifi', 'clock', 'tt-' + tt].map(n => url(GLB, n + '.glb')), ...['room-day', 'hifi', 'clock', 'tt-' + tt, ...['floor', 'oak', 'spines', 'rug', 'cloth', 'leaf', 'art', 'outside', 'brush', 'walnut', ...tt === 'case' ? ['wool'] : ['walnut', 'glass', 'horn'].includes(tt) ? ['felt'] : []].map(n => 'tex/' + n), 'room-lamp', 'room-floor'].map(n => url(IMG, n + '.webp'))].map(u => fetch(u, { priority: 'low' } as RequestInit).then(r => r.blob()).catch(() => null)));
+export const fetchModels = (tt: string, room: string, tiles: string[], hifi: boolean) => Promise.all([...['room-' + room, ...hifi ? ['hifi'] : [], 'tt-' + tt].map(n => url(GLB, n + '.glb')), ...[`room-${room}-day`, ...hifi ? ['hifi'] : [], 'tt-' + tt, ...[...new Set([...tiles, 'brush', 'walnut'])].concat(tt === 'case' ? ['wool'] : ['walnut', 'glass', 'horn'].includes(tt) ? ['felt'] : []).map(n => 'tex/' + n), `room-${room}-lamp`, `room-${room}-floor`].map(n => url(IMG, n + '.webp'))].map(u => fetch(u, { priority: 'low' } as RequestInit).then(r => r.blob()).catch(() => null)));
 
 export type Look = THREE.MeshPhysicalMaterialParameters & { /** 拉丝 */ brush?: boolean };
 /** 材质按名字配。同一种材质，会亮的键各用各的一份 */

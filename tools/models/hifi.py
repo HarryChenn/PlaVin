@@ -1,10 +1,10 @@
-"""书架音箱、功放、座钟，造型原创。用法：python hifi.py 字体.ttf 输出目录 [hifi] [clock]；环境变量 RES、SPP
-音箱只做一只（网页摆两次），纸盆 cone 单独一个节点跟着低频动；功放的 knob 会转；钟的 hour / minute / second 是三根针。"""
+"""书架音箱、功放，造型原创。用法：python hifi.py 字体.ttf 输出目录；环境变量 RES、SPP
+音箱只做一只（网页摆两次），纸盆 cone 单独一个节点跟着低频动；功放的 knob 会转。"""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 
-FONT_FILE, OUT = sys.argv[1], sys.argv[2]; WHICH = sys.argv[3:] or ['hifi', 'clock']; RES = int(os.environ.get('RES', 1024)); SPP = int(os.environ.get('SPP', 32))
+FONT_FILE, OUT = sys.argv[1], sys.argv[2]; RES = int(os.environ.get('RES', 1024)); SPP = int(os.environ.get('SPP', 32))
 Z = (0, 0, 1)
 # 正对人的面板：先平躺着做，再竖起来。平躺时 (x, 厚度, -高)
 def upright(k): moved(k, rot('x', 90))
@@ -67,22 +67,6 @@ def amp(M):
     front(.86, 1.12, .40, .62, -1.13, -1.11, M['black'], .0, .008); text('SPEAKERS', -.57, .70, -1.1165, .04, M['inkl'], 'back')
     node('knob'); k = len(bag); knurled([(0, 0), (.285, 0), (.285, .02), (.262, .026), (.262, .05), (.268, .056), (.268, .205), (.255, .225), (.235, .238), (.225, .234), (0, .234)], M['knob'], (.92, my, 1.115), Z, 110, .006, (.055, .206)); front(-.0085, .0085, .10, .225, .2342, .2352, M['ink'], 0, 0, fine=0); moved(len(bag) - 1 and k + 1, Matrix.Translation(P(.92, my, 1.115)))
 
-def clock(M):
-    """小座钟：头在 (0,1.4,0)，网页里再整体往后仰一点"""
-    R, cy = .58, 1.4; node('stand'); turned([(0, 0), (.35, 0), (.36, .012), (.355, .045), (.33, .058), (.09, .066), (.055, .085), (0, .085)], M['rim'], (0, 0, 0), n=96, b=.006); turned([(0, .08), (.034, .08), (.034, .88), (0, .88)], M['rim'], (0, 0, -.03), n=32, b=.003); lathe([(0, 0), (.33, 0), (.33, .004), (0, .004)], M['rubber'], n=64, **g())
-    node('head'); turned([(0, -.115), (.40, -.115), (.53, -.10), (.575, -.06), (R, 0), (R, .095), (.572, .118), (.555, .126), (.548, .12), (.54, .085), (.0, .085)], M['rim'], (0, cy, 0), Z, 128, .006); lathe([(.545, .0865), (0, .0865)], M['dial'], (0, cy, 0), Z, 96, **g())
-    turned([(0, 0), (.06, 0), (.06, .05), (.045, .08), (0, .08)], M['rim'], (0, cy - R - .02, 0), n=32, b=.004)
-    for x, h, r in ((-.18, 1.42, .05), (.18, 1.42, .05), (0, 1.15, .035)): knurled([(0, 0), (r, 0), (r, .04), (0, .045)], M['steel'], (x, h, -.112), (0, 0, -1), 30, .003, (.005, .036))
-    for i in range(60):
-        five = i % 5 == 0; k = len(bag); w, a, b = (.0085, .425, .505) if five else (.0028, .482, .505); front(-w, w, a, b, .0868, .0872, M['ink'], 0, 0, fine=0); moved(k, Matrix.Translation(P(0, cy, 0)) @ rot('z', -i * 6))
-    for i in range(1, 13): a = i / 12 * math.tau; text(str(i), math.sin(a) * .365, cy + math.cos(a) * .365, .0872, .088, M['ink'], 'front')
-    text('LOCAL TIME', 0, cy - .20, .0872, .026, M['ink'], 'front', space=1.2)
-    lathe([(.546, .105), (.45, .125), (.32, .142), (.16, .152), (0, .155)], M['clear'], (0, cy, 0), Z, 96, **g(), angle=80)
-    for n, z, L, t, w0, w1 in (('hour', .098, .27, .06, .021, .015), ('minute', .106, .43, .07, .015, .0095)): node(n); i = len(bag); plate(0, 0, 0, 0, 0, .006, M['hand'], 0, .0015, 1, (), 0, pts=[(-w0, t), (w0, t), (w1, -L), (-w1, -L)]); upright(i); moved(i, Matrix.Translation(P(0, cy, z))); lathe([(0, 0), (.03, 0), (.03, .006), (0, .006)], M['hand'], (0, cy, z), Z, 32, **g())
-    node('second'); front(-.0032, .0032, cy - .12, cy + .455, .1145, .1165, M['sweep'], 0, 0, fine=0); front(-.009, .009, cy - .13, cy - .06, .1142, .1168, M['sweep'], .006, 0, fine=0); turned([(0, 0), (.021, 0), (.021, .008), (0, .010)], M['sweep'], (0, cy, .112), Z, 28, .002)
-
-NAMES = 'shell baffle rim rubber dark black paper cap guide dome steel ink inkb inkl brass red white face knob led dial clear hand sweep'.split()
-for w in WHICH:
-    reset(); FONT.clear(); FONT['f'] = bpy.data.fonts.load(FONT_FILE); M = {n: mat(n) for n in NAMES}
-    if w == 'hifi': speaker(M); amp(M); finish(OUT, w, RES, SPP, lambda n: 'amp' if n in ('amp', 'knob') else 'speaker')
-    else: clock(M); finish(OUT, w, RES // 2, SPP, lambda n: 'clock' if n in ('head', 'stand') else '~hands')
+NAMES = 'shell baffle rim rubber dark black paper cap guide dome steel ink inkb inkl brass red white face knob led'.split()
+reset(); FONT['f'] = bpy.data.fonts.load(FONT_FILE); M = {n: mat(n) for n in NAMES}
+speaker(M); amp(M); finish(OUT, 'hifi', RES, SPP, lambda n: 'amp' if n in ('amp', 'knob') else 'speaker')

@@ -61,7 +61,7 @@ export function buildTurntable(spec: TurntableSpec): TurntableRig {
   root.add((() => { const m = contactShadow(5.9, 4.9, 0.5); m.position.x = 0.5; return m; })());
   // 电源线；留声机靠发条，没有。信号线跟着功放走，在 hifi.ts
   const cables = new THREE.Group(); cables.name = 'cables'; root.add(cables);
-  if (B !== 'horn' && B !== 'case') cables.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[1.27, 0.43, -1.8], [1.28, 0.36, -2.05], [1.5, 0.05, -2.3], [2.7, 0.03, -2.5], [4.6, 0.03, -2.75], [5.6, 0.03, -3.15], [5.9, -0.02, -3.36]].map(v => new THREE.Vector3(...(v as [number, number, number])))), 90, 0.03, 10), std('#1a1a1a', 0, 0.6)));
+  if (B !== 'horn' && B !== 'case') cables.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[1.27, 0.43, -1.8], [1.28, 0.36, -2.05], [1.28, 0.07, -2.5], [1.27, 0.035, -2.8], [1.27, 0.03, -3.02], [1.27, -0.12, -3.2], [1.27, -0.9, -3.26]].map(v => new THREE.Vector3(...(v as [number, number, number])))), 90, 0.03, 10), std('#1a1a1a', 0, 0.6)));
 
   const mats = surface(looks(spec)), glowing: Record<string, THREE.MeshPhysicalMaterial[]> = {}, live = /^(start|rpm\d+|cue|vol|arm|yoke)$/;
   const ready = model(`tt-${spec.id}`).then(({ scene, ao }) => {

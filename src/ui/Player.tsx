@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ExternalLink, Heart, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Turntable, Unlink, Volume2, X } from 'lucide-react';
+import { ChevronLeft, ExternalLink, Heart, LampDesk, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Turntable, Unlink, Volume2, X } from 'lucide-react';
 import { getAlbum, getPressing, type Source } from '../catalog';
 import type { Album, Pressing } from '../catalog/types';
 import { loadCovers, loadPreviews, untitled } from '../catalog/apple';
@@ -15,6 +15,8 @@ import { consent } from '../audio/tube';
 import { Stage, type Cue, type StageState, type View } from '../scene/stage';
 import { carried, carry, fetchModels } from '../scene/models';
 import { deckName, savedTurntable, TURNTABLES } from '../scene/turntables';
+import { ROOMS, roomSays, savedRoom } from '../scene/rooms';
+import { roomTiles } from '../scene/room';
 import { caa } from '../catalog/all';
 import { credits, nobody, tongues } from '../catalog/words';
 import { L, tr, useLang } from '../i18n';
@@ -23,16 +25,16 @@ import { Cover, errText, IconBtn, Moving, place, rpmText, useOnline } from './bi
 import { leave } from './trail';
 
 const VIEWS: View[] = ['auto', 'top', 'needle'];
-const THUMB = import.meta.glob<string>('./tt/*.webp', { eager: true, query: '?url', import: 'default' });
+const THUMB = import.meta.glob<string>(['./tt/*.webp', './rooms/*.webp'], { eager: true, query: '?url', import: 'default' });
 const spinText = (r: number) => L(`${rpmText(r)} 转`, `${rpmText(r)} rpm`);
 
 /** 还没进唱机页就先把模型取下来 */
 function Haul({ done }: { done: boolean }) { const [part, set] = useState(0); useEffect(() => { if (done) return set(1); const t = setInterval(() => set(carried()), 150); return () => clearInterval(t); }, [done]); return <Moving done={done} part={part} />; }
-export const warm = () => fetchModels(savedTurntable().id);
+export const warm = () => { const r = savedRoom(); return fetchModels(savedTurntable().id, r.id, roomTiles(r), !!r.hifi); };
 
 export default function Player({ src, id, pid }: { src: Source; id: string; pid: string }) {
   useLang();
-  const host = useRef<HTMLDivElement>(null), [st, setSt] = useState<Stage | null>(null), [a, setA] = useState<Album>(), [p, setP] = useState<Pressing>(), [s, setS] = useState<StageState>(), [err, setErr] = useState(''), [seek, setSeek] = useState(false), [lost, setLost] = useState(false), [part, setPart] = useState(0), [again, setAgain] = useState(0), [panel, setPanel] = useState<'' | 'tracks' | 'table' | 'crate'>(''), [msg, setMsg] = useState(''), [store, setStore] = useState(''), [ready, setReady] = useState(false), [full, setFull] = useState(consent.get), [vids, setVids] = useState(0), [open, setOpen] = useState(false), [, setKept] = useState(0), tube = useRef<HTMLDivElement>(null), found = useRef<Awaited<ReturnType<typeof deepVideos>>>(undefined);
+  const host = useRef<HTMLDivElement>(null), [st, setSt] = useState<Stage | null>(null), [a, setA] = useState<Album>(), [p, setP] = useState<Pressing>(), [s, setS] = useState<StageState>(), [err, setErr] = useState(''), [seek, setSeek] = useState(false), [lost, setLost] = useState(false), [part, setPart] = useState(0), [again, setAgain] = useState(0), [panel, setPanel] = useState<'' | 'tracks' | 'table' | 'crate' | 'room'>(''), [msg, setMsg] = useState(''), [store, setStore] = useState(''), [ready, setReady] = useState(false), [full, setFull] = useState(consent.get), [vids, setVids] = useState(0), [open, setOpen] = useState(false), [, setKept] = useState(0), tube = useRef<HTMLDivElement>(null), found = useRef<Awaited<ReturnType<typeof deepVideos>>>(undefined);
   // 房间和唱机只搭一次；换唱片时留着，只换手里那张
   useEffect(() => {
     let on = true, x: Stage; carry(); try { x = new Stage(host.current!); } catch { setErr(L('这个浏览器打不开 3D（WebGL）。换一个浏览器，或打开硬件加速。', 'This browser cannot show 3D (WebGL). Try another browser or turn on hardware acceleration.')); return; }
@@ -113,7 +115,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
   const mine = TOUCH ? ['在曲目里可以贴 YouTube 链接，或换上自己的音频', 'Under Tracks you can paste a YouTube link or add your own audio'] : ['把 YouTube 链接或自己的音频拖到唱机上就能放', 'Drop a YouTube link or your own audio on the turntable to play it'];
   const note = !s || !p ? '' : s.message || (s.buffering ? L('正在缓冲…', 'Buffering…') : '') || (s.waiting ? s.waiting === 'load' ? L('视频正在打开，可能先放一段广告', 'Opening the video. An ad may play first.') : s.waiting === 'shut' ? L('点一下视频窗，就开始放', 'Tap the video to start it') : L('视频还没开始。在放广告就等一下，没动静就点一下视频窗', 'The video has not started. If an ad is playing, wait for it; if nothing moves, tap the video.') : s.offer?.over ? s.offer.none ? L('这首没有试听，选了放整首才有声音', 'No preview for this one. Choose full songs to hear it.') : L('试听放完了，选一下要不要接着放整首', 'Preview finished. Choose whether to go on with the full song.') : s.hush && sound ? s.hush.next ? L(`《${aimed?.title}》没有录音可放，接着放下一首`, `Nothing to play for “${aimed?.title}”. Moving on to the next track.`) : L(`《${aimed?.title}》没有录音可放`, `Nothing to play for “${aimed?.title}”`) : onDeck && !s.table.speeds.includes(p.rpm) ? L(`唱片是 ${spinText(p.spin ?? p.rpm)}，这台唱机没有这一档`, `${spinText(p.spin ?? p.rpm)} record: this turntable cannot play it`) : s.down && s.speed !== p.rpm ? L(`唱片是 ${spinText(p.rpm)}，现在是 ${spinText(s.speed)}`, `This record is ${spinText(p.rpm)}, playing at ${spinText(s.speed)}`) : (s.down || onDeck && s.auto && s.motor) && !sound && seek ? old ? L(`正在取整首录音… ${Math.floor(part * 100)}%`, `Loading the full recording… ${Math.floor(part * 100)}%`) : L('正在取试听…', 'Loading previews…') : s.down && !sound ? old ? L('录音没有取到，Internet Archive 没有回应。在曲目里点“再取一次”', 'The recording did not load; the Internet Archive did not respond. Tap “Try again” under Tracks') : untitled(p) ? L(`没查到这张的曲目，配不上试听。${mine[0]}`, `No track list found, so no previews. ${mine[1]}`) : lost ? L('Apple 的试听服务没有回应，稍后在曲目里点“30 秒试听”', 'Apple previews did not respond. Try “30-second previews” under Tracks later') : L(`Apple Music 上没有这一面的试听。${mine[0]}`, `Apple Music has no previews for this side. ${mine[1]}`) : '');
   useMedia(st, a, p, track ?? (s?.offer?.over || onDeck && s && !s.atRest ? side?.tracks[s.aim] : undefined), !!track, s);
-  const view = s?.view ?? 'auto', toggle = (k: 'tracks' | 'table' | 'crate') => setPanel(panel === k ? '' : k);
+  const view = s?.view ?? 'auto', toggle = (k: 'tracks' | 'table' | 'crate' | 'room') => setPanel(panel === k ? '' : k);
   // 画面上看得到的进展，念给用读屏的人
   const at = Math.floor(T + 0.001), up = side && L(`${side.name} 面`, `side ${side.name}`), say = !ready || !s ? '' : track ? L(`正在播放 ${side!.name}${s.spot.track + 1} ${track.title}`, `Playing ${side!.name}${s.spot.track + 1}, ${track.title}`) : onDeck ? L(`唱片在唱盘上，${up}朝上${s.motor ? '，唱盘在转' : ''}`, `The record is on the platter, ${up} up${s.motor ? ', spinning' : ''}`) : at === 2 ? L(`唱片拿出来了，${up}朝前`, `The record is out, ${up} facing you`) : at === 1 ? L('内袋拿出来了', 'The inner sleeve is out') : L('封套拿在手里', 'You are holding the sleeve');
   return <div role="main" className={['player', s?.dark && 'dark', panel && 'open', tubed && 'tubed', s?.staged && 'staged'].filter(Boolean).join(' ')} data-t={T.toFixed(2)} data-zone={s?.spot.zone} {...drop}><div className="gl" ref={host} />
@@ -125,6 +127,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
         <IconBtn label={L('换视角', 'Change view')} onClick={() => st?.setView(view === 'free' ? 'auto' : VIEWS[(VIEWS.indexOf(view) + 1) % 3])}><SwitchCamera /></IconBtn>
         <IconBtn label={L('换唱片', 'Records')} on={panel === 'crate'} onClick={() => toggle('crate')}><Library /></IconBtn>
         <IconBtn label={L('换唱机', 'Turntables')} on={panel === 'table'} onClick={() => toggle('table')}><Turntable /></IconBtn>
+        <IconBtn label={L('换桌面', 'Rooms')} on={panel === 'room'} onClick={() => toggle('room')}><LampDesk /></IconBtn>
         <IconBtn label={L('曲目', 'Tracks')} on={panel === 'tracks'} onClick={() => toggle('tracks')}><ListMusic /></IconBtn>
       </div></header>
     {err && <div className="sheet" role="alert"><p>{err}</p>{st && <button onClick={() => setAgain(n => n + 1)}><RotateCw />{L('再试一次', 'Try again')}</button>}</div>}
@@ -132,7 +135,11 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
       <div className="head"><h2>{L('换一张', 'Pick another')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
       <Crate now={`${src}/${id}`} by={a?.artist} go={() => setPanel('')} />
     </aside>}
-    {panel && panel !== 'crate' && p && s && <aside ref={box} className={panel === 'tracks' ? 'panel list' : 'panel'} aria-label={panel === 'table' ? L('换唱机', 'Turntables') : L('曲目', 'Tracks')}>
+    {panel === 'room' && s && <aside ref={box} className="panel" aria-label={L('换桌面', 'Rooms')}>
+      <div className="head"><h2>{L('桌面', 'Room')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
+      <ul className="decks">{ROOMS.map(r => <li key={r.id}><button aria-pressed={s.room.id === r.id} aria-busy={s.arranging && s.room.id === r.id} aria-label={`${tr(r.name)}${L('：', ': ')}${roomSays(r)}`} onClick={() => void st!.setRoom(r.id)}><img src={THUMB[`./rooms/${r.id}.webp`]} alt="" width="320" height="220" /><span>{tr(r.name)}</span></button></li>)}</ul>
+    </aside>}
+    {panel && panel !== 'crate' && panel !== 'room' && p && s && <aside ref={box} className={panel === 'tracks' ? 'panel list' : 'panel'} aria-label={panel === 'table' ? L('换唱机', 'Turntables') : L('曲目', 'Tracks')}>
       <div className="head"><h2>{panel === 'table' ? L('唱机', 'Turntable') : L('曲目', 'Tracks')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
       {panel === 'table' ? <ul className="decks">{TURNTABLES.map(t => <li key={t.id}><button aria-pressed={s.table.id === t.id} aria-busy={s.fetching && s.table.id === t.id} className={t.speeds.includes(p.rpm) ? undefined : 'no'} onClick={() => void st!.setTurntable(t.id)}><img src={THUMB[`./tt/${t.id}.webp`]} alt="" width="320" height="220" /><span>{tr(t.name)}{!t.speeds.includes(p.rpm) && <small>{L(`没有 ${rpmText(p.rpm)} 转`, `No ${rpmText(p.rpm)} rpm`)}</small>}</span></button></li>)}</ul> : <>
         <Songs p={p} s={s} mixed={vids > 0 && full !== 'no'} known={!seek && song > 0} play={(i, j) => void st!.playAt(i, j)} own={t => !!linkOf(`${src}/${id}`, t)} link={old ? undefined : relink} find={t => searchFor(a?.artist && !nobody(a.artist) ? tongues(a.artist)[0] : '', untitled(p) ? a?.title ?? '' : tongues(t)[0])} />
