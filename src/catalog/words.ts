@@ -2,7 +2,11 @@
 /** 日文新字体 → 简体，一字一对 */
 const JA = '黒黑沢泽浜滨竜龙桜樱恵惠広广斎斋斉齐辺边渋涩伝传円圆駅驿楽乐気气実实戦战読读売卖対对図图鉄铁発发徳德蔵藏栄荣両两児儿亜亚悪恶圧压囲围隠隐塩盐縁缘応应仮假壊坏懐怀絵绘拡扩覚觉関关観观陥陷勧劝歓欢帰归犠牺拠据挙举郷乡暁晓駆驱勲勋渓溪経经継继鶏鸡芸艺撃击県县倹俭剣剑険险圏圈検检権权顕显験验厳严効效鉱矿済济砕碎雑杂桟栈賛赞糸丝歯齿釈释収收従从獣兽縦纵粛肃処处焼烧奨奖乗乘浄净剰剩畳叠縄绳壌壤嬢娘譲让醸酿粋粹酔醉穂穗髄髓瀬濑摂摄専专銭钱繊纤捜搜挿插巣巢総总聡聪荘庄騒骚増增臓脏続续帯带滝泷択择単单団团弾弹遅迟鋳铸庁厅聴听逓递転转稲稻闘斗悩恼脳脑拝拜廃废抜拔晩晚姫姬払拂仏佛弁辩変变豊丰毎每満满黙默訳译薬药揺摇様样頼赖覧览猟猎涙泪塁垒隷隶霊灵齢龄歴历錬炼労劳鴎鸥嶋岛髙高﨑崎巌岩';
 /** 不分大小写、音调符号、繁简体、日文新字体和标点。t2s 一字一对 */
-export const folder = (t2s: string) => { const m = new Map<string, string>(); for (const t of [t2s, JA]) for (let i = 0; i + 1 < t.length; i += 2) m.set(t[i], t[i + 1]); return (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\x00-\x7f]/gu, c => m.get(c) ?? c).replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); };
+export const folder = (t2s: string, also = '') => { const m = new Map<string, string>(); for (const t of [t2s, JA, also]) for (let i = 0; i + 1 < t.length; i += 2) m.set(t[i], t[i + 1]); return (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\x00-\x7f]/gu, c => m.get(c) ?? c).replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); };
+/** 同一个字的另一种写法（《為妳鍾情》、打字多半打“你”），一字一对。索引里没有合，网页比对名字时合在一起，查索引时两种都查 */
+export const ALSO = '妳你邨村迴回廻回甦苏軽轻蛍萤髪发予预歳岁姉姐姊姐牠它';
+/** 一个词在索引里可能是哪几种写法 */
+export function rawsOf(w: string): string[] { let out = ['']; for (const c of w) { const l = [c]; for (let i = 1; i < ALSO.length; i += 2) if (ALSO[i] === c) l.push(ALSO[i - 1]); out = out.flatMap(x => l.map(y => x + y)); } return out; }
 const RUN = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}ー々]+|[^\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}ー々 ]+/gu, CJK = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}ー々]/u;
 /** 切词：西文按空格，中日韩文每两个字一组（单独一个字就是它自己）。s 要先 fold */
 export function wordsOf(s: string): string[] { const out = new Set<string>(); for (const r of s.match(RUN) ?? []) { const c = [...r]; if (!CJK.test(r) || c.length === 1) out.add(r); else for (let i = 0; i + 1 < c.length; i++) out.add(c[i] + c[i + 1]); } return [...out]; }

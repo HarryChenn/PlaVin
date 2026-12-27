@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Album } from './types';
 import t2s from './t2s.json';
-import { folder, inYears, parties, split, tongues } from './words';
+import { ALSO, folder, inYears, parties, split, tongues } from './words';
 import { packed } from '../again';
 import { loadIds } from './quick';
 import { dubsOf } from './nick';
@@ -17,7 +17,7 @@ export const caa = (mb: string) => `https://coverartarchive.org/release-group/${
 export function uuid(s: string) { const h = [...atob(s.replace(/-/g, '+').replace(/_/g, '/'))].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join(''); return h.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-'); }
 export interface Entry { a: Album; bits: number; key: string }
 /** 搜索时不分大小写、音调符号、繁简体和标点 */
-export const fold = folder(t2s);
+export const fold = folder(t2s, ALSO);
 export function toEntry([id, title, artist, year, bits, mb]: Row): Entry {
   const m = mb ? uuid(mb) : undefined, own = bits & 0x7fff, low = 31 - Math.clz32(own & -own), home = bits >> 15 & 1 ? 15 : bits >> 16 & 1 ? 16 : 0, /* 流行乐写“华语流行”“日本流行”；YMO 是电子，久石让是影视，照写 */ g = home && (!own || low === 1) ? home : low;
   return { bits, key: '', a: { id: String(id), source: 'discogs', title, artist, year: year ? String(year) : '', genre: GENRES[g] ?? '', mb: m, coverUrl: m && caa(m), link: `https://www.discogs.com/master/${id}`, pressings: [], ...(home ? { home: home === 15 ? 'zh' : 'ja' } : {}) } };

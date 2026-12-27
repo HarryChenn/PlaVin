@@ -3,7 +3,7 @@ import { own } from '../again';
 import { type Entry, fold, isBy, peekRow, toEntry, type Row } from './all';
 import { fromDump } from './discogs';
 import { STYLES } from './styles';
-import { binOf, Bytes, codeOf, codesOf, inYears, keyOf, loose, slotOf, split, tongues, wordsOf } from './words';
+import { binOf, Bytes, codeOf, codesOf, inYears, keyOf, loose, rawsOf, slotOf, split, tongues, wordsOf } from './words';
 // 目录以外的唱片：名单切成小块放在 find/ 里（tools/pack-find.mjs 生成），搜到哪个词才取哪一块，不用登录。
 interface Meta { rows: number; total: number; per: number; bins: number; ids: number; /** 版本和曲目分成几个文件，没有就是没打包 */ albums?: number }
 /** 一个词出现在哪些张里；part 表示太常见，只存了最热门的一部分 */
@@ -20,6 +20,10 @@ const rows = (m: Meta, n: number, at = '') => once(at + 'r' + n, async () => { l
 const row = async (m: Meta, i: number, at = '') => (await rows(m, Math.floor(i / m.per), at))[i % m.per];
 
 async function hits(m: Meta, w: string, dir = ''): Promise<Hits> {
+  const [l, ...more] = await Promise.all(rawsOf(w).map(x => listOf(m, x, dir))); if (!more.length) return l;
+  const at = new Map(l.at); for (const x of more) for (const [i, v] of x.at) at.set(i, Math.max(at.get(i) ?? 0, v)); return { at, part: [l, ...more].some(x => x.part) };
+}
+async function listOf(m: Meta, w: string, dir: string): Promise<Hits> {
   const at = new Map<number, number>(); let part = false; const b = await bin(`${dir}w/${binOf(w, m.bins)}`); if (!b) return { at, part };
   const r = new Bytes(b), like = loose(w), take: { from: number; n: number; exact: boolean }[] = []; let off = 0;
   for (let n = r.int(); n > 0; n--) { const t = r.text(), all = r.int(), kept = r.int(), len = r.int(); if (t === w || like && t.startsWith(w)) { take.push({ from: off, n: kept, exact: t === w }); if (kept < all) part = true; } off += len; }
@@ -118,8 +122,8 @@ export interface Label { name: string; total: number; rows: number[] }
 const PLAIN = new Set('records record recordings recording music label labels sound lab productions discos disques discs entertainment group ltd limited inc musik schallplatten'.split(' '));
 /** 按名字找厂牌。loose：少打了 Records 这类字也认，“ecm”就是 ECM Records。索引由 tools/pack-labels.mjs 生成 */
 export async function findLabel(q: string, loose = true): Promise<Label | undefined> {
-  const t = fold(q), m = t ? await deepMeta() : undefined; if (!m) return; const n = binOf(t, 1024);
-  const all = await once('label' + n, async () => { const b = await bin(`l/${n}`); if (!b) return []; const r = new Bytes(b), l = Array.from({ length: r.int() }, () => { const name = r.text(); return { name, key: fold(name), total: r.int(), kept: r.int(), len: r.int(), from: 0 }; }); let p = r.at; for (const x of l) { x.from = p; p += x.len; } return l.map(x => ({ ...x, b })); });
+  const t = fold(q), m = t ? await deepMeta() : undefined; if (!m) return; const c0 = [...t][0];
+  const all = (await Promise.all([...new Set(rawsOf(c0).map(c => binOf(c + t.slice(c0.length), 1024)))].map(n => once('label' + n, async () => { const b = await bin(`l/${n}`); if (!b) return []; const r = new Bytes(b), l = Array.from({ length: r.int() }, () => { const name = r.text(); return { name, key: fold(name), total: r.int(), kept: r.int(), len: r.int(), from: 0 }; }); let p = r.at; for (const x of l) { x.from = p; p += x.len; } return l.map(x => ({ ...x, b })); })))).flat();
   const x = all.filter(x => x.key === t || loose && x.key.startsWith(t + ' ') && x.key.slice(t.length + 1).split(' ').every(w => PLAIN.has(w))).sort((a, b) => b.total - a.total)[0]; if (!x) return;
   const r = new Bytes(x.b), l: [number, number][] = []; r.at = x.from; for (let i = 0, p = 0; i < x.kept; i++) { const v = r.int(); p += Math.floor(v / 16); l.push([p, v % 16]); } return { name: x.name, total: x.total, rows: l.sort((a, b) => b[1] - a[1]).map(y => y[0]) };
 }

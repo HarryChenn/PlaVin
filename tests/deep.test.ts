@@ -11,7 +11,7 @@ import { styles } from '../tools/pack-styles.mjs';
 const MB = Buffer.from('0123456789abcdef0123456789abcdef', 'hex').toString('base64url');
 const ROWS = [
   [101, 'Modal Soul', 'Nujabes', 2005, 1 << 5, MB, 'a', 9000], [102, 'Hydeout Productions 2nd Collection', 'Nujabes', 2007, 1 << 5, '', 'c', 2000], ['r555', 'Modal Test Pressing', 'Nujabes', 2006, 1 << 5, '', 's', 40],
-  [103, '黒船', 'サディスティック・ミカ・バンド = Sadistic Mika Band', 1974, 1 << 16, '', 'a', 3000], [104, '黑船', '別人', 1980, 1 << 15, '', 'a', 12], [105, 'The The', 'The The', 1983, 1, '', 'a', 500], [106, "Ágætis Byrjun", 'Sigur Rós', 1999, 1, '', 'a', 30000], [107, 'Quiet Emotion', 'Naoko Gushima', 2018, 1 << 16, '', 'a', 900, '77'], [108, 'Mellow Medicine', 'Gushima N.', 2018, 1 << 16, '', 'a', 80, '77'],
+  [103, '黒船', 'サディスティック・ミカ・バンド = Sadistic Mika Band', 1974, 1 << 16, '', 'a', 3000], [104, '黑船', '別人', 1980, 1 << 15, '', 'a', 12], [105, 'The The', 'The The', 1983, 1, '', 'a', 500], [109, '為妳鍾情', '張國榮', 1985, 1 << 15, '', 'a', 700], [106, "Ágætis Byrjun", 'Sigur Rós', 1999, 1, '', 'a', 30000], [107, 'Quiet Emotion', 'Naoko Gushima', 2018, 1 << 16, '', 'a', 900, '77'], [108, 'Mellow Medicine', 'Gushima N.', 2018, 1 << 16, '', 'a', 80, '77'],
   ...Array.from({ length: 7000 }, (_, i) => [1000 + i, `The Song ${i}`, `Artist ${i % 900}`, 1970 + i % 40, 1, '', 'a', 5 + i % 50]),
 ];
 // 曲名索引：编号是收它的那张唱片
@@ -19,7 +19,7 @@ const SONGS = [[101, 'Feather', 'Nujabes', 0, 0, '', '', 9000, ''], [106, 'Svefn
 beforeAll(() => {
   const dir = mkdtempSync(join(tmpdir(), 'find-')); pack(ROWS, dir, JSON.parse(readFileSync('src/catalog/t2s.json', 'utf8')), 10, {}, new Map([['77', ['Naoko Gushima', '具島直子']]]));
   pack(SONGS, join(dir, 's'), JSON.parse(readFileSync('src/catalog/t2s.json', 'utf8')), 0, {}, new Map([['77', ['Naoko Gushima', '具島直子']]]));
-  styles(dir, ['101\tJazzy Hip-Hop|Instrumental', '102\tJazzy Hip-Hop', 'r555\tJazzy Hip-Hop', '106\tPost Rock|Bossanova|Bossa Nova', '105\tPost-Punk', '9999999\tPost Rock', ...ROWS.slice(9).map(r => `${r[0]}\tPost Rock`)].join('\n'), 1);
+  styles(dir, ['101\tJazzy Hip-Hop|Instrumental', '102\tJazzy Hip-Hop', 'r555\tJazzy Hip-Hop', '106\tPost Rock|Bossanova|Bossa Nova', '105\tPost-Punk', '9999999\tPost Rock', ...ROWS.slice(10).map(r => `${r[0]}\tPost Rock`)].join('\n'), 1);
   vi.stubGlobal('fetch', async (u: string) => { const f = join(dir, u.replace(/^find\//, '')); return existsSync(f) ? new Response(readFileSync(f)) : new Response('', { status: 404 }); });
 });
 const names = async (q: string) => (await findDeep(q)).map(e => e.a.title);
@@ -37,7 +37,7 @@ describe('分片名单', () => {
   it('按艺人搜，热门的在前，单曲标出来', async () => { const l = await findDeep('nujabes'); expect(l.map(e => e.a.title)).toEqual(['Modal Soul', 'Hydeout Productions 2nd Collection', 'Modal Test Pressing']); expect(l[2].a).toMatchObject({ id: 'r555', kind: 's', link: 'https://www.discogs.com/release/555' }); expect(l[0].a).toMatchObject({ year: '2005', mb: '01234567-89ab-cdef-0123-456789abcdef' }); });
   it('分批到的，后来的只接在后面', async () => { const parts: string[][] = [], all = (await findDeep('song', 160, l => parts.push(l.map(e => e.a.id)))).map(e => e.a.id); expect(all.length).toBe(160); expect(parts.map(p => p.length)[0]).toBe(12); expect(parts.length).toBeGreaterThan(2); for (const p of parts) expect(p).toEqual(all.slice(0, p.length)); let n = 0; await findDeep('nujabes', 160, () => { n++; }); expect(n).toBe(0); });
   it('打到一半、词序颠倒、不写音调符号都行', async () => { expect(await names('nuja mod')).toEqual(['Modal Soul', 'Modal Test Pressing']); expect(await names('byrjun agaetis')).toEqual([]); expect(await names('byrjun sigur ros')).toEqual(['Ágætis Byrjun']); });
-  it('繁简日体互通', async () => { expect((await names('黑船')).sort()).toEqual(['黑船', '黒船'].sort()); expect(await names('サディスティック')).toEqual(['黒船']); });
+  it('繁简日体互通', async () => { expect((await names('黑船')).sort()).toEqual(['黑船', '黒船'].sort()); expect(await names('サディスティック')).toEqual(['黒船']); for (const q of ['为你钟情', '為妳鍾情', '張國榮 為你鍾情']) expect(await names(q)).toEqual(['為妳鍾情']); });
   it('艺人换一种文字写也搜得到，显示的还是唱片上的署名', async () => { for (const q of ['具島直子', '具岛直子', 'naoko gushima']) expect(await names(q)).toEqual(['Quiet Emotion', 'Mellow Medicine']); expect((await findDeep('具岛 mellow')).map(e => e.a.artist)).toEqual(['Gushima N.']); });
   it('太常见的词核对过名字才算', async () => { expect(await names('the song 4321')).toEqual(['The Song 4321']); expect((await names('the')).length).toBe(160); expect((await names('the song')).length).toBeGreaterThan(100); });
   it('按编号取', async () => { expect(await deepRow('106')).toMatchObject({ title: 'Ágætis Byrjun', artist: 'Sigur Rós' }); expect(await deepRow('r555')).toMatchObject({ id: 'r555' }); expect(await deepRow('99999999')).toBeUndefined(); expect(await deepRow('abc')).toBeUndefined(); });
