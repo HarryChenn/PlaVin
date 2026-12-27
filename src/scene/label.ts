@@ -3,7 +3,7 @@ import type { Album, Pressing, Side } from '../catalog/types';
 import { fmt } from '../audio/groove';
 import { L } from '../i18n';
 import { rng } from '../rng';
-import { brief, canvas, type Ctx, fit, FONT, lum, paletteOf, rgb } from './art';
+import { brief, canvas, type Ctx, fit, FONT, linesOf, lum, paletteOf, rgb } from './art';
 
 /** 标芯：纸贴在唱片中间。版式都是自己画的，按年代换，同一家厂牌同一时期用同一种；颜色跟着封面走 */
 const S = 1024, H = S / 2, TAU = Math.PI * 2;
@@ -31,14 +31,15 @@ interface Sheet { g: Ctx; name: string; cat: string; year: string; rpm: string; 
 let wide = false; const dodge = (y: number) => !wide ? y : y > H + 100 ? 766 + (y - 640) * 0.8 : y > 240 && y < 400 ? 240 + (y - 240) * 0.35 : y;
 /** 曲目：center 居中一行一首；否则歌名靠左、时长靠右 */
 function songs(s: Sheet, x: number, y: number, w: number, h: number, ink: string, center = false) {
-  y = dodge(y); if (wide) h = Math.min(h, 936 - y); const { g, tracks } = s, lh = Math.min(34, h / Math.max(1, tracks.length)), z = Math.min(25, lh * 0.8); g.fillStyle = ink; g.font = `500 ${z}px ${FONT}`;
+  y = dodge(y); if (wide) h = Math.min(h, 936 - y); const { g } = s, rows = linesOf(s.tracks), lh = Math.min(34, h / Math.max(1, rows.length)), z = Math.min(25, lh * 0.8); g.fillStyle = ink; g.font = `500 ${z}px ${FONT}`;
   // 靠左靠右的那种，宽度按最窄的一行算，时长才对得齐
-  const room = Math.min(w, H + chord(y + lh * (tracks.length - 0.2), 64) / 2 - x);
-  tracks.forEach((t, i) => {
-    const b = y + lh * (i + 0.8), time = t.assumed || !t.duration ? '' : fmt(t.duration), tw = time ? g.measureText(time).width + 18 : 0, n = `${i + 1}. `;
+  const room = Math.min(w, H + chord(y + lh * (rows.length - 0.2), 64) / 2 - x);
+  rows.forEach(({ head, t, i }, k) => {
+    const b = y + lh * (k + 0.8); if (head) { line(g, head, x, b, center ? Math.min(w, chord(b)) : room, z, 700, center ? 'center' : 'left'); g.font = `500 ${z}px ${FONT}`; return; }
+    const time = t.assumed || !t.duration ? '' : fmt(t.duration), tw = time ? g.measureText(time).width + 18 : 0, n = /^\d+\. /.test(t.title) ? '' : `${i + 1}. `; /* 曲名自己带着第几乐章的，不再编号 */
     if (center) { g.textAlign = 'center'; g.fillText(cut(g, n + t.title, Math.min(w, chord(b)) - tw) + (time ? `  ${time}` : ''), x, b); return; }
     const nw = z * 1.35; g.textAlign = 'left'; g.fillText(`${i + 1}`, x, b); g.fillText(cut(g, t.title, room - nw - tw), x + nw, b); g.textAlign = 'right'; g.fillText(time, x + room, b);
-  }); g.textAlign = 'left'; return y + lh * tracks.length;
+  }); g.textAlign = 'left'; return y + lh * rows.length;
 }
 const line = (g: Ctx, text: string, x: number, y: number, max: number, size: number, weight: number, align: CanvasTextAlign = 'center', stretch = 100) => { fit(g, text, max, size, weight, stretch); /* 特别长的曲名、署名截短；厂牌名再长也写全 */ if (text.replace(/[\u3040-\u9fff]/g, 'xx').length > 40 && parseFloat(/([\d.]+)px/.exec(g.font)![1]) < size * 0.6) text = brief(g, text, max, size, weight); g.textAlign = align; g.fillText(text, x, dodge(y)); };
 const ring = (g: Ctx, r: number, w: number, c: string) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(H, H, r, 0, TAU); g.stroke(); };

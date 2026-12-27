@@ -1,5 +1,5 @@
 import { L } from '../i18n';
-import type { Album, Pressing, VinylLook } from '../catalog/types';
+import type { Album, Pressing, Track, VinylLook } from '../catalog/types';
 import { rng } from '../rng';
 import { dimsOf, fmt, type GrooveMap } from '../audio/groove';
 import { outline } from '../catalog/shape';
@@ -93,12 +93,14 @@ function duotone(cover: CanvasImageSource, zoom: number, dark: string, light: st
 }
 /** 两种拉得开的颜色，给配图用 */
 const pairOf = (pal: string[]) => { const l = [...pal].sort((a, b) => lum(a) - lum(b)), a = l[0], b = l[l.length - 1]; return lum(b) - lum(a) > 0.25 ? [a, b] : [a, '#e9e2d2']; };
+/** 一面印几行：换了一段先印那段的名字（第几交响曲、套装里的哪张），再是曲目 */
+export const linesOf = (ts: Track[]): { head?: string; t: Track; i: number }[] => ts.flatMap((t, i) => t.head && t.head !== ts[i - 1]?.head ? [{ head: t.head, t, i }, { t, i }] : [{ t, i }]);
 /** 一面一段，排成几栏；返回最低处 */
 function sidesList(g: Ctx, p: Pressing, x: number, y: number, w: number, room: number, cols: number, ink: string) {
-  const list = p.sides.filter(s => s.tracks.length), rows = Math.ceil(list.length / cols), gap = 40, cw = (w - gap * (cols - 1)) / cols, most = Math.max(1, ...list.map(s => s.tracks.length)), lh = Math.min(33, (room / Math.max(1, rows) - 58) / most), z = Math.min(23, lh * 0.72); let low = y; g.fillStyle = ink;
+  const list = p.sides.filter(s => s.tracks.length); if (list.length > 12) cols = Math.max(cols, 4); const rows = Math.ceil(list.length / cols), gap = cols > 3 ? 26 : 40, head = list.length > 12 ? 40 : 58, cw = (w - gap * (cols - 1)) / cols, most = Math.max(1, ...list.map(s => linesOf(s.tracks).length)), lh = Math.min(33, (room / Math.max(1, rows) - head) / most), z = Math.min(23, lh * 0.72); let low = y; g.fillStyle = ink;
   list.forEach((s, i) => {
-    const X = x + (i % cols) * (cw + gap), row = Math.floor(i / cols), Y = y + row * (most * lh + 58); g.textAlign = 'left'; g.font = `800 ${Math.max(18, z)}px ${FONT}`; g.fillText(L(`${s.name} 面`, `Side ${s.name}`), X, Y);
-    s.tracks.forEach((t, k) => { const v = Y + 3 + lh * (k + 1), time = t.duration && !t.assumed ? fmt(t.duration) : ''; g.font = `500 ${z}px ${FONT}`; g.textAlign = 'left'; g.fillText(`${k + 1}`, X, v); let n = t.title; const max = cw - z * 1.4 - (time ? g.measureText(time).width + 16 : 0); while (g.measureText(n).width > max && n.length > 4) n = n.slice(0, -2) + '…'; g.fillText(n, X + z * 1.4, v); g.textAlign = 'right'; g.fillText(time, X + cw, v); low = Math.max(low, v); });
+    const X = x + (i % cols) * (cw + gap), row = Math.floor(i / cols), Y = y + row * (most * lh + head); g.textAlign = 'left'; g.font = `800 ${Math.max(18, z)}px ${FONT}`; g.fillText(L(`${s.name} 面`, `Side ${s.name}`), X, Y);
+    linesOf(s.tracks).forEach(({ head, t, i: no }, k) => { const v = Y + 3 + lh * (k + 1), time = t.duration && !t.assumed ? fmt(t.duration) : ''; g.textAlign = 'left'; low = Math.max(low, v); if (head) { g.fillText(brief(g, head, cw, z, 700), X, v); return; } g.font = `500 ${z}px ${FONT}`; g.fillText(`${no + 1}`, X, v); let n = t.title; const max = cw - z * 1.4 - (time ? g.measureText(time).width + 16 : 0); while (g.measureText(n).width > max && n.length > 4) n = n.slice(0, -2) + '…'; g.fillText(n, X + z * 1.4, v); g.textAlign = 'right'; g.fillText(time, X + cw, v); });
   }); g.textAlign = 'left'; return low;
 }
 const imprint = (p: Pressing) => [p.label, p.catno, p.year, p.country].filter(Boolean).join('   ');
@@ -106,7 +108,7 @@ function barcode(g: Ctx, p: Pressing, x = 740, y = 850) { if (!p.barcode) return
 
 /** 没有封底图时画的封底：曲目、厂牌和编号都来自资料，配图取自封面。坐标系 1000×1000 */
 export function drawBack(g: Ctx, size: number, a: Album, p: Pressing, cover?: CanvasImageSource) {
-  const pal = paletteOf(a), bg = pal[0], ink = inkOn(bg, pal), R = rng(a.title + 'back'), [d, l] = pairOf(pal), many = p.sides.length > 4 || Math.max(...p.sides.map(s => s.tracks.length), 0) > 9, kind = !cover || many ? 0 : 1 + Math.floor(R() * 3);
+  const pal = paletteOf(a), bg = pal[0], ink = inkOn(bg, pal), R = rng(a.title + 'back'), [d, l] = pairOf(pal), many = p.sides.length > 4 || Math.max(...p.sides.map(s => linesOf(s.tracks).length), 0) > 9, kind = !cover || many ? 0 : 1 + Math.floor(R() * 3);
   g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = bg; g.fillRect(0, 0, 1000, 1000); const pic = (x: number, y: number, w: number, h: number, zoom: number) => { const c = duotone(cover!, zoom, d, l, w, h); if (c) g.drawImage(c, x, y, w, h); }, foot = () => { g.fillStyle = ink; g.textAlign = 'left'; g.font = `600 20px ${FONT}`; g.fillText(imprint(p), 60, 936); barcode(g, p); };
   if (kind === 1) { // 上半幅配图
     const four = p.sides.length > 2, u = four ? 400 : 470; pic(0, 0, 1000, u, 1.5); g.fillStyle = ink; g.fillText(brief(g, a.title, 580, 46, 800), 60, u + 68); g.textAlign = 'right'; g.fillText(brief(g, a.artist, 280, 28, 500), 940, u + 68); g.textAlign = 'left'; g.fillRect(60, u + 88, 880, 2); sidesList(g, p, 60, u + 132, 880, 740 - u, 2, ink); foot();
