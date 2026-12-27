@@ -2,6 +2,7 @@ import type { Album, Pressing, Side } from './types';
 import { picks } from './picks';
 import { fillMusicBrainz, findMusicBrainz, loadMusicBrainz, searchMusicBrainz } from './musicbrainz';
 import { discogsToken, fillDiscogs, fitSides, fromDump, loadDiscogs, searchDiscogs } from './discogs';
+import { loadIds } from './quick';
 import { adopt, type Entry, fold, loadAll, peekRow, state } from './all';
 import { deepAlbum, deepRow } from './deep';
 import { albumFromApple, artistCovers, limited, storesOf } from './apple';
@@ -57,14 +58,14 @@ const partial = new Set<string>();
 export async function getAlbum(src: Source, id: string, fresh = false): Promise<Album> {
   if (src === 'archive') { const a = (await oldRecords()).find(x => x.id === id); if (!a) throw new Error('没有这张专辑'); cache.set(key(src, id), a); return a; }
   if (src !== 'discogs' && src !== 'musicbrainz') { const a = (await picks()).find(x => x.id === id); if (!a) throw new Error('没有这张专辑'); return a; }
-  const k = key(src, id), c = cache.get(k); if (c && !(fresh && partial.has(k))) return c; let a: Album; partial.delete(k);
+  const k = key(src, id), c = cache.get(k); if (c && !(fresh && partial.has(k))) return c; let a: Album; partial.delete(k); /* 直接打开链接的，封面编号还没取 */ const ids = src === 'discogs' ? Promise.race([loadIds(), new Promise(ok => setTimeout(ok, 1200))]) : undefined;
   if (src === 'musicbrainz') a = await loadMusicBrainz(id);
   else { const pick = (await picks()).find(x => x.id === id), row = await rowOf(id).catch(e => { if (!pick && !discogsToken.get()) throw e; }) ?? pick; if (discogsToken.get()) a = { ...await loadDiscogs(id), mb: row?.mb }; else {
     if (!row) throw new Error('要 token'); let lost = false, x = await fromList(row).catch(() => { lost = true; return undefined; });
     if (!x) { const m = await fromMusicBrainz(row).catch(() => null), p = m ? undefined : await albumFromApple(row).catch(() => null); x = m ?? p ?? undefined; lost ||= m === null || p === null; }
     a = x ?? { ...row, guess: lost ? 'missed' : 'none', pressings: [blank(row)] }; if (lost) partial.add(k);
   } }
-  cache.set(k, a); return a;
+  await ids; cache.set(k, a); return a;
 }
 /** Discogs 整份数据里的版本和曲目，不用登录 */
 async function fromList(row: Album): Promise<Album | undefined> { const d = await deepAlbum(row.id); if (d?.rows.length) return { ...row, pressings: d.rows.map(v => { const p = fromDump(v, d.lists[+v[6]]); for (const s of p.sides) for (const t of s.tracks) if (t.by === row.artist) delete t.by; return p; }) }; }
