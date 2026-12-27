@@ -143,7 +143,7 @@ func pack(dir string) {
 									put(12+i, c[i])
 								}
 								v := ""
-								if n, ok := song[plain(c[1])]; ok {
+								if n, ok := song[key(c[1])]; ok {
 									v = strconv.Itoa(n)
 									sung.Add(1)
 								}

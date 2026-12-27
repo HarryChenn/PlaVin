@@ -23,6 +23,15 @@
         "https://raw.githubusercontent.com/HarryChenn/Vinyl_Player_Simulator/data/songs-20261201.tar"
       ],
       "sha256": "16a0472d9217e745e09876aca380785ef236b3f7950002f6a54f7bef25037764"
+    },
+    {
+      "into": "public/find",
+      "videos": true,
+      "urls": [
+        "https://raw.githubusercontent.com/HarryChenn/Vinyl_Player_Simulator/data/videos-20261201.tar.00",
+        "https://raw.githubusercontent.com/HarryChenn/Vinyl_Player_Simulator/data/videos-20261201.tar.01"
+      ],
+      "sha256": "b4cc6a628b0ea887f025bf644fd4442c3c54213e7a96b5ce491901f68dde6b0f"
     }
   ]
 }

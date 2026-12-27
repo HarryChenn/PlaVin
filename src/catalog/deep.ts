@@ -100,9 +100,11 @@ export interface Pressed { rows: string[][]; lists: string[][][] }
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 /** 这张专辑里哪些歌有整首的视频：按曲名查 */
 export async function deepVideos(id: string): Promise<(title: string) => { id: string; len: number } | undefined> {
-  const g = await part(id), none = () => undefined; if (!g?.c[19]) return none; const { c, at, sum } = g, by = new Map<string, { id: string; len: number }>(), v = sum(c[16], at), l = sum(c[2], at), t = sum(c[11], l), n = c[11].slice(l, l + +c[2][at]).reduce((s, x) => s + +x, 0);
-  for (let i = t; i < t + n; i++) if (c[19][i]) { const k = v + +c[19][i]; by.set(plain(c[13][i]), { id: c[17][k], len: +c[18][k] }); }
-  return title => by.get(plain(title));
+  // 曲名先要一样，再看繁简、译名：“獨上西樓”和“独上西楼”，“Radarman”和“Radarman = レーダーマン”
+  const names = (t: string) => tongues(t).map(x => plain(fold(x))).filter(Boolean);
+  const g = await part(id), none = () => undefined; if (!g?.c[19]) return none; const { c, at, sum } = g, by = new Map<string, { id: string; len: number }>(), near = new Map<string, { id: string; len: number }>(), v = sum(c[16], at), l = sum(c[2], at), t = sum(c[11], l), n = c[11].slice(l, l + +c[2][at]).reduce((s, x) => s + +x, 0);
+  for (let i = t; i < t + n; i++) if (c[19][i]) { const k = v + +c[19][i], x = { id: c[17][k], len: +c[18][k] }; by.set(plain(c[13][i]), x); for (const n of names(c[13][i])) if (!near.has(n)) near.set(n, x); }
+  return title => { const x = by.get(plain(title)); if (x) return x; for (const n of names(title)) { const y = near.get(n); if (y) return y; } };
 }
 /** 一首歌在这张唱片里排第几、共几首：各版本的曲名可能换一种文字写，位置一样 */
 export async function deepSpot(id: string, title: string): Promise<{ i: number; n: number } | undefined> {

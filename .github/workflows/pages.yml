@@ -21,6 +21,7 @@ jobs:
         with: { path: public/find, key: "find-${{ hashFiles('tools/find.json') }}" }
       - run: npm ci
       - run: npm test
+      - run: go test tools/dump/*.go
       - run: npm run build
       - uses: actions/upload-pages-artifact@v4
         with: { path: dist }

@@ -65,6 +65,8 @@ describe('版本和曲目', () => {
     const { gzipSync } = await import('node:zlib'), serve = (c: string[][]) => { vi.resetModules(); vi.stubGlobal('fetch', async (u: string) => u === 'find/meta.json' ? new Response('{"rows":2,"albums":1}') : u === 'find/a/0.z' ? new Response(gzipSync(c.map(x => x.join('\n')).join('\x02'))) : new Response('', { status: 404 })); return import('../src/catalog/deep'); };
     const { deepVideos } = await serve([...cols, ['2', '1'], ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc'], ['258', '270', '181'], ['0', '', '1', '0', '', '', '', '1', '', '0']]), one = await deepVideos('38722'), two = await deepVideos('r1');
     expect(one('dreams!')).toEqual({ id: 'aaaaaaaaaaa', len: 258 }); expect(one('The Chain')).toEqual({ id: 'bbbbbbbbbbb', len: 270 }); expect(one('Bonus')).toBeUndefined(); expect(two('Два')).toEqual({ id: 'ccccccccccc', len: 181 }); expect(two('Раз')).toBeUndefined(); expect((await deepVideos('5'))('Dreams')).toBeUndefined();
+    const han = cols.map((c, i) => i === 13 ? c.map(t => t === 'Раз' ? '獨上西樓 = Alone' : t) : c), zh = await (await serve([...han, ['0', '1'], ['ddddddddddd'], ['200'], ['', '', '', '', '', '', '', '', '0', '']])).deepVideos('r1');
+    for (const t of ['獨上西樓 = Alone', '独上西楼', '獨上西樓', 'Alone', '独上西楼 = 另译']) expect(zh(t)).toEqual({ id: 'ddddddddddd', len: 200 }); expect(zh('西樓')).toBeUndefined();
     const old = await serve(cols); expect((await old.deepVideos('38722'))('Dreams')).toBeUndefined();
     expect(await old.deepSpot('38722', 'the chain')).toEqual({ i: 1, n: 2 }); expect(await old.deepSpot('38722', 'Two')).toEqual({ i: 3, n: 5 }); expect(await old.deepSpot('r1', 'Dreams')).toBeUndefined();
   });
