@@ -27,6 +27,8 @@ export function merge(text: string, { pk, all, deep, more, old, fix }: Piles): {
   const list = (f?.also ? got.filter(x => isBy(x, text)).length > (f.han ? 3 : 0) ? [...got, ...near] : [...near, ...got] : got.length ? got : near).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); return { list, guess: !!f && !got.length && !!near.length };
 }
 
+/** 先把搜索要用的名单取好，打字时就不用等 */
+export const ready = () => { void picks(); void loadAll(deepMeta()).catch(() => {}); };
 export interface Found { of: string; list: Album[]; songs: Song[]; fix?: Fix; guess: boolean; /** 都找过了 */ done: boolean }
 /** 唱片柜里的搜索：有多少先给多少，live 变成假就停。自己的名单里一张都没有时，才去网上的数据库问 */
 export async function searchAll(text: string, put: (f: Found) => void, live: () => boolean): Promise<void> {
