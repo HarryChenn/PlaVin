@@ -2,7 +2,7 @@ import { type Entry, find, fold, isBy, keep, loadAll, state } from './all';
 import { deepMeta, findDeep, findSongs, type Song } from './deep';
 import { matchPick, searchOnline } from './index';
 import { joined, sounded, spelled, warm } from './near';
-import { nicked } from './nick';
+import { nicked, spelt } from './nick';
 import { getLang } from '../i18n';
 import { matchOld, oldRecords } from './old';
 import { picks } from './picks';
@@ -24,11 +24,11 @@ export async function findTunes(text: string): Promise<Song[]> {
 type Deeper = (t: string, put?: (l: Entry[]) => void) => Promise<Entry[]>;
 /** 打的是拼音就不用等整份名单：分片里没几张时马上去认，认出来先列，到一批列一批 */
 export async function heard(text: string, rows: Entry[], deeper: Deeper, put: (f: Fix) => void): Promise<void> {
-  const nick = nicked(text), to = nick || (rows.length > 12 ? '' : await sounded(text, rows.length > 0).catch(() => '')); if (!to) return; const show = (l: Entry[]) => { if (l.length) put({ of: text, to, same: false, also: rows.length > 0, han: true, rows: l }); }; show(await deeper(to, show));
+  const nick = nicked(text), full = nick || spelt(text), to = full || (rows.length > 12 ? '' : await sounded(text, rows.length > 0).catch(() => '')); if (!to) return; const show = (l: Entry[]) => { if (l.length) put({ of: text, to, same: !!full && !nick, also: (!full || !!nick) && rows.length > 0, han: !full || !!nick, rows: l }); }; show(await deeper(to, show));
 }
 /** 看看打的字是不是换个写法更对。rows 是照原样搜到的 */
 export async function mend(text: string, rows: Entry[], pk: Album[], deeper: Deeper): Promise<Fix | undefined> {
-  const nick = nicked(text), near = nick || joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), said = near || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
+  const nick = nicked(text), near = nick || spelt(text) || joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), said = near || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
     // 拼错了又碰巧搜到几张冷门的（micheal jackson、madona）：没有艺人叫这个，改对了又正好是一位有名的，也列出来
     typo = near || said || hot.length > 3 || rows.filter(e => isBy(e.a, text)).length > 3 ? '' : spelled(state.list, text), to = near || said || (!found || state.list.slice(0, 6000).some(e => e.a.artist === typo) ? typo : ''), more = to ? await deeper(to) : [];
   return to ? { of: text, to, same: !!near && !nick, also: (!!nick || !near) && found > 0, han: !!said || !!nick, rows: more } : undefined;
@@ -36,7 +36,8 @@ export async function mend(text: string, rows: Entry[], pk: Album[], deeper: Dee
 /** 几份名单并成一份，同一张只列一次。guess：照原样一张都没有，列的是猜的写法 */
 export function merge(text: string, { pk, all, deep, more, old, fix }: Piles): { list: Album[]; guess: boolean } {
   const mine = new Map(pk.map(a => [a.id, a])), look = (t: string, d: Entry[]) => find(all, t, d).map(x => mine.get(x.id) ?? x), { years } = split(text), f = fix?.of === text ? fix : undefined, near = f ? look(f.to, f.rows) : [], words = fold(text).split(' ').filter(Boolean), ids = new Set<string | undefined>();
-  const got = [...f?.same ? near : [], ...pk.filter(x => matchPick(x, text)), ...look(text, deep), ...more.filter(x => inYears(years, fold(x.title), x.year)), ...words.length ? old.filter(x => matchOld(x, words)) : []];
+  const hits = pk.filter(x => matchPick(x, text)), /* 只是年份、厂牌、流派对上的精选，不排在名字对上的前面：搜 1984 先出 Van Halen 那张 */ named = (x: Album) => words.every(w => fold(`${x.artist} ${x.title} ${x.alias ?? ''}`).includes(w));
+  const got = [...f?.same ? near : [], ...hits.filter(named), ...look(text, deep), ...hits, ...more.filter(x => inYears(years, fold(x.title), x.year)), ...words.length ? old.filter(x => matchOld(x, words)) : []];
   const list = (f?.also ? got.filter(x => isBy(x, text)).length > (f.han ? 3 : 0) ? [...got, ...near] : [...near, ...got] : got.length ? got : near).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); return { list, guess: !!f && !got.length && !!near.length };
 }
 

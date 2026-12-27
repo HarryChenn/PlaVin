@@ -239,6 +239,7 @@
 - [x] 热门专辑的封面成批取：`public/catalog/apple.json` 存着 Apple 的专辑编号（`tools/fetch-apple.mjs` 生成，约一个半小时，可以中断接着跑），一个请求取回一屏，不用一张张等 archive.org（线上量过，它一半的封面要十来秒）。被拒就歇一分钟，照旧用原来的（`src/catalog/quick.ts`）
 - [x] 按大家的叫法搜（`src/catalog/nick.ts`，手工整理，只收通行的叫法）：led zeppelin iv、white album、metallica black album 找到登记成 Untitled、The Beatles、Metallica 的那张，专辑页写明“又叫”；枪花、鲍勃·迪伦、月之暗面、巴赫 大提琴、贝多芬第九交响曲、银翼杀手这类中文名当场换成原名，不用等 MusicBrainz
 - [x] 古典唱片的长署名（乐团、指挥、独唱全写上）：列表里最多两行；自动画的封面、背面、标芯和书脊只写前几位加省略号，不再缩成看不清的一行；厂牌名照旧写全
+- [x] 搜索排序：打半个名字（Hendrix、Marley、Floyd、Stones）先出名气大的那位；打缩写（RHCP、RATM、CCR、DSOTM）当全名搜；艺人加专辑名打全了排第一；只有年份或厂牌对上的精选不再排到名字对上的前面（搜 1984 先出 Van Halen）；打中文译名也能找到外文歌（昨日重现、挪威的森林）
 
 ## 等用户决定（不阻塞）
 

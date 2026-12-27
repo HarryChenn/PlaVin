@@ -1,7 +1,7 @@
 import { fold } from './all';
 // 大家平时怎么叫：中文乐迷叫外国艺人、名盘、作曲家、电影的中文名，换成原名再搜；名字就叫乐队名或“无题”的专辑，按俗名也搜得到。只收通行的叫法。
 
-/** 俗名挂在专辑上（Discogs 的专辑编号）。编号后面是它在 Discogs 上的名字 */
+/** 俗名挂在专辑上（Discogs 的专辑编号）。编号后面是它在 Discogs 上的名字。~ 打头的只用来搜，不写在专辑页上 */
 const DUBS: Record<string, string> = {
   4300: 'Led Zeppelin IV|Led Zeppelin 4|Zoso|Four Symbols', // Led Zeppelin · Untitled
   46402: 'White Album', // The Beatles · The Beatles
@@ -13,14 +13,15 @@ const DUBS: Record<string, string> = {
   14499: 'Brown Album', // The Band · The Band
   21695: 'Tripod', // Alice In Chains · Alice In Chains
   9649: 'Parentheses', // Sigur Rós · ( )
+  23934: '~Sgt Pepper|~Sgt Peppers', 38722: '~Rumors', 10362: '~DSOTM', 11703: '~WYWH', 288153: '~MBDTF', 484590: '~GKMC', 810214: '~TPAB', // 简称和常见的另一种拼法
   4010: 'The Man Machine', 2877: 'Trans Europe Express', 3228: 'Radio Activity', // Kraftwerk 的英文名
 };
 let dubs: Map<string, string[]> | undefined;
 /** 这张专辑的俗名，已经去掉大小写和标点 */
-export const dubsOf = (id: string) => (dubs ??= new Map(Object.entries(DUBS).map(([k, v]) => [k, v.split('|').map(fold)]))).get(id);
+export const dubsOf = (id: string) => (dubs ??= new Map(Object.entries(DUBS).map(([k, v]) => [k, v.split('|').map(x => fold(x.replace('~', '')))]))).get(id);
 
 /** 写给人看的那个俗名，专辑页上用 */
-export const calledOf = (a: { id: string; source: string }) => a.source === 'discogs' ? DUBS[a.id]?.split('|')[0] : undefined;
+export const calledOf = (a: { id: string; source: string }) => a.source === 'discogs' && DUBS[a.id]?.[0] !== '~' ? DUBS[a.id]?.split('|')[0] : undefined;
 
 /** 原名: 中文叫法 */
 const WHO = `The Beatles:披头士 甲壳虫 披头四|The Rolling Stones:滚石乐队 滚石乐团|Pink Floyd:平克弗洛伊德|Led Zeppelin:齐柏林飞艇 齐柏林飞船|Queen:皇后乐队 皇后合唱团|Nirvana:涅槃乐队 超脱乐队|Radiohead:电台司令 收音机头 电台头
@@ -52,6 +53,10 @@ Star Wars:星球大战 星际大战|The Godfather:教父|Blade Runner:银翼杀�
 const SONGS = `The Sound Of Silence:寂静之声|Scarborough Fair:斯卡布罗集市 斯卡保罗集市|Stairway To Heaven:天堂阶梯 通往天堂的阶梯 天国的阶梯|Yesterday Once More:昨日重现|Hey Jude:嘿朱迪 嗨朱迪|Norwegian Wood:挪威的森林|Strawberry Fields Forever:永远的草莓地|Like A Rolling Stone:像一块滚石 像滚石一样|Blowin' In The Wind:答案在风中飘 答案在风中飘扬|Knockin' On Heaven's Door:敲开天堂的门 敲开天堂之门|November Rain:十一月的雨 十一月雨|Smells Like Teen Spirit:少年心气|Take Me Home, Country Roads:乡村路带我回家|Unchained Melody:人鬼情未了 奔放的旋律|My Heart Will Go On:我心永恒|Right Here Waiting:此情可待|Careless Whisper:无心快语 无心低语|Last Christmas:去年圣诞节|Moon River:月亮河|Autumn Leaves:秋叶 枯叶|Fly Me To The Moon:带我飞向月球 带我飞到月球|La Vie En Rose:玫瑰人生|Amazing Grace:奇异恩典|El Condor Pasa:老鹰之歌|Dancing Queen:舞蹈皇后|Billie Jean:比利珍|I Will Survive:我会活下去|What A Wonderful World:多么美好的世界 美好的世界|Singin' In The Rain:雨中曲|Edelweiss:雪绒花|Auld Lang Syne:友谊地久天长|Für Elise:致爱丽丝 献给爱丽丝|Air On The G String:G弦上的咏叹调|Canon Pachelbel:帕赫贝尔卡农|Merry-Go-Round Of Life:人生的旋转木马`;
 /** 跟着上面的名字一起打的词。单独打不算 */
 const ALONG = 'Cello:大提琴|Violin:小提琴|Piano:钢琴|Symphony:交响曲|Concerto:协奏曲|Sonata:奏鸣曲|Waltz:圆舞曲|Four Seasons:四季|Nocturnes:夜曲|Requiem:安魂曲|Live:现场版 现场|Greatest Hits:精选集 精选|Soundtrack:电影原声带 电影原声 原声带 原声大碟 原声|:的专辑 专辑 唱片 黑胶 乐队 乐团 合唱团 的';
+/** 艺人的缩写和绰号 */
+const SHORT: Record<string, string> = { rhcp: 'Red Hot Chili Peppers', ratm: 'Rage Against The Machine', ccr: 'Creedence Clearwater Revival', nin: 'Nine Inch Nails', elo: 'Electric Light Orchestra', gnr: "Guns N' Roses", mbv: 'My Bloody Valentine', atcq: 'A Tribe Called Quest', soad: 'System Of A Down', qotsa: 'Queens Of The Stone Age', csny: 'Crosby, Stills, Nash & Young', ymo: 'Yellow Magic Orchestra', tupac: '2Pac', biggie: 'The Notorious B.I.G.', 'biggie smalls': 'The Notorious B.I.G.', 'notorious big': 'The Notorious B.I.G.', 'the notorious big': 'The Notorious B.I.G.', elvis: 'Elvis Presley', kgatlw: 'King Gizzard And The Lizard Wizard', bjm: 'The Brian Jonestown Massacre' };
+/** 打头的是缩写就换成全名，后面的照旧：rhcp californication */
+export function spelt(q: string): string { const w = fold(q).split(' '); for (let n = Math.min(3, w.length); n; n--) { const to = SHORT[w.slice(0, n).join(' ')]; if (to) return [to, ...w.slice(n)].join(' '); } return ''; }
 const flat = (s: string) => fold(s).replace(/ /g, ''), read = (s: string) => s.split(/[|\n]/).flatMap(x => { const [to, l] = x.split(/:(?=[^:]*$)/); return l.split(' ').map(k => [flat(k), to] as const); }).sort((a, b) => b[0].length - a[0].length);
 let main: (readonly [string, string])[] | undefined, along: typeof main;
 /** 打的是中文叫法，换成原名；认不全的返回空，照原样搜 */

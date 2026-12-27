@@ -27,11 +27,14 @@ export const keyOf = (a: Album) => [fold(`${a.artist} ${a.title}`), ...dubsOf(a.
 /** 每个词都要出现，写了年份的按年份挑；名字一样的排前面，其余按原来的热门顺序。extra 是从分片名单里已经搜到的，接在后面一起排 */
 export function find(list: Entry[], q: string, extra: Entry[] = []): Album[] {
   const s = split(q), k = fold(q), n = fold(s.name), w = n.split(' ').filter(Boolean); if (!w.length && !s.years.length) return [];
-  const name = (e: Entry) => e.key ||= keyOf(e.a), hit = list.filter(e => w.every(x => name(e).includes(x)) && inYears(s.years, name(e), e.a.year)); extra.forEach(name); hit.push(...extra);
+  const name = (e: Entry) => e.key ||= keyOf(e.a), at = new Map<Entry, number>(), hit = list.filter((e, i) => { const ok = w.every(x => name(e).includes(x)) && inYears(s.years, name(e), e.a.year); if (ok) at.set(e, i); return ok; }); extra.forEach(name); hit.push(...extra);
   // 专辑和艺人同名时，看哪边更热门：搜 Radiohead 先出乐队的唱片，搜 Blue 先出那张专辑
-  const bare = (x: string) => x.replace(/^the /, ''), same = (x: string) => x === k || !!n && bare(x) === bare(n), by = (e: Entry) => same(fold(e.a.artist)), titled = hit.findIndex(e => same(fold(e.a.title)) && !by(e)), band = hit.findIndex(by), first = band >= 0 && (titled < 0 || band < titled);
-  /** 打的正是这张的俗名：White Album、Led Zeppelin IV */
-  const dubbed = (e: Entry) => dubsOf(e.a.id)?.some(d => same(d) || same(`${bare(fold(e.a.artist))} ${d}`) || bare(n) === `${bare(fold(e.a.artist))} ${d}`), rank = (e: Entry) => dubbed(e) ? -1 : first && by(e) ? 0 : same(fold(e.a.title)) ? 1 : by(e) ? 2 : e.key.startsWith(n || k) ? 3 : w.length || e.key.includes(k) ? 4 : 5;
+  const bare = (x: string) => x.replace(/^the /, ''), q0 = bare(n || k), same = (x: string) => x === k || !!n && bare(x) === bare(n), by = (e: Entry) => same(fold(e.a.artist)), titled = hit.findIndex(e => same(fold(e.a.title)) && !by(e)), band = hit.findIndex(by), first = band >= 0 && (titled < 0 || band < titled);
+  // 只打了姓或半个名字：Hendrix、Marley、Floyd、Stones。真叫这个名字的又远没有那么热门，就先出名气大的那位
+  const exact = Math.min(...[titled, band].map(i => at.get(hit[i]) ?? Infinity)), half = (e: Entry) => (at.get(e) ?? Infinity) * 4 < exact && ` ${bare(fold(e.a.artist))} `.indexOf(` ${q0} `) > 0;
+  /** 打的正是这张的俗名（White Album、Led Zeppelin IV），或者艺人加专辑名都打全了 */
+  const sure = (e: Entry) => { const a = bare(fold(e.a.artist)); return [fold(e.a.title), ...dubsOf(e.a.id) ?? []].some((t, i) => i && same(t) || [t, bare(t)].some(t => q0 === `${a} ${t}` || q0 === `${t} ${a}`)); };
+  const rank = (e: Entry) => sure(e) ? -2 : half(e) ? -1 : first && by(e) ? 0 : same(fold(e.a.title)) ? 1 : by(e) ? 2 : e.key.startsWith(n || k) ? 3 : w.length || e.key.includes(k) ? 4 : 5;
   return hit.map(e => [rank(e), e] as const).sort((x, y) => x[0] - y[0]).map(([, e]) => e.a);
 }
 

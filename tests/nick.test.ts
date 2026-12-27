@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { find, type Row, toEntry } from '../src/catalog/all';
-import { nicked } from '../src/catalog/nick';
+import { nicked, spelt } from '../src/catalog/nick';
 const all = ['top', 'rest'].flatMap(n => (JSON.parse(readFileSync(`public/catalog/${n}.json`, 'utf8')) as Row[]).map(toEntry)), first = (q: string) => { const a = find(all, q)[0]; return a && `${a.artist} · ${a.title} ${a.year}`; };
 
 test('名字就叫乐队名、或者“无题”的专辑，按大家叫惯的名字搜得到', () => {
@@ -23,4 +23,11 @@ test('换成的原名在目录里真的有', async () => {
   const src = readFileSync('src/catalog/nick.ts', 'utf8'), names = [...src.matchAll(/const (?:WHO|COMPOSERS|TITLES) = `([^`]*)`/g)].flatMap(m => m[1].split(/[|\n]/)).map(x => x.replace(/:[^:]*$/, '')), more = (JSON.parse(readFileSync('public/catalog/more.json', 'utf8')) as Row[]).map(toEntry), l = [...all, ...more];
   expect(names.length).toBeGreaterThan(250); // 西城男孩出过黑胶，但不在这份热门目录里，在整份名单里
   expect(names.filter(x => !find(l, x).length)).toEqual(['Westlife']);
+});
+test('打半个名字、倒着打、打缩写，也先出最可能要的那张', () => {
+  for (const [q, who] of [['hendrix', /Hendrix/], ['marley', /^Bob Marley/], ['floyd', /^Pink Floyd/], ['stones', /Rolling Stones/], ['zeppelin', /^Led Zeppelin/]] as const) expect(first(q)).toMatch(who);
+  expect(first('red taylor swift')).toMatch(/· Red/); expect(first('jay z blueprint')).toBe('Jay-Z · The Blueprint 2001'); expect(first('sgt peppers')).toMatch(/^The Beatles · Sgt/); expect(first('rumors')).toMatch(/^Fleetwood Mac/); expect(first('1984')).toBe('Van Halen · 1984 1984');
+  // 同名的专辑本来就更热门的，不受影响
+  expect(first('red')).toMatch(/ Red/); expect(first('bad')).toMatch(/^Michael Jackson/); expect(first('blue')).toMatch(/^Joni Mitchell/); expect(first('queen')).toMatch(/^Queen/); expect(first('the band')).toMatch(/^The Band/);
+  expect(['rhcp', 'RATM', 'rhcp californication', 'biggie', 'radiohead'].map(spelt)).toEqual(['Red Hot Chili Peppers', 'Rage Against The Machine', 'Red Hot Chili Peppers californication', 'The Notorious B.I.G.', '']);
 });
