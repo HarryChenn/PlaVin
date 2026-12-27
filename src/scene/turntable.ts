@@ -28,10 +28,10 @@ export function buildTurntable(spec: TurntableSpec): TurntableRig {
   const zone = (id: string, to: THREE.Object3D, geo: THREE.BufferGeometry, x: number, y: number, z: number) => { const m = new THREE.Mesh(geo, ghost); m.position.set(x, y, z); m.userData.hit = id; to.add(m); hits.push(m); return m; };
   const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), controls: Record<string, THREE.Object3D> = {};
   /** 台面上的一个操作件：原点放在它自己的中心，好转、好按 */
-  const key = (n: string, [x, z, w, d]: Spot, h = 0.24, up = 0.05) => { const g = part(n, root, x, DECK, z); zone(n, g, box(w, h, d), 0, up, 0); const o = new THREE.Object3D(); o.position.y = 0.05; g.add(o); controls[n] = o; return g; };
+  const key = (n: string, [x, z, w, d]: Spot, h = 0.24, up = 0.05) => { const g = part(n, root, x, DECK, z); zone(n, g, box(w, h, d), 0, up, 0); const o = new THREE.Object3D(); o.position.y = up; g.add(o); controls[n] = o; return g; };
 
   part('static'); const platter = part('platter'), adaptor = part('adaptor', platter); zone('platter', platter, cyl(1.57, 1.6, 0.15, 48), 0, Y0 - 0.08, 0);
-  const start = key('start', at.start), keys = (at.rpm ?? []).map((q, i) => key(`rpm${spec.speeds[i]}`, q)), cue = at.cue ? part('cue', root, at.cue[0], linear ? DECK : at.cueY ?? DECK + 0.1, at.cue[1]) : undefined;
+  /* 藏在底座下面的开关，从台面一直够到它 */ const start = kind === 'rock' ? key('start', at.start, 0.62, -0.26) : key('start', at.start), keys = (at.rpm ?? []).map((q, i) => key(`rpm${spec.speeds[i]}`, q)), cue = at.cue ? part('cue', root, at.cue[0], linear ? DECK : at.cueY ?? DECK + 0.1, at.cue[1]) : undefined;
   if (cue) { zone('cue', cue, linear ? box(at.cue![2] * 0.28, 0.24, at.cue![3] * 0.2) : box(at.cue![2], 0.3, at.cue![3]), 0, 0, linear ? 0 : at.cue![3] / 2 - 0.11); const o = new THREE.Object3D(); o.position.set(0, 0.03, linear ? 0 : at.cue![3] - 0.28); cue.add(o); controls.cue = o; }
   // 四向板：上抬、下落、往里、往外；停止键和开始键是同一条板的两头
   if (cue && linear) { const [, , w, d] = at.cue!; for (const [n, x, z, a, b] of [['cueup', 0, -0.3, 1, 0.4], ['cuedown', 0, 0.3, 1, 0.4], ['cuein', -0.32, 0, 0.36, 0.2], ['cueout', 0.32, 0, 0.36, 0.2]] as const) { zone(n, cue, box(w * a, 0.24, d * b), x * w, 0.05, z * d); const o = new THREE.Object3D(); o.position.set(x * w, 0.03, z * d); cue.add(o); controls[n] = o; } }
