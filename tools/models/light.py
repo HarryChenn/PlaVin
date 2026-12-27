@@ -49,13 +49,26 @@ def tidy(v, rows):
         v[s] = np.where(m[..., None], b / np.maximum(1 - left, 1e-6), a)
     return v
 
+def lift(v, on, reach=3):
+    """墙角、踢脚线总有一截埋在别的东西里，烤出来全黑，紧挨着露出来的边，取样时会沾上，看着是一圈断断续续的黑线。
+    比旁边突然暗下去的像素（和它外面那一格过渡的）不要，用同一块里挨着的颜色往里补 reach 格"""
+    lab, _ = nd.label(on); lum = v.mean(2) * on; near = nd.maximum_filter(lum, 9); dead = on & (lum < near * .2)
+    bad = dead | (nd.binary_dilation(dead, np.ones((3, 3))) & on & (lum < near * .85)); live = on & ~bad; v = v.copy(); P = lambda x, i, j: np.roll(x, (i, j), (0, 1))
+    for _ in range(reach):
+        k = np.zeros(lab.shape, np.float32); b = np.zeros_like(v)
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                if i or j: q = P(live, i, j) & (P(lab, i, j) == lab) & bad & ~live; k += q; b += P(v, i, j) * q[..., None]
+        hit = k > 0; v[hit] = b[hit] / k[hit][:, None]; live = live | hit
+    return v
+
 def pack(out, quality=96):
     """按各自的满刻度开平方存成 8 位，刻度写进 room.json"""
     tops, w = {}, None
     for k in ('day', 'lamp', 'floor'):
         a = np.load(f'{out}/{k}.npy').astype(np.float32)
         if w is None: on = cover(f'{out}/room.glb', a.shape[0]); w = on.astype(np.float32); rows = list(strips(cover(f'{out}/room.glb', a.shape[0], ROUND))); print('细条', len(rows))
-        top = tops[k] = round(float(np.percentile(a, 99.7)), 4); v = np.sqrt(np.clip(a / top, 0, 1)); v = tidy(v, rows); f = np.clip(fill(v, w), 0, 1); b = io.BytesIO()
+        top = tops[k] = round(float(np.percentile(a, 99.7)), 4); v = lift(np.sqrt(np.clip(a / top, 0, 1)), on); v = tidy(v, rows); f = np.clip(fill(v, w), 0, 1); b = io.BytesIO()
         Image.fromarray((f * 255 + .5).astype(np.uint8)).save(b, 'WEBP', quality=quality, method=6, use_sharp_yuv=True); open(f'{out}/room-{k}.webp', 'wb').write(b.getvalue())
         e = np.abs(np.asarray(Image.open(b).convert('RGB')) / 255. - v)[w > 0] * 255; print(k, '满刻度', top, len(b.getvalue()) // 1024, 'KB，平均差', round(float(e.mean()), 2), '级，最差百分之一', round(float(np.percentile(e, 99)), 1))
     json.dump(tops, open(f'{out}/room.json', 'w'))

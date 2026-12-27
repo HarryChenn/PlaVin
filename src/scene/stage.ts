@@ -9,6 +9,7 @@ import { buildInner, buildSleeve } from './sleeve';
 import { buildRecord, disposeTree, HALF } from './record';
 import { buildTurntable, Y0, type TurntableRig } from './turntable';
 import { L } from '../i18n';
+import { Sharp } from './sharp';
 import { beat } from './beat';
 import { deckName, rpmText, savedTurntable, savedVolume, saveTurntable, saveVolume, TURNTABLES, type TurntableSpec } from './turntables';
 import { contactShadow } from './extras';
@@ -50,7 +51,7 @@ export class Stage {
 
   constructor(private el: HTMLElement) {
     const r = this.r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(location.search.includes('debug=fast') ? 0.4 : Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = GRADE; r.toneMappingExposure = 1.22; el.appendChild(r.domElement);
+    r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = GRADE; r.toneMappingExposure = 1.22; el.appendChild(r.domElement);
     this.room(); r.localClippingEnabled = true; this.spec = savedTurntable(); this.audio.volume = savedVolume(); this.rig = buildTurntable(this.spec); this.scene.add(this.rig.root); this.wire(); this.tune();
     this.staged = Promise.allSettled([this.ready, this.rig.ready, this.hifi?.ready]).then(() => Promise.race([laid(), wait(6000)])).then(() => new Promise<void>(ok => { requestAnimationFrame(() => requestAnimationFrame(() => ok())); setTimeout(ok, 1500); })).then(() => { this.shownUp = true; if (!this.dead) this.emit(); });
     this.ctl = new OrbitControls(this.cam, r.domElement); this.ctl.enableDamping = true; this.ctl.enablePan = false; this.ctl.minDistance = 1.4; this.ctl.maxDistance = 21; this.ctl.maxPolarAngle = 1.5; this.ctl.enabled = false;
@@ -445,9 +446,12 @@ export class Stage {
   nudge(d: number) { this.setVolume(Math.round((this.audio.volume + d) * 20) / 20); const [x, y] = this.spotOf('vol'), seen = (this.hifi?.knob || this.spec.body === 'case') && x > 40 && y > 90 && x < this.el.clientWidth - 40 && y < this.el.clientHeight - 10; if (seen) this.turned = performance.now(); else this.say(L(`音量 ${Math.round(this.audio.volume * 100)}`, `Volume ${Math.round(this.audio.volume * 100)}`)); }
   turned = -1e4;
   private focus = new Focus(); private lens = true; private tip = new THREE.Vector3();
-  private slow = 0; private quality = 1; private calm = matchMedia('(prefers-reduced-motion: reduce)').matches; private debug = location.search.includes('debug');
-  /** 连续掉帧就先关景深，再降分辨率，还不够就停阴影 */
-  private adapt(ms: number) { if (this.debug || document.hidden || ms > 400) return; this.slow = this.slow * 0.96 + (ms > 30 ? 1 : 0) * 0.04; if (this.slow > 0.75 && this.lens && this.view === 'needle') { this.lens = false; this.slow = 0; } else if (this.slow > 0.75 && this.quality > 0.4) { this.quality *= 0.75; this.slow = 0; this.r.setPixelRatio(Math.min(devicePixelRatio, 2) * this.quality); this.resize(); this.frugal = this.quality < 0.5; } }
+  private keen = new Sharp(); private calm = matchMedia('(prefers-reduced-motion: reduce)').matches; private debug = location.search.includes('debug');
+  /** 画多细由它看着办（scene/sharp.ts）；降到最低还不够就停阴影 */
+  private adapt(ms: number) {
+    if (this.debug || document.hidden || ms > 400) return; const { x: w, y: h } = this.span, a = this.keen.feed(ms, devicePixelRatio, w, h, this.lens && this.view === 'needle');
+    if (a === 'lens') this.lens = false; else if (a === 'size') { this.resize(); this.frugal = this.keen.quality < 0.5; }
+  }
   /** 影子只在有东西动过时重画。唱盘在转不算：圆的影子不变 */
   private cast: number[] = []; private frugal = false;
   private shade() {
@@ -562,7 +566,7 @@ export class Stage {
     const e = this.camInit && !this.calm ? 1 - Math.exp(-dt * 3.2) : 1; this.camInit = true; this.cam.position.lerp(g.p, e); this.ctl.target.lerp(g.t, e); this.cam.lookAt(this.ctl.target);
   }
   private span = new THREE.Vector2(1, 1);
-  private resize() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.span.set(w, h); this.r.setSize(w, h); this.cam.aspect = w / h; if (this.cam.view?.enabled) this.cam.setViewOffset(w, h, this.pad.x, this.pad.y, w, h); this.cam.updateProjectionMatrix(); }
+  private resize() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.span.set(w, h); this.r.setPixelRatio(location.search.includes('debug=fast') ? 0.4 : this.keen.ratio(devicePixelRatio, w, h)); this.r.setSize(w, h); this.cam.aspect = w / h; if (this.cam.view?.enabled) this.cam.setViewOffset(w, h, this.pad.x, this.pad.y, w, h); this.cam.updateProjectionMatrix(); }
 
   // ---------- 状态 ----------
   subscribe(f: (s: StageState) => void) { this.subs.add(f); f(this.state()); return () => { this.subs.delete(f); }; }

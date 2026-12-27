@@ -303,7 +303,7 @@ for g in groups.values():
 for d in lps.data.uv_layers['Light'].data:
     k = int(d.uv.x); s_, t_ = d.uv.x - k, d.uv.y; a, b, c, e = [min(spot[k].items(), key=lambda i: sum((m - n) ** 2 for m, n in zip(i[0], q)))[1] for q in PROX[k // 3][k % 3]]; d.uv = a.lerp(b, s_).lerp(e.lerp(c, s_), t_)
 os.makedirs(OUT, exist_ok=True)
-for k in SETS:
+for k in () if os.environ.get('KEEP') else SETS:  # KEEP=1：光照用上回烤好的，只重新导出形体（面和光照坐标不能动过）
     only(k); img = bpy.data.images.new(k, RES, RES, float_buffer=True, alpha=True); img.generated_color = (0, 0, 0, 0)
     for m in bpy.data.materials:
         if not m.use_nodes: continue
@@ -315,6 +315,13 @@ for k in SETS:
     a = np.empty(RES * RES * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(RES, RES, 4)[::-1, :, :3].copy(); save_light(k, denoise(a))
 for g in groups.values():
     bm = bmesh.new(); bm.from_mesh(g.data); i = [m.name for m in g.data.materials].index('proxy'); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == i], context='FACES'); bm.to_mesh(g.data); bm.free(); g.data.attributes.remove(g.data.attributes['px'])
+# 墙、地、顶是一块块拼的，边贴着边，压缩坐标后会漏出一丝黑底：每块往外多伸 4 毫米，互相搭住
+for g in groups.values():
+    names = [m.name for m in g.data.materials]
+    for f in g.data.polygons:
+        if names[f.material_index] not in ('wall', 'wall-n', 'floor', 'ceil') or f.area < 4: continue
+        c = f.center.copy(); vs = [g.data.vertices[i] for i in f.vertices]; big = [max(abs(v.co[a] - c[a]) for v in vs) > .1 for a in range(3)]
+        for v in vs: v.co = [v.co[a] + (math.copysign(.04, v.co[a] - c[a]) if big[a] else 0) for a in range(3)]
 for o in (*groups.values(), glow, lps): o.select_set(True)
 for g in (*groups.values(), lps): g.data.uv_layers.active = g.data.uv_layers['UVMap']; g.data.uv_layers['UVMap'].active_render = True
 bpy.ops.export_scene.gltf(filepath=f'{OUT}/room.glb', export_format='GLB', use_selection=True, export_materials='EXPORT', export_image_format='NONE', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_normals=True, export_yup=True, export_apply=False)

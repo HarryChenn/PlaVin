@@ -1,0 +1,10 @@
+import { expect, test } from 'vitest';
+import { Sharp } from '../src/scene/sharp';
+const run = (s: Sharp, n: number, ms: number, dpr = 1, w = 1440, h = 900, lens = false) => { const out: string[] = []; for (let i = 0; i < n; i++) { const a = s.feed(ms, dpr, w, h, lens); if (a) out.push(a); } return out; };
+test('普通屏幕：先按原样画，顺畅两三秒就多画一半', () => { const s = new Sharp(true); expect(s.ratio(1, 1440, 900)).toBe(1); expect(run(s, 100, 16.7)).toEqual([]); expect(run(s, 60, 16.7)).toEqual(['size']); expect(s.ratio(1, 1440, 900)).toBe(1.5); });
+test('窗口很大时少画一点，不超过六百万像素', () => { const s = new Sharp(true); run(s, 200, 16.7, 1, 2560, 1440); const r = s.ratio(1, 2560, 1440); expect(r).toBeGreaterThan(1.2); expect(r * r * 2560 * 1440).toBeLessThanOrEqual(6e6 + 1); });
+test('高分屏不多画', () => { const s = new Sharp(true); expect(run(s, 400, 16.7, 2)).toEqual([]); expect(s.ratio(2, 1440, 900)).toBe(2); expect(s.ratio(3, 390, 780)).toBe(2); });
+test('多画以后慢了就退回去，不再试', () => { const s = new Sharp(true); run(s, 200, 16.7); expect(s.fine).toBe(true); expect(run(s, 30, 33)).toEqual(['size']); expect(s.ratio(1, 1440, 900)).toBe(1); expect(run(s, 600, 16.7)).toEqual([]); expect(new Sharp().feed(16, 1, 1440, 900, false)).toBeUndefined(); });
+test('高刷新率的屏幕掉到六十帧也算慢', () => { const s = new Sharp(true); run(s, 200, 7); expect(s.fine).toBe(true); expect(run(s, 40, 16.7)).toEqual(['size']); });
+test('偶尔卡一下不算', () => { const s = new Sharp(true); run(s, 200, 16.7); for (let i = 0; i < 40; i++) { run(s, 1, 60); run(s, 9, 16.7); } expect(s.fine).toBe(true); });
+test('一直很慢：先关景深，再一级级降，停在四成以下', () => { const s = new Sharp(true); expect(run(s, 60, 60, 2, 1440, 900, true)).toEqual(['lens']); expect(run(s, 400, 60, 2)).toEqual(['size', 'size', 'size', 'size']); expect(s.quality).toBeLessThan(0.4); });

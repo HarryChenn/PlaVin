@@ -15,7 +15,7 @@ import { consent } from '../audio/tube';
 import { Stage, type Cue, type StageState, type View } from '../scene/stage';
 import { carried, carry, fetchModels } from '../scene/models';
 import { deckName, savedTurntable, TURNTABLES } from '../scene/turntables';
-import { ROOMS, roomSays, savedRoom } from '../scene/rooms';
+import { ROOMS, roomSays, savedRoom, type RoomSpec } from '../scene/rooms';
 import { roomTiles } from '../scene/room';
 import { caa } from '../catalog/all';
 import { credits, nobody, tongues } from '../catalog/words';
@@ -30,7 +30,8 @@ const spinText = (r: number) => L(`${rpmText(r)} 转`, `${rpmText(r)} rpm`);
 
 /** 还没进唱机页就先把模型取下来 */
 function Haul({ done }: { done: boolean }) { const [part, set] = useState(0); useEffect(() => { if (done) return set(1); const t = setInterval(() => set(carried()), 150); return () => clearInterval(t); }, [done]); return <Moving done={done} part={part} />; }
-export const warm = () => { const r = savedRoom(); return fetchModels(savedTurntable().id, r.id, roomTiles(r), !!r.hifi); };
+const fetched = new Set<string>(), peek = (tt: string, r: RoomSpec) => { const k = tt + r.id; if (fetched.has(k)) return; fetched.add(k); return fetchModels(tt, r.id, roomTiles(r), !!r.hifi); };
+export const warm = () => peek(savedTurntable().id, savedRoom());
 
 export default function Player({ src, id, pid }: { src: Source; id: string; pid: string }) {
   useLang();
@@ -137,11 +138,11 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
     </aside>}
     {panel === 'room' && s && <aside ref={box} className="panel" aria-label={L('换桌面', 'Rooms')}>
       <div className="head"><h2>{L('桌面', 'Room')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
-      <ul className="decks">{ROOMS.map(r => <li key={r.id}><button aria-pressed={s.room.id === r.id} aria-busy={s.arranging && s.room.id === r.id} aria-label={`${tr(r.name)}${L('：', ': ')}${roomSays(r)}`} onClick={() => void st!.setRoom(r.id)}><img src={THUMB[`./rooms/${r.id}.webp`]} alt="" width="320" height="220" /><span>{tr(r.name)}</span></button></li>)}</ul>
+      <ul className="decks">{ROOMS.map(r => <li key={r.id}><button aria-pressed={s.room.id === r.id} aria-busy={s.arranging && s.room.id === r.id} aria-label={`${tr(r.name)}${L('：', ': ')}${roomSays(r)}`} onPointerEnter={() => void (r.id !== s.room.id && peek(s.table.id, r))} onClick={() => void st!.setRoom(r.id)}><img src={THUMB[`./rooms/${r.id}.webp`]} alt="" width="320" height="220" /><span>{tr(r.name)}</span></button></li>)}</ul>
     </aside>}
     {panel && panel !== 'crate' && panel !== 'room' && p && s && <aside ref={box} className={panel === 'tracks' ? 'panel list' : 'panel'} aria-label={panel === 'table' ? L('换唱机', 'Turntables') : L('曲目', 'Tracks')}>
       <div className="head"><h2>{panel === 'table' ? L('唱机', 'Turntable') : L('曲目', 'Tracks')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
-      {panel === 'table' ? <ul className="decks">{TURNTABLES.map(t => <li key={t.id}><button aria-pressed={s.table.id === t.id} aria-busy={s.fetching && s.table.id === t.id} className={t.speeds.includes(p.rpm) ? undefined : 'no'} onClick={() => void st!.setTurntable(t.id)}><img src={THUMB[`./tt/${t.id}.webp`]} alt="" width="320" height="220" /><span>{tr(t.name)}{!t.speeds.includes(p.rpm) && <small>{L(`没有 ${rpmText(p.rpm)} 转`, `No ${rpmText(p.rpm)} rpm`)}</small>}</span></button></li>)}</ul> : <>
+      {panel === 'table' ? <ul className="decks">{TURNTABLES.map(t => <li key={t.id}><button aria-pressed={s.table.id === t.id} aria-busy={s.fetching && s.table.id === t.id} className={t.speeds.includes(p.rpm) ? undefined : 'no'} onPointerEnter={() => void (t.id !== s.table.id && peek(t.id, s.room))} onClick={() => void st!.setTurntable(t.id)}><img src={THUMB[`./tt/${t.id}.webp`]} alt="" width="320" height="220" /><span>{tr(t.name)}{!t.speeds.includes(p.rpm) && <small>{L(`没有 ${rpmText(p.rpm)} 转`, `No ${rpmText(p.rpm)} rpm`)}</small>}</span></button></li>)}</ul> : <>
         <Songs p={p} s={s} mixed={vids > 0 && full !== 'no'} known={!seek && song > 0} play={(i, j) => void st!.playAt(i, j)} own={t => !!linkOf(`${src}/${id}`, t)} link={old ? undefined : relink} find={t => searchFor(a?.artist && !nobody(a.artist) ? tongues(a.artist)[0] : '', untitled(p) ? a?.title ?? '' : tongues(t)[0])} />
         <label className="vol"><Volume2 aria-label={L('音量', 'Volume')} /><input type="range" min="0" max="1" step="0.01" value={s.volume} onChange={e => st!.setVolume(+e.target.value)} /></label>
         <div className="own"><label><Plus />{L('用自己的音频', 'Use your own audio')}<input type="file" accept="audio/*" multiple onChange={e => { void add(audioOnly([...e.target.files ?? []])); e.target.value = ''; }} /></label>{old ? lost && <button onClick={() => setAgain(n => n + 1)}><RotateCw />{L('再取一次', 'Try again')}</button> : !store && <button onClick={() => void previews()}><Play />{L('30 秒试听', '30-second previews')}</button>}</div>
