@@ -14,8 +14,8 @@ describe('从 Discogs 带过来', () => {
   it('平常的搜索不当成链接', () => { for (const s of ['m83', 'r2003', 'release 1984', 'discogs', 'https://www.discogs.com/artist/81013-Queen', 'master of puppets', 'K 56344']) expect([s, linkOf(s)]).toEqual([s, undefined]); });
   it('CSV：引号、引号里的换行和逗号、两种行尾', () => { expect(table('\uFEFFa,b\r\n"x, ""y""\nz",2\r\n\r\n,\n3,')).toEqual([['a', 'b'], ['x, "y"\nz', '2'], ['3', '']]); });
   it('导出的收藏：列按名字找，只留黑胶，重复的算一张', () => {
-    const w = wanted('Artist,Title,release_id,Catalog#,Format,Date Added\nA,One,11,X 1,"LP, Album",2024-01-02 10:00:00\nA,One,11,X 1,"LP, Album",2024-01-02 10:00:00\nB,Two,12,none,"CD, Album",\nC,Three,13,,"2xLP, Comp",\nD,Four,14,,"7"", Single",\nE,Five,15,,"CD, Album + LP, Album",\nF,Six,16,,"Cass, Album",\nG,Seven,17,,,\n')!;
-    expect([w.other, w.list.map(x => x.id)]).toEqual([2, ['11', '13', '14', '15', '17']]); expect(w.list[0]).toEqual({ id: '11', no: 'X 1', artist: 'A', title: 'One', at: new Date(2024, 0, 2, 10).getTime() }); expect(wanted('a,b\n1,2')).toBeUndefined(); expect(wanted('')).toBeUndefined();
+    const w = wanted('Artist,Title,release_id,Catalog#,Format,Date Added\nA,One,11,X 1,"LP, Album",2024-01-02 10:00:00\nA,One,11,X 1,"LP, Album",2024-01-02 10:00:00\nB,Two,12,none,"CD, Album",\nC,Three,13,,"2xLP, Comp",\nD,Four,14,,"7"", Single",\nE,Five,15,,"CD, Album + LP, Album",\nF,Six,16,,"CD, EP",\nG,Seven,17,,,\nH,Eight,18,,"Vinyl, Album",\n')!;
+    expect([w.other, w.list.map(x => x.id)]).toEqual([2, ['11', '13', '14', '15', '17', '18']]); expect(w.list[0]).toEqual({ id: '11', no: 'X 1', artist: 'A', title: 'One', at: new Date(2024, 0, 2, 10).getTime() }); expect(wanted('a,b\n1,2')).toBeUndefined(); expect(wanted('')).toBeUndefined();
   });
   it('装在 zip 里的也读得出来', async () => {
     const body = deflateRawSync(Buffer.from('release_id\n7\n')), name = Buffer.from('x.csv'), head = Buffer.alloc(30), dir = Buffer.alloc(46), end = Buffer.alloc(22);

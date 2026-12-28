@@ -40,8 +40,8 @@ export function table(t: string): string[][] {
   for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c !== '"') s += c; else if (t[i + 1] === '"') { s += c; i++; } else q = false; } else if (c === '"' && !s) q = true; else if (c === ',') { row.push(s); s = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(s); s = ''; if (row.some(Boolean)) out.push(row); row = []; } else s += c; }
   row.push(s); if (row.some(Boolean)) out.push(row); return out;
 }
-/** Format 一栏：“LP, Album, RE”“2xLP”“7", Single”是黑胶，“CD, Album”“Cass”不是 */
-const VINYL = /(?:^|[+;,]\s*)(?:\d+x)?(?:LP|EP|Flexi|Shellac|Lathe|Acetate|\d+(?:[.½¼¾]\d*)?")/i;
+/** Format 一栏：“LP, Album, RE”“2xLP”“7", EP”是黑胶，“CD, EP”“Cass”不是 */
+const VINYL = /(?:^|[+;,]\s*)(?:\d+x)?(?:LP|Vinyl|Flexi|Shellac|Lathe|Acetate|\d+(?:[.½¼¾]\d*)?")/i;
 /** Discogs 导出的收藏：列按名字找。不是这种文件就是空的；other 是 CD、磁带这些 */
 export function wanted(t: string): { list: Want[]; other: number } | undefined {
   const [head, ...rows] = table(t), at = (n: string) => head?.findIndex(x => x.trim().toLowerCase() === n) ?? -1, id = at('release_id'), [no, artist, title, format, added] = ['catalog#', 'artist', 'title', 'format', 'date added'].map(at); if (id < 0) return;
