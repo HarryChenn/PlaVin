@@ -25,6 +25,12 @@ export const askedPic = (id: string) => pics.has(id);
 export function dress(a: Album): boolean { const u = a.source === 'discogs' ? pics.get(a.id) : ''; if (!u) return false; if (a.coverUrl === u || a.spareUrl === u) return true; if (!a.coverUrl || a.coverUrl.startsWith('https://coverartarchive.org/')) { a.spareUrl = a.coverUrl ?? a.spareUrl; a.coverUrl = u; } else a.spareUrl = u; return true; }
 /** 这位艺人名下一百张的封面；只差一张的，直接问那一张 */
 export const picsBy = async (who: string, page = 1) => { const r = await get<{ results: Hit[]; pagination?: { pages: number } }>(`/database/search?type=master&format=Vinyl&artist=${encodeURIComponent(who)}&per_page=100&page=${page}`); for (const h of r.results) keepPic(String(h.id), h.cover_image); return r.pagination?.pages ?? 1; };
+/** 歌手的照片，名字要整个对上；没连着、没有照片的就没有 */
+const faces = new Map<string, Promise<string | undefined>>(), same = (s: string) => s.replace(/ \(\d+\)$/, '').normalize('NFKC').toLowerCase().replace(/^the /, '').replace(/[^\p{L}\p{N}]/gu, '');
+export function faceOf(who: string): Promise<string | undefined> {
+  if (!discogsToken.get()) return Promise.resolve(undefined); let p = faces.get(who); if (p) return p; const l = who.split(/\s+=\s+/), names = new Set(l.map(same));
+  faces.set(who, p = get<{ results: Hit[] }>(`/database/search?type=artist&q=${encodeURIComponent(l[l.length - 1])}&per_page=10`).then(r => picOf(r.results.find(h => names.has(same(h.title)) && picOf(h.cover_image))?.cover_image), () => { faces.delete(who); return undefined; })); return p;
+}
 export const picFor = async (id: string) => { try { const r = await get<{ images?: { uri: string }[] }>(id[0] === 'r' ? `/releases/${id.slice(1)}` : `/masters/${id}`); keepPic(id, r.images?.[0]?.uri); } catch (e) { if (e instanceof Error && e.message === 'HTTP 404') pics.set(id, ''); else throw e; } };
 interface Hit { id: number; master_id?: number; title: string; year?: string; genre?: string[]; cover_image?: string }
 interface Found { id: number; master_id: number; year?: string; country?: string; label?: string[]; catno?: string; formats?: Fmt[] }
