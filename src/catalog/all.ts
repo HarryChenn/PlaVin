@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Album } from './types';
 import t2s from './t2s.json';
-import { ALSO, folder, inYears, parties, split, tongues } from './words';
+import { aka, ALSO, folder, inYears, parties, split, tongues } from './words';
 import { packed } from '../again';
 import { loadIds } from './quick';
 import { dubsOf } from './nick';
@@ -40,8 +40,8 @@ export function find(list: Entry[], q: string, extra: Entry[] = []): Album[] {
 
 /** 这张是不是这位艺人的：名字要整个对上，搜 Prince 不会带出 Prince Buster。合作的、带乐队的也算；who 可以写成“英文名 = 原文名” */
 export function isBy(a: Album, who: string): boolean {
-  const bare = (x: string) => fold(x).replace(/^the /, ''), solo = (x: string) => !/ |[^\x00-\u024f]/.test(fold(x)), parts = parties(a.artist).flatMap(tongues);
-  return tongues(who).some(name => {
+  const bare = (x: string) => fold(x).replace(/^the /, ''), solo = (x: string) => !/ |[^\x00-\u024f]/.test(fold(x)), parts = parties(a.artist).flatMap(aka);
+  return aka(who).some(name => {
     const w = bare(name), n = fold(name); if (!w) return false;
     return parts.some(x => {
       const k = bare(x); if (k === w || w.includes(' ') && k.startsWith(w + ' ') && /^(trio|quartet|quintet|sextet|septet|octet|orchestra|big band|group|band|ensemble)$/.test(k.slice(w.length + 1))) return true;
