@@ -6,7 +6,7 @@ import type { Album, Packaging, Pressing, VinylStyle } from '../catalog/types';
 import type { ShelfItem } from '../catalog/shelf';
 import { DIMS, dimsOf } from '../audio/groove';
 import { bagged, bagOf, bagSize, bareOf, drawBagged } from '../scene/house';
-import { drawCover, drawDiscIcon, drawDiscPair, kraftSheet, loadArtFont } from '../scene/art';
+import { drawCover, drawDiscIcon, drawFace, drawDiscPair, kraftSheet, loadArtFont } from '../scene/art';
 import { getLang, L, setLang, tr } from '../i18n';
 import { queueCover, spareCover, wants } from '../catalog';
 import { discogsToken, dress } from '../catalog/discogs';
@@ -18,11 +18,11 @@ export const place = { y: 0, /** 上次在找什么：放大镜回到那里，�
 /** 已经显示出来的封面：画胶的盘面就是这张图 */
 const faces = new WeakMap<Album, HTMLImageElement>(), waiting = new Set<(a: Album) => void>();
 /** seek：封面库里没有图时去 Apple 找一张；slow 用在长列表里，看得见的才排队慢慢问 */
-type CoverProps = { a: Album; size?: number; url?: string; seek?: boolean | 'slow'; /** 哪一版：没有封面图时，装在厂牌纸袋里的照着画 */ p?: Pressing };
+type CoverProps = { a: Album; size?: number; url?: string; seek?: boolean | 'slow'; /** 哪一版：没有封面图时，装在厂牌纸袋里的照着画 */ p?: Pressing; /** 圆头像：没有图时画一张小唱片 */ round?: boolean };
 /** 没有封面图时画一张。大图上的标芯要带字，画标芯的那份代码用到再取 */
 const turn = new WeakMap<HTMLCanvasElement, object>();
-async function paint(c: HTMLCanvasElement, size: number, a: Album, p?: Pressing) {
-  const me = {}; turn.set(c, me); c.width = c.height = size; const g = c.getContext('2d')!, bag = p && bagged(a, p, false); if (!bag) return drawCover(g, size, a); drawBagged(g, size, a, p); if (size < 500 || !p.sides[0]) return;
+async function paint(c: HTMLCanvasElement, size: number, a: Album, p?: Pressing, round = false) {
+  const me = {}; turn.set(c, me); c.width = c.height = size; const g = c.getContext('2d')!, bag = p && bagged(a, p, false); if (round) return drawFace(g, size, a); if (!bag) return drawCover(g, size, a); drawBagged(g, size, a, p); if (size < 500 || !p.sides[0]) return;
   const m = await import('../scene/label').catch(() => undefined); if (m && turn.get(c) === me) drawBagged(g, size, a, p, m.drawLabel(a, p, p.sides[0]));
 }
 export const Cover = (x: CoverProps) => x.a.source === 'archive' ? <Bag a={x.a} url={x.url} /> : <Art {...x} />;
@@ -31,7 +31,7 @@ function Bag({ a, url }: { a: Album; url?: string }) {
   const [bad, setBad] = useState<string[]>([]), src = [url, a.coverUrl].find(u => u && !bad.includes(u)); useEffect(kraftSheet, []);
   return <div className="cover bag"><span>{src && <img src={src} alt={L(`${titleOf(a)} 的标芯`, `${titleOf(a)} label`)} loading="lazy" onError={() => setBad(l => [...l, src])} />}</span></div>;
 }
-function Art({ a, size = 480, url, seek, p }: CoverProps) {
+function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
   dress(a); const /** 写明装纸袋的，不拿专辑的图当它的封套；长列表里认封面，还是用图 */ bag = !!p && seek !== 'slow' && bagged(a, p, false) === 'said', [waited, setWaited] = useState<Album>(), /** 整屏的封面地址正在一起取，先空着 */ hold = !bag && !url && waited !== a && pending(a), ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = (bag ? [] : [url, a.coverUrl, a.spareUrl]).filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
   useEffect(() => { if (!hold) return; let on = true; const go = () => { if (on) setWaited(a); }, t = setTimeout(go, 2500); void quickCover(a).then(go); return () => { on = false; clearTimeout(t); }; }, [hold, a]);
   useEffect(() => {
@@ -40,10 +40,10 @@ function Art({ a, size = 480, url, seek, p }: CoverProps) {
   }, [hold, bag, seek, !src, slow, a]);
   // 看得见了还迟迟不到（archive.org 常这样）：先画一张垫着，再去 Apple 找；哪张先到用哪张
   useEffect(() => {
-    const e = img.current; if (!e || !src || src === got || slow) return; let t = 0; const o = new IntersectionObserver(l => { clearTimeout(t); if (l.some(x => x.isIntersecting)) t = window.setTimeout(() => { if (e.complete) return; note(src, false); setLate(l => [...l, src]); void loadArtFont(a.title + a.artist).then(() => { const c = document.createElement('canvas'); void paint(c, Math.min(size, 480), a, p); setStand(c.toDataURL('image/jpeg', 0.85)); }); }, patience(src)); });
+    const e = img.current; if (!e || !src || src === got || slow) return; let t = 0; const o = new IntersectionObserver(l => { clearTimeout(t); if (l.some(x => x.isIntersecting)) t = window.setTimeout(() => { if (e.complete) return; note(src, false); setLate(l => [...l, src]); void loadArtFont(a.title + a.artist).then(() => { const c = document.createElement('canvas'); void paint(c, Math.min(size, 480), a, p, round); setStand(c.toDataURL('image/jpeg', 0.85)); }); }, patience(src)); });
     o.observe(e); return () => { clearTimeout(t); o.disconnect(); };
   }, [src, got, slow, a, size]);
-  useEffect(() => { const c = ref.current; if (!c) return; const go = () => void paint(c, size, a, p); go(); void loadArtFont(a.title + a.artist + (p?.label ?? '')).then(go); }, [a, size, src, p]);
+  useEffect(() => { const c = ref.current; if (!c) return; const go = () => void paint(c, size, a, p, round); go(); void loadArtFont(a.title + a.artist + (p?.label ?? '')).then(go); }, [a, size, src, p]);
   if (hold) return <div className="cover" role="img" aria-label={alt} />;
   return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => setBad(l => [...l, src])} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
 }

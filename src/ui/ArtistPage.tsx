@@ -11,6 +11,7 @@ import { aka } from '../catalog/words';
 import { getLang, L, useLang } from '../i18n';
 import { errText, IconBtn, Nav, place, Sleeve, useMore, useOnline } from './bits';
 import { useTitle } from './media';
+import { byYear } from './where';
 import { calledOf, Face, WhoCard } from './Who';
 
 type Kind = 'all' | 'lp' | 'single' | 'with'; type Sort = 'hot' | 'new' | 'old';
@@ -35,7 +36,7 @@ export function ArtistPage({ who }: { who: string }) {
   }, [who, again]);
   const list = useMemo(() => { const ids = new Set<string>(); return [...(memo.deep.length ? [] : state.list.filter(e => isBy(e.a, who)).map(e => e.a)), ...memo.deep.map(e => e.a), ...memo.more].filter(a => { if (ids.has(a.id) || a.mb && ids.has(a.mb)) return false; ids.add(a.id); if (a.mb) ids.add(a.mb); return true; }); }, [memo.deep, memo.more, all]);
   const kindOf = (a: Album): Kind => !alone(a, self) ? 'with' : a.kind ? 'single' : 'lp', count = (k: Kind) => k === 'all' ? list.length : list.filter(a => kindOf(a) === k).length, tabs = KINDS.filter(([k]) => count(k)), kind = tabs.some(([k]) => k === memo.kind) ? memo.kind : 'all';
-  const by = memo.sort, shown = list.filter(a => kind === 'all' || kindOf(a) === kind); if (by !== 'hot') shown.sort((a, b) => !a.year || !b.year ? +!a.year - +!b.year : by === 'new' ? +b.year - +a.year : +a.year - +b.year);
+  const by = memo.sort, shown = list.filter(a => kind === 'all' || kindOf(a) === kind); if (by !== 'hot') shown.sort(byYear(by));
   const [n, end] = useMore(shown.length, 48, memo.n); memo.n = Math.max(48, n); const years = list.map(a => +a.year).filter(y => y > 1890), from = Math.min(...years), to = Math.max(...years), num = (x: number) => x.toLocaleString(getLang() === 'zh' ? 'zh-CN' : 'en'), friends = useMemo(() => mates(self, list), [list, self]);
   const go = (a: Album) => { place.song = place.label = ''; return `#/album/${a.source}/${encodeURIComponent(a.id)}`; };
   return <main><Nav /><header className="star"><Face raw={who} top={list.find(a => alone(a, self)) ?? list[0]} /><div><h1 className="title">{name}</h1><p className="lead" role="status">{[also || memo.alt && calledOf(memo.alt).name, list.length ? L(`${num(list.length)} 张唱片`, `${num(list.length)} ${list.length === 1 ? 'record' : 'records'}`) : busy ? L('正在找他的唱片…', 'Finding records…') : '', years.length ? from === to ? `${from}` : `${from}–${to}` : ''].filter(Boolean).join(' · ')}</p></div></header>
