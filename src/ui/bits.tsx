@@ -32,7 +32,7 @@ function Bag({ a, url }: { a: Album; url?: string }) {
   return <div className="cover bag"><span>{src && <img src={src} alt={L(`${titleOf(a)} 的标芯`, `${titleOf(a)} label`)} loading="lazy" onError={() => setBad(l => [...l, src])} />}</span></div>;
 }
 function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
-  dress(a); const /** 写明装纸袋的，不拿专辑的图当它的封套；长列表里认封面，还是用图 */ bag = !!p && seek !== 'slow' && bagged(a, p, false) === 'said', [waited, setWaited] = useState<Album>(), /** 整屏的封面地址正在一起取，先空着 */ hold = !bag && !url && waited !== a && pending(a), ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = (bag ? [] : [url, a.coverUrl, a.spareUrl]).filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
+  dress(a); const /** 写明装纸袋的、只拍了标芯的，不拿专辑的图当它的封套；长列表里认封面，还是用图 */ bag = !!p && seek !== 'slow' && (p.bare || bagged(a, p, false) === 'said'), [waited, setWaited] = useState<Album>(), /** 整屏的封面地址正在一起取，先空着 */ hold = !bag && !url && waited !== a && pending(a), ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = (bag ? [] : [url, a.coverUrl, a.spareUrl]).filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
   useEffect(() => { if (!hold) return; let on = true; const go = () => { if (on) setWaited(a); }, t = setTimeout(go, 2500); void quickCover(a).then(go); return () => { on = false; clearTimeout(t); }; }, [hold, a]);
   useEffect(() => {
     const bare = (!src || slow) && !a.spareUrl; if (hold || bag || !seek || !bare && !(seek === 'slow' && !url && wants(a))) return; let on = true, leave = () => {}; const done = () => { if (on) redraw(n => n + 1); }; if (seek !== 'slow') { leave = spareCover(a, done); return () => { on = false; leave(); }; }
@@ -77,7 +77,7 @@ export function IconBtn({ label, on, children, ...x }: { label: string; on?: boo
 
 /** 封套里露出半张唱片；胶色跟着版本走 */
 export function Sleeve({ a, p, out = 0, size = 480, seek }: { a: Album; p?: Pressing; out?: number; size?: number; seek?: boolean | 'slow' }) {
-  return <div className="sleeve" style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<Cover a={a} size={size} url={a.source === 'archive' ? p?.sides[0]?.label : p?.coverUrl ?? (p?.bare ? p.shots?.[0]?.u : undefined)} seek={seek} p={p} /></div>;
+  return <div className="sleeve" style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<Cover a={a} size={size} url={a.source === 'archive' ? p?.sides[0]?.label : p?.coverUrl} seek={seek} p={p} /></div>;
 }
 /** Discogs 的 token 是可选的：不填也能找、能放，填了版本更全、有胶色 */
 export function Token({ onChange }: { onChange: () => void }) {
