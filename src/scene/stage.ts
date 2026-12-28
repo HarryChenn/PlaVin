@@ -579,6 +579,7 @@ export class Stage {
   /** 面板占掉右边或下边多少像素，负数是左边、上边。画面挪到剩下的地方中间，剩下的太窄就再往后退一点，唱机整台露着 */
   private pad = new THREE.Vector2(); private padGoal = new THREE.Vector2();
   inset(right: number, bottom: number) { this.padGoal.set(right / 2, bottom / 2); }
+  /** 画面底下被界面挡住多少像素 */ get covered() { return this.padGoal.y * 2; }
   private yieldTo(dt: number) {
     const p = this.pad, g = this.padGoal; if (p.equals(g)) return; p.lerp(g, this.calm ? 1 : 1 - Math.exp(-dt * 9)); if (p.distanceTo(g) < 0.5) p.copy(g);
     const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; if (p.x || p.y) this.cam.setViewOffset(w, h, p.x, p.y, w, h); else this.cam.clearViewOffset();

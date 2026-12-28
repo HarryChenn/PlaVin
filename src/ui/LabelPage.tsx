@@ -1,3 +1,4 @@
+import { artistOf, titleOf } from '../catalog/named';
 import { Shuffle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { type Entry, keep } from '../catalog/all';
@@ -27,7 +28,7 @@ export function LabelPage({ name, style = false }: { name: string; style?: boole
   const n = (x: number) => x.toLocaleString(L('zh-CN', 'en'));
   return <main><Nav /><div className="named"><h1 className="title">{called}</h1>{l && <IconBtn label={L('随便来一张', 'Surprise me')} onClick={() => void lucky()}><Shuffle /></IconBtn>}</div>
     {l && <p className="lead">{style ? [called !== name && name, L(`${n(l.total)} 张黑胶唱片${l.total > l.rows.length ? `，这里是最热门的 ${n(l.rows.length)} 张` : ''}。`, `${n(l.total)} vinyl records${l.total > l.rows.length ? `. These are the ${n(l.rows.length)} most collected` : ''}.`)].filter(Boolean).join(L('，', ', ')) : l.total > l.rows.length ? L(`厂牌，名下 ${n(l.total)} 张黑胶唱片，这里是最热门的 ${n(l.rows.length)} 张。`, `Label with ${n(l.total)} vinyl records. These are the ${n(l.rows.length)} most collected.`) : L(`厂牌，名下 ${n(l.total)} 张黑胶唱片。`, `Label with ${n(l.total)} vinyl records.`)}</p>}
-    <ul className="crate">{list.map(({ a }) => <li key={a.id}><a href={`#/album/discogs/${encodeURIComponent(a.id)}`} onClick={() => { go(a); }}><Sleeve seek="slow" a={a} p={a.pressings[0]} /><strong>{a.title}</strong><span>{[a.artist, a.year].filter(Boolean).join(' · ')}</span></a></li>)}</ul>
+    <ul className="crate">{list.map(({ a }) => <li key={a.id}><a href={`#/album/discogs/${encodeURIComponent(a.id)}`} onClick={() => { go(a); }}><Sleeve seek="slow" a={a} p={a.pressings[0]} /><strong>{titleOf(a)}</strong><span>{[artistOf(a.artist), a.year].filter(Boolean).join(' · ')}</span></a></li>)}</ul>
     <div ref={end} />
     {state === 'busy' && !list.length && <p className="note" role="status">{L('正在取名单…', 'Loading the list…')}</p>}
     {state === 'none' && <p className="note">{style ? L('没有这种风格的名单。', 'No list for this style.') : L('没有这家厂牌的名单。', 'No list for this label.')}</p>}

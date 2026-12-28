@@ -1,3 +1,4 @@
+import { printed, printedBy } from '../catalog/named';
 import * as THREE from 'three';
 import type { Album, Pressing } from '../catalog/types';
 import { dimsOf } from '../audio/groove';
@@ -38,7 +39,7 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
     put(panel(rim, w, z, { hole }), m); put(panel(rim, w, z, { hole, back: true, inset: T }), inside ? skin(inside) : bare); put(lip(rim, w, z, T), m); return g;
   };
   const face: Lift = (x, y) => gap + T / 2 + belly(x, y), tail: Lift = (x, y) => gap + T / 2 + belly(-x, y);
-  const depth = gap * 2 + T, spineHex = paletteOf(a)[0], spineTex = (() => { const H = Math.round(40 * depth / 0.052), [c, g] = canvas(1400, H); g.fillStyle = spineHex; g.fillRect(0, 0, 1400, H); g.fillStyle = lum(spineHex) < 0.5 ? '#f3efe4' : '#171717'; g.font = `700 ${Math.round(24 * Math.min(1.5, depth / 0.052))}px ${FONT}`; const room = 1220 - g.measureText(p.catno).width, who = trim(g, a.artist, room * Math.max(0.45, 1 - g.measureText(`   ${a.title}`).width / room)) + '   '; g.fillText(who + trim(g, a.title, room - g.measureText(who).width), 60, H / 2 + 9); g.textAlign = 'right'; g.fillText(p.catno, 1340, H / 2 + 9); return canvasTex(c); })();
+  const depth = gap * 2 + T, spineHex = paletteOf(a)[0], spineTex = (() => { const H = Math.round(40 * depth / 0.052), [c, g] = canvas(1400, H); g.fillStyle = spineHex; g.fillRect(0, 0, 1400, H); g.fillStyle = lum(spineHex) < 0.5 ? '#f3efe4' : '#171717'; g.font = `700 ${Math.round(24 * Math.min(1.5, depth / 0.052))}px ${FONT}`; const room = 1220 - g.measureText(p.catno).width, who = trim(g, printedBy(a.artist), room * Math.max(0.45, 1 - g.measureText(`   ${printed(a.title)}`).width / room)) + '   '; g.fillText(who + trim(g, printed(a.title), room - g.measureText(who).width), 60, H / 2 + 9); g.textAlign = 'right'; g.fillText(p.catno, 1340, H / 2 + 9); return canvasTex(c); })();
   const seam = (side: 'left' | 'top' | 'bottom', mat: THREE.Material) => {
     const geo = fold(w, side, (x, y) => -tail(-x, y), face, side === 'left' ? T * 1.5 : T * 1.1, side === 'left' ? -T * 0.8 : 0.002), uv = geo.attributes.uv; if (side !== 'left') for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), side === 'top' ? 0.9975 : 0.0025); else for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
     const o = new THREE.Mesh(geo, mat); o.castShadow = o.receiveShadow = true; root.add(o);

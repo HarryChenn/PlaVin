@@ -1,3 +1,4 @@
+import { artistOf, titleOf } from '../catalog/named';
 import { Check, Heart, HeartPlus, Share } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { loadCovers } from '../catalog/apple';
@@ -11,7 +12,7 @@ import { useTitle } from './media';
 // 只替前几张找备用封面，Apple 那边一分钟只让问二十来次
 /** 点开先到专辑页，停在收藏的那个版本上。收藏的是哪一版要看得出来：彩胶露一点边，写上颜色 */
 const tint = (x: ShelfItem) => { const l = x.pressing?.look; return l && l.style !== 'black' && x.src !== 'archive' ? lookText(l.text, true) : ''; };
-const Row = ({ list }: { list: ShelfItem[] }) => <ul className="crate">{list.map((x, i) => { const a = { ...x, source: x.src, year: '', genre: '', pressings: [] } as Album; return <li key={x.src + x.id + x.pid}><a href={`#/album/${x.src}/${encodeURIComponent(x.id)}/${encodeURIComponent(x.pid)}`}><Sleeve a={a} p={x.pressing} out={tint(x) ? 0.28 : 0} seek={i < 8} /><strong>{x.title}</strong><span>{[x.artist, tint(x)].filter(Boolean).join(' · ')}</span></a></li>; })}</ul>;
+const Row = ({ list }: { list: ShelfItem[] }) => <ul className="crate">{list.map((x, i) => { const a = { ...x, source: x.src, year: '', genre: '', pressings: [] } as Album; return <li key={x.src + x.id + x.pid}><a href={`#/album/${x.src}/${encodeURIComponent(x.id)}/${encodeURIComponent(x.pid)}`}><Sleeve a={a} p={x.pressing} out={tint(x) ? 0.28 : 0} seek={i < 8} /><strong>{titleOf(x)}</strong><span>{[artistOf(x.artist), tint(x)].filter(Boolean).join(' · ')}</span></a></li>; })}</ul>;
 /** 收藏的链接：手机上叫出系统的分享，电脑上复制。链接要先备好，点下去那一刻才来得及复制 */
 function Send({ list }: { list: ShelfItem[] }) {
   const [url, setUrl] = useState(''), [ok, setOk] = useState(false), label = L('分享收藏的链接', 'Share a link to this collection');

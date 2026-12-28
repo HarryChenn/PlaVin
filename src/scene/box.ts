@@ -1,3 +1,4 @@
+import { printed, printedBy } from '../catalog/named';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Album, Pressing } from '../catalog/types';
@@ -23,7 +24,7 @@ export function buildBox(a: Album, p: Pressing, fibre: THREE.Texture, cover?: Ca
   // 书脊上的字从上往下念；盒子越厚字越大
   const W = Math.round(1400 * D / w), spine = tex(W, 1400, g => {
     g.fillStyle = hue; g.fillRect(0, 0, W, 1400); g.translate(W / 2, 0); g.rotate(Math.PI / 2); g.fillStyle = ink; g.textBaseline = 'middle'; const s = Math.min(58, Math.max(26, W * 0.42));
-    g.font = `500 ${s * 0.62}px ${FONT}`; const end = g.measureText(p.catno).width; g.textAlign = 'right'; g.fillText(p.catno, 1330, 0); g.textAlign = 'left'; const room = 1330 - 70 - end - 60; g.font = `500 ${s}px ${FONT}`; const who = trim(g, a.artist, room * 0.5), x = 70 + g.measureText(who + '  ').width; g.fillText(who, 70, 0); g.font = `800 ${s}px ${FONT}`; g.fillText(trim(g, a.title, room + 70 - x), x, 0);
+    g.font = `500 ${s * 0.62}px ${FONT}`; const end = g.measureText(p.catno).width; g.textAlign = 'right'; g.fillText(p.catno, 1330, 0); g.textAlign = 'left'; const room = 1330 - 70 - end - 60; g.font = `500 ${s}px ${FONT}`; const who = trim(g, printedBy(a.artist), room * 0.5), x = 70 + g.measureText(who + '  ').width; g.fillText(who, 70, 0); g.font = `800 ${s}px ${FONT}`; g.fillText(trim(g, printed(a.title), room + 70 - x), x, 0);
   });
   const add = (g: THREE.BufferGeometry, m: THREE.Material | THREE.Material[]) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; root.add(o); return o; };
   // 外壳六面里去掉右边那面

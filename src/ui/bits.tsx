@@ -1,3 +1,4 @@
+import { titleOf } from '../catalog/named';
 import type React from 'react';
 import { Heart, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -20,7 +21,7 @@ export const Cover = (x: CoverProps) => x.a.source === 'archive' ? <Bag a={x.a} 
 /** 老唱片没有封面，是一只中间开孔的牛皮纸套，孔里露出真标芯的照片 */
 function Bag({ a, url }: { a: Album; url?: string }) {
   const [bad, setBad] = useState<string[]>([]), src = [url, a.coverUrl].find(u => u && !bad.includes(u)); useEffect(kraftSheet, []);
-  return <div className="cover bag"><span>{src && <img src={src} alt={L(`${a.title} 的标芯`, `${a.title} label`)} loading="lazy" onError={() => setBad(l => [...l, src])} />}</span></div>;
+  return <div className="cover bag"><span>{src && <img src={src} alt={L(`${titleOf(a)} 的标芯`, `${titleOf(a)} label`)} loading="lazy" onError={() => setBad(l => [...l, src])} />}</span></div>;
 }
 function Art({ a, size = 480, url, seek }: CoverProps) {
   const [waited, setWaited] = useState<Album>(), /** 整屏的封面地址正在一起取，先空着 */ hold = !url && waited !== a && pending(a), ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = [url, a.coverUrl, a.spareUrl].filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
