@@ -7,9 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { binOf, Bytes, folder, put } from '../src/catalog/words.ts';
 const BINS = 1024, MOST = +(process.env.MOST ?? 480), POP = +(process.env.POP ?? 4), NONE = /^(not on label.*|unknown.*|self[- ]released.*|none|inc\.?|ltd\.?|llc\.?|co\.?|limited|corp\.?)$/i;
-/** 一张热门专辑对这家厂牌来说有多热门：只沾一点边的（Depeche Mode 有一个地区版挂着 Motown）往后放。share 是所有版本里这家出的占多少，
+/** 一张热门专辑对这家厂牌来说有多热门：只沾一点边的（Depeche Mode 有一个地区版挂着 Motown；麦当娜在台湾由飞碟代理，179 个版本里占一个）往后放。share 是所有版本里这家出的占多少，
  * early 是最早那一年的版本里占多少：Blue Note 首版、后来各家都再版过的，还算 Blue Note 的 */
-export const weigh = (pop, share, early) => { const x = Math.max(share, early); return Math.max(0, pop - (x < 0.05 ? 5 : x < 0.2 ? 3 : 0)); };
+export const weigh = (pop, share, early) => { const x = Math.max(share, early); return Math.max(0, pop - (x < 0.05 ? 12 : x < 0.2 ? 4 : 0)); };
 /** 名单里每张排第几、有多热门（0–15）；each 顺带把每一行交出来 */
 export function rowsOf(root, each) {
   const m = JSON.parse(readFileSync(`${root}/meta.json`, 'utf8')), un = f => gunzipSync(readFileSync(`${root}/${f}`)), pop = new Uint8Array(m.rows), at = new Map(); let i = 0;

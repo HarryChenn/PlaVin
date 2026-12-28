@@ -37,10 +37,10 @@ export function singers(q: string, list: Album[], max = 4): Artist[] {
   // 热门的在前：只打 miles，先出 Miles Davis，再出就叫 Miles 的那位
   return out.filter(x => !last(x)).sort((a, b) => l.indexOf(a.top) - l.indexOf(b.top));
 }
-/** 打的是大厂牌的名字（blue note、motown），碰巧也有小歌手叫这个：厂牌排在前面。就叫这个名字又有名的（The Verve），有名的专辑就叫这个的（Neil Young 的 Harvest），还是人在前。rank：最热门那张在目录里排第几；any：名字只对上一部分的名人（Fiona Apple）也算 */
+/** 打的是大厂牌的名字（blue note、motown），碰巧也有小歌手叫这个：厂牌排在前面。就叫这个名字又有名的（The Verve），有名的专辑就叫这个的（Neil Young 的 Harvest），还是人在前。rank：最热门那张在目录里排第几；any：名字只对上一部分的名人（Fiona Apple）也算；Columbia 这样上万张的大厂不怕这个（Columbia Symphony Orchestra） */
 export function houseFirst(q: string, house: { name: string; total: number } | undefined, stars: Artist[], rank: (id: string) => number, any = false): boolean {
   const k = bare(q); if (!house || house.total < 200 || !k || !` ${bare(house.name)} `.startsWith(` ${k} `)) return false;
-  return !stars.some(x => { const it = forms(x.raw).includes(k) || titled(x.top.title) === titled(q), r = it || any ? rank(x.top.id) : -1; return r >= 0 && r < (it ? 25000 : 8000); });
+  return !stars.some(x => { const it = forms(x.raw).includes(k) || titled(x.top.title) === titled(q), r = it || any && house.total < 10000 ? rank(x.top.id) : -1; return r >= 0 && r < (it ? 25000 : 8000); });
 }
 /** 按 Jay Chou 找来的唱片里，没署这个名字的多半都署“周杰倫”：是同一个人换了一种文字写。list 是索引认作他的那些。只有一张、名字只有一个词的（Sora 和 이소라 是两个人）靠不住，least 给 1 才给出来，要再反过来查一遍，用 backs 核对 */
 export function otherName(who: string, list: Album[], least = 2): string | undefined {

@@ -34,9 +34,9 @@
     {
       "into": "public/find/l",
       "urls": [
-        "labels-20261201-2.tar"
+        "labels-20261201-3.tar"
       ],
-      "sha256": "96660cacc9b9d3c260b0a677c974455689d0ffce5a5443e7f3fc46407573f989"
+      "sha256": "10dc8e75bbb6b450cc770a635f8c553dbc7398c5f20dbfa466e7dd34c8328811"
     },
     {
       "into": "public/find/y",

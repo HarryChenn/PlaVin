@@ -13,6 +13,7 @@ describe('搜索里的歌手', () => {
     expect(houseFirst('queen', { name: 'Queen', total: 12 }, star('Queen'), at(10))).toBe(false);
     expect(houseFirst('harvest', { name: 'Harvest', total: 1295 }, [{ raw: 'Neil Young', top: al('Neil Young', 'Harvest'), n: 1 }], at(40))).toBe(false);
     expect(houseFirst('apple', { name: 'Apple Records', total: 521 }, star('Fiona Apple'), at(900))).toBe(true); expect(houseFirst('apple', { name: 'Apple Records', total: 521 }, star('Fiona Apple'), at(900), true)).toBe(false);
+    expect(houseFirst('columbia', { name: 'Columbia', total: 112435 }, star('The Columbia Symphony Orchestra'), at(3000), true)).toBe(true);
     expect(houseFirst('miles davis', undefined, star('Miles Davis'), at(3))).toBe(false);
   });
   it('名字对上的排第一，合写的署名不另算一位', () => {
