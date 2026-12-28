@@ -54,6 +54,11 @@ function grooveShader(mat: THREE.MeshPhysicalMaterial, see: boolean, holo?: Holo
   mat.onBeforeCompile = s => {
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       float cut = ${smooth ? '0.' : 'texture2D(roughnessMap, vRoughnessMapUv).a'}, deep = .5 * cut; diffuseColor.rgb = diffuseColor.rgb * (1. - deep) / (1. - diffuseColor.rgb * deep);`);
+    // 只有刻了槽的地方才把高光拉成放射状的一条；片头片尾是平的，像镜面一样照出东西
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+      #ifdef USE_ANISOTROPY
+      material.anisotropy *= smoothstep(0., .5, cut); material.alphaT = mix(pow2(material.roughness), 1., pow2(material.anisotropy));
+      #endif`);
     if (see) s.fragmentShader = s.fragmentShader.replace('vec3 outgoingLight = totalDiffuse + totalSpecular', `diffuseColor.a = mix(diffuseColor.a * .45 + .1 * cut, 1., smoothstep(.85, 1., diffuseColor.a));
       vec3 outgoingLight = totalDiffuse * diffuseColor.a + totalSpecular * 1.4`).replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.a = mix(gl_FragColor.a, 1., .9 * dot(gl_FragColor.rgb, vec3(.3, .6, .1)));');
     if (holo) etch(s, holo);
