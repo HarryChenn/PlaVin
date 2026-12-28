@@ -42,7 +42,8 @@ describe('掺了云母粉、闪粉的胶', () => {
   const l = (s: string) => parseVinylLook(s), metal = (s: string) => { const x = l(s).sheen; return x ? [x.kind, ...x.colors] : []; };
   it('金、银、铜色和写明 Metallic 的带金属光；芥末黄、透明的金色不带', () => {
     expect(metal('Gold')).toEqual(['metal', '#c39a35']); expect(metal('Silver [Metallic]')).toEqual(['metal', '#a9adb0']); expect(metal('Metallic Blue')).toEqual(['metal', '#1d57ab']); expect(metal('Copper')).toEqual(['metal', '#b0683c']);
-    for (const s of ['Mustard', 'Clear Gold', 'Translucent Gold', 'Red', 'Black', 'Direct Metal Mastering', '']) expect(metal(s), s).toEqual([]);
+    expect(metal('White Gold')).toEqual(['metal', '#d8ccaa']); expect(l('Umber & Gold Marble').colors).toHaveLength(2);
+    for (const s of ['Golden yellow', 'Golden Brown Marble', 'Mustard', 'Clear Gold', 'Translucent Gold', 'Red', 'Black', 'Direct Metal Mastering', '']) expect(metal(s), s).toEqual([]);
   });
   it('几种颜色的，只有说到的那种带光', () => { expect(metal('Gold & Black Splatter')).toEqual(['metal', '#c39a35']); expect(metal('Metallic Gold w/ Black Smoke')).toEqual(['metal', '#c39a35']); expect(metal('Golden Pearl Marble')).toEqual(['pearl', '#c39a35', '#624d1b']); expect(metal('Iridescent Green')).toEqual(['pearl', '#17764a']); });
   it('闪粉撒在前面说的那种胶里，不算另一种颜色', () => {
