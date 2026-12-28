@@ -34,6 +34,8 @@ export function Finder({ close, home }: { close: () => void; /** 是从首页点
   const box = useRef<HTMLDialogElement>(null), field = useRef<HTMLInputElement>(null), [q, setQ] = useState(''), text = plainAsk(q), [got, setGot] = useState<Found>(), [spots, setSpots] = useState<{ of: string; label?: string; style?: string }>({ of: '' });
   // 要在点下去的那一刻聚焦，手机才会弹出键盘
   useLayoutEffect(() => { const d = box.current!; if (!d.open) d.showModal(); field.current?.focus(); }, []); useEffect(ready, []); useKeyboard();
+  // 底下的页面不跟着滚。滚动条占地方的机器上把那一条留着，页面不左右挪
+  useLayoutEffect(() => { const e = document.documentElement, wide = innerWidth > e.clientWidth; e.style.overflow = 'hidden'; if (wide) e.style.scrollbarGutter = 'stable'; return () => { e.style.overflow = e.style.scrollbarGutter = ''; }; }, []);
   // 手机上划回上一页：弹出来的也收掉
   useEffect(() => { addEventListener('hashchange', close); return () => removeEventListener('hashchange', close); }, []);
   useEffect(() => {

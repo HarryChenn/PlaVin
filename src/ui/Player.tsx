@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { artistOf, otherSong, songOf, titleOf } from '../catalog/named';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -84,7 +85,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
   }, [st, src, id, pid, again]);
   useEffect(() => {
     if (!st) return;
-    const f = (e: KeyboardEvent) => { const el = e.target as HTMLElement; if (e.key === 'Escape') setPanel(''); if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return; /* 焦点停在刚点过的按钮上时，只有空格归它，换歌、音量照样管用 */ if (e.key === ' ' && el.closest('button,a')) return; const d = st.state().T >= 3; if (e.key === ' ') { e.preventDefault(); if (d && !st.deck.atRest) st.toggleCue(); else st.doNext(); } else if (e.key === 's' && d) st.toggleMotor(); else if (e.key === 'f') st.flipDisc(); else if (d && e.key === 'ArrowRight') st.nextTrack(); else if (d && e.key === 'ArrowLeft') st.prevTrack(); else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !el.closest('.panel')) { e.preventDefault(); st.nudge(e.key === 'ArrowUp' ? 0.05 : -0.05); } else if (/^[1-9]$/.test(e.key) && d && st.deck.groove?.bands[+e.key - 1]) { st.stopAuto(); st.cueTrack(+e.key - 1); } };
+    const f = (e: KeyboardEvent) => { const el = e.target as HTMLElement; if (e.key === 'Escape') setPanel(''); if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return; /* 焦点停在刚点过的按钮上时，只有空格归它，换歌、音量照样管用 */ if (e.key === ' ' && el.closest('button,a')) return; /* 和别的页面一样，按 / 就能搜 */ if (e.key === '/') { e.preventDefault(); flushSync(() => setPanel('crate')); document.querySelector<HTMLInputElement>('.panel input[type=search]')?.focus(); return; } const d = st.state().T >= 3; if (e.key === ' ') { e.preventDefault(); if (d && !st.deck.atRest) st.toggleCue(); else st.doNext(); } else if (e.key === 's' && d) st.toggleMotor(); else if (e.key === 'f') st.flipDisc(); else if (d && e.key === 'ArrowRight') st.nextTrack(); else if (d && e.key === 'ArrowLeft') st.prevTrack(); else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !el.closest('.panel')) { e.preventDefault(); st.nudge(e.key === 'ArrowUp' ? 0.05 : -0.05); } else if (/^[1-9]$/.test(e.key) && d && st.deck.groove?.bands[+e.key - 1]) { st.stopAuto(); st.cueTrack(+e.key - 1); } };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   }, [st]);
   // 放整首的小窗：同意过、这张又有视频才开；开了就留着，换唱片时不用重新连
