@@ -46,7 +46,7 @@ export function Browse({ at }: { /** 地址切开的各段 */ at: string[] }) {
   const note = () => { const h = toHash({ tab, q, dec, kind }); place.find = h; if (location.hash !== h && (location.hash || h !== '#/')) settle(h); stands.current = read().join('/'); };
   // 等的时候浏览器已经退到、转到别的页，页面还没跟上：别把那一页的地址盖掉
   useEffect(() => { pen.current = window.setTimeout(() => { if (read().join('/') === stands.current) note(); }, 400); return () => clearTimeout(pen.current); }, [text, tab, dec, kind]);
-  useEffect(() => { if (seen.current === at) return; seen.current = at; stands.current = at.join('/'); clearTimeout(pen.current); const w = fromHash(at); setQ(w.q); setTab(w.tab); setDec(w.dec); setKind(w.kind); setN(STEP); }, [at]);
+  useEffect(() => { if (seen.current === at) return; seen.current = at; /* 去了别处才收起来；自己把搜的字写进地址的不算 */ if (stands.current !== at.join('/')) setPast(false); stands.current = at.join('/'); clearTimeout(pen.current); const w = fromHash(at); setQ(w.q); setTab(w.tab); setDec(w.dec); setKind(w.kind); setN(STEP); }, [at]);
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input,select,textarea')) return; e.preventDefault(); field.current?.select(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   // 这一类底下有哪些风格
   useEffect(() => { let on = true; if (typeof tab === 'number') void stylesIn(tab).then(l => { if (on) setSorts({ tab, l }); }, () => {}); return () => { on = false; }; }, [tab]);
@@ -75,7 +75,7 @@ export function Browse({ at }: { /** 地址切开的各段 */ at: string[] }) {
     // 打的正好是一位艺人的名字，前面这些又没列完：把他其余的唱片接在后面
     if (rows.length > 60 && rows.some(e => isBy(e.a, text))) void deepBy(text).then(l => { if (id === run.current) { const had = new Set(rows.map(e => e.a.id)); setDeep([...rows, ...keep(l.filter(e => !had.has(e.a.id)))]); } }, () => {});
     const s = split(text), ask = s.name && s.years.length && !rows.some(e => s.years.every(y => fold(e.a.title).includes(y.word))) ? s.name : joined(state.list, text) || text; try { await searchOnline(ask, l => { if (id !== run.current) return false; setMore(l); return true; }, rows); if (id === run.current) { setNet(''); setFin(text); } } catch (e) { if (id === run.current) { setNet(errText(e)); setFin(text); } } };
-  const first = useRef(true), was = useRef(text), wiped = useRef(0); useEffect(() => setPast(false), [at]);
+  const first = useRef(true), was = useRef(text), wiped = useRef(0);
   useEffect(() => { if (first.current) { first.current = false; if (!text || memo.more.length) return; } const id = ++run.current, old = was.current; was.current = text; /* 接着往下打的，前面搜到的先留着；换了别的词就清掉 */ if (!text.startsWith(old) && !old.startsWith(text)) setDeep([]); setMore([]); setNet(''); if (!text) { setDeep([]); setFix(undefined); return; } timer.current = window.setTimeout(() => { void known(id).then(l => { if (id === run.current) setDeep(l); }, () => {}); timer.current = window.setTimeout(() => void online(), 600); }, 200); return () => clearTimeout(timer.current); }, [text, tok]);
   const { list, guess, order, total: found } = useMemo(() => {
     const mine = new Map(pk.map(a => [a.id, a])), rest = (l: Album[]) => l.filter(a => !mine.has(a.id)); let l: Album[], guess = false, near: Album[] | undefined;
