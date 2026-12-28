@@ -32,9 +32,9 @@ import { frontOf, pic } from '../pics';
 import { quickCover } from '../catalog/quick';
 import { type Row, rowLink, rowName, rowsFor } from './Others';
 
-const VIEWS: [View, string, string][] = [['auto', '自动', 'Auto'], ['low', '平视', 'Eye level'], ['side', '侧面', 'Side'], ['top', '俯视', 'Top'], ['needle', '唱针', 'Needle'], ['room', '房间', 'Room']];
+const VIEWS: [View, string, string][] = [['auto', '自动', 'Auto'], ['low', '平视', 'Eye level'], ['top', '俯视', 'Top'], ['needle', '唱针', 'Needle'], ['room', '房间', 'Room']];
 /** 一个视角的小图：打开菜单时当场拍一张 */
-function Glimpse({ st, v }: { st: Stage; v: View }) { const c = useRef<HTMLCanvasElement>(null), [ok, set] = useState(false); useEffect(() => st.glimpse(v, c.current!, () => set(true)), [st, v]); return <canvas ref={c} width="270" height="190" className={ok ? 'ok' : ''} aria-hidden />; }
+function Glimpse({ st, v }: { st: Stage; v: View }) { const c = useRef<HTMLCanvasElement>(null), [ok, set] = useState(false); useEffect(() => st.glimpse(v, c.current!, () => set(true)), [st, v]); const tall = innerHeight > innerWidth * 1.2; return <canvas ref={c} width={tall ? 180 : 270} height={tall ? 280 : 190} className={ok ? 'ok' : ''} aria-hidden />; }
 /** 打开面板时，正用着的那套在下面没露出来，就滚到它 */
 const reveal = (ul: HTMLElement | null) => { const box = ul?.closest('.panel'), on = ul?.querySelector('[aria-pressed=true]'); if (box && on) { const d = on.getBoundingClientRect().bottom + 12 - box.getBoundingClientRect().bottom; if (d > 0) box.scrollTop += d; } };
 const THUMB = import.meta.glob<string>('./rooms/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -273,7 +273,7 @@ function Overlay({ st, p, onShelf }: { st: Stage; p: Pressing; onShelf: () => vo
     };
     const disc = (i: number) => [p.sides[i * 2], p.sides[i * 2 + 1]].filter(Boolean).map(x => x.name).join('/');
     const pads: Record<string, string> = { off: L('停止，收回唱臂', 'Stop and return the arm'), cueup: L('抬起唱臂', 'Lift the arm'), cuedown: L('放下唱臂', 'Lower the arm'), cuein: L('往里移，按住一直走', 'Move in, hold to keep going'), cueout: L('往外移，按住一直走', 'Move out, hold to keep going') };
-    const names = (h: string) => pads[h] ?? (h === 'start' ? st.state().table.at.off ? L('开始，自己落针', 'Start, drops the needle itself') : L('启动 / 停止', 'Start / stop') : h.startsWith('rpm') ? spinText(+h.slice(3)) : h === 'cue' ? L('抬臂杆', 'Cue lever') : h === 'vol' ? L('音量，拖动旋转', 'Volume, drag to turn') : h === 'arm' ? L('唱臂', 'Tonearm') : h === 'power' ? L('电源', 'Power') : h === 'deck' ? L('放上唱盘', 'Place on the platter') : h === 'store' ? L('收回封套', 'Put the record away') : h.startsWith('mate') ? L(`拿 ${disc(+h.slice(4))} 这张`, `Take the disc with ${disc(+h.slice(4))}`) : h === 'platter' ? L('用手拨唱盘', 'Spin the platter by hand') : h === 'lamp' ? L('开关灯', 'Lights') : h === 'shelf' ? L('换一张唱片', 'Pick another record') : h.startsWith('wall') ? wallName(st, h) : '');
+    const names = (h: string) => pads[h] ?? (h === 'start' ? st.state().table.at.off ? L('开始，自己落针', 'Start, drops the needle itself') : L('启动 / 停止', 'Start / stop') : h.startsWith('rpm') ? spinText(+h.slice(3)) : h === 'cue' ? L('抬臂杆', 'Cue lever') : h === 'vol' ? L('音量，拖动旋转', 'Volume, drag to turn') : h === 'arm' ? L('唱臂', 'Tonearm') : h === 'power' ? L('电源', 'Power') : h === 'deck' ? L('放上唱盘', 'Place on the platter') : h === 'store' ? L('收回封套', 'Put the record away') : h === 'hold' ? L('拿起来', 'Pick it up') : h.startsWith('mate') ? L(`拿 ${disc(+h.slice(4))} 这张`, `Take the disc with ${disc(+h.slice(4))}`) : h === 'platter' ? L('用手拨唱盘', 'Spin the platter by hand') : h === 'lamp' ? L('开关灯', 'Lights') : h === 'shelf' ? L('换一张唱片', 'Pick another record') : h.startsWith('wall') ? wallName(st, h) : '');
     st.onHover = (h, x, y) => { const e = tip.current; if (!e) return; const n = h && names(h); e.classList.toggle('show', !!n); if (n) { e.textContent = n; e.style.transform = `translate(${x}px,${y}px) translate(-50%,1.6rem)`; } };
     st.onShelf = onShelf;
     return () => { st.onFrame = undefined; st.onHover = undefined; st.onShelf = undefined; };

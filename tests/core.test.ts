@@ -83,7 +83,7 @@ describe('唱机', () => {
 import { toPressing, toSides } from '../src/catalog/musicbrainz';
 import { discogsSides, fromFormat, sec } from '../src/catalog/discogs';
 import { matchFiles } from '../src/catalog/localAudio';
-import { PULL, reach, ritualPose, unease } from '../src/scene/ritual';
+import { PULL, putDown, reach, ritualPose, unease } from '../src/scene/ritual';
 describe('外部数据转换', () => {
   it('MusicBrainz：过滤非黑胶，标出补全的字段', () => {
     expect(toPressing({ id: '1', title: 'x', media: [{ format: 'CD' }] })).toBeNull();
@@ -127,6 +127,9 @@ describe('仪式时间轴', () => {
   it('全程连续，不跳变', () => { let q = at(0); for (let T = 0.005; T <= 3; T += 0.005) { const n = at(T); for (const k of ['sleeve', 'inner', 'disc'] as const) { expect(n[k].p.distanceTo(q[k].p), `${k}@${T.toFixed(3)}`).toBeLessThan(0.15); expect(n[k].q.angleTo(q[k].q), `${k}@${T.toFixed(3)}`).toBeLessThan(0.12); } q = n; } });
   it('结束时平放在主轴上，翻面后仍然平', () => { for (const f of [0, Math.PI]) { const d = at(3, f).disc; expect(Math.hypot(d.p.x, d.p.z)).toBeLessThan(1e-6); expect(d.p.y).toBeCloseTo(1.311, 2); } });
   it('抽多少走多少，手里的位置能反推进度', () => { for (const y of [0, 0.2, 0.5, 0.9, 1]) { const x = unease(y); expect(x * x * (3 - 2 * x)).toBeCloseTo(y, 6); } expect(at(PULL).inner.p.x - at(0).inner.p.x).toBeCloseTo(reach(1.508), 5); expect(at(1 + PULL).disc.p.x - at(1).disc.p.x).toBeCloseTo(reach(1.508), 5); });
+  it('要看唱机时先把手里的放到一边：封套靠墙，唱片装在内袋里，中间不留东西', () => {
+    for (const T of [0, 1, 2]) { const i = { T, flip: 0, gate: 0, yaw: 0, pitch: 0, platter: 1, R: 1.508, seat: 1.3, aspect: 0.6 }, q = ritualPose(i), end = at(3); expect(putDown(i, q, 0)).toBe(q); const p = putDown(i, q, 1); expect(p.sleeve.p.distanceTo(end.sleeve.p)).toBeLessThan(1e-6); expect(p.disc.p.distanceTo(p.inner.p)).toBeLessThan(1e-6); expect(p.inner.p.distanceTo(T ? end.inner.p : end.sleeve.p)).toBeLessThan(0.05); for (const o of [p.sleeve, p.inner, p.disc]) expect(o.p.z).toBeLessThan(-2); }
+  });
   it('拿着唱片时跟着手偏，放到盘上就不偏了', () => { const s = (T: number) => ritualPose({ T, flip: 0, gate: 0, yaw: 0, pitch: 0, platter: 1, R: 1.508, seat: 1.3, aspect: 1.6, shift: [0.8, 0.3] }).disc.p; expect(s(2).x - at(2).disc.p.x).toBeCloseTo(0.8); expect(s(2).y - at(2).disc.p.y).toBeCloseTo(0.3); expect(s(1 + PULL).x).toBeCloseTo(at(1 + PULL).disc.p.x); expect(s(3).x).toBeCloseTo(0); });
   it('抽内袋时唱片一直在袋里', () => { for (const T of [0, 0.4, 0.9]) expect(at(T).disc.p.distanceTo(at(T).inner.p)).toBeLessThan(1e-6); });
 });
