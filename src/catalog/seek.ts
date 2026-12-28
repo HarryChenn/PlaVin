@@ -48,7 +48,7 @@ export async function heard(text: string, rows: Entry[], deeper: Deeper, put: (f
 async function singerIn(text: string): Promise<string> {
   const w = text.trim().split(/\s+/), n = w.length, cuts = n > 1 ? Array.from({ length: Math.min(n - 1, 4) }, (_, i) => Math.min(n - 1, 4) - i).flatMap(k => [w.slice(0, k).join(' '), w.slice(-k).join(' ')]) : /^[\u3400-\u9fff]{4,}$/.test(text) ? [4, 3, 2].filter(k => k < text.length).map(k => text.slice(0, k)) : [];
   // 只有一个英文单词的名字，要有几张唱片才算，免得把随便一个词当成乐队
-  for (const c of cuts) { if (fold(c).length < 2) continue; const who = nicked(c) || c, l = await deepBy(who, undefined, 3).catch(() => []); if (l.filter(e => isBy(e.a, who)).length >= (/^[a-z0-9]+$/.test(fold(who)) ? 3 : 1)) return who; }
+  for (const c of cuts) { if (fold(c).length < 2) continue; const who = nicked(c) || c, k = fold(who), enough = /^[a-z0-9]+$/.test(k) ? 3 : 1, own = (l: Entry[]) => l.filter(e => isBy(e.a, who)).length >= enough; /* 手里的目录里就有的，不用去翻分片 */ if (own(state.list.filter(e => (e.key ||= keyOf(e.a)).includes(k))) || own(await deepBy(who, undefined, 3).catch(() => []))) return who; }
   return '';
 }
 /** 看看打的字是不是换个写法更对。rows 是照原样搜到的 */
@@ -57,7 +57,7 @@ export async function mend(text: string, rows: Entry[], pk: Album[], deeper: Dee
   const nick = nicked(text), near = nick || spelt(text) || joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), /* 多打了“mono”“再版”这类词，或者专辑名只打了首字母 */ alt = near || found ? '' : looseAsk(text) || shortAsk(state.list, text), said = near || alt || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
     // 拼错了又碰巧搜到几张冷门的（micheal jackson、madona）：没有艺人叫这个，改对了又正好是一位有名的，也列出来
     typo = near || alt || said || hot.length > 3 || rows.filter(e => isBy(e.a, text)).length > 3 ? '' : spelled(state.list, text), to = near || alt || said || (!found || state.list.slice(0, 6000).some(e => e.a.artist === typo) ? typo : ''), more = to ? await deeper(to) : [];
-  if (!to && !found) { const who = await singerIn(text), l = who ? await deeper(who) : []; if (l.length) return { of: text, to: who, same: false, also: false, han: false, whose: true, rows: l }; }
+  if (!to && !found) { const who = await singerIn(text); if (who) return { of: text, to: who, same: false, also: false, han: false, whose: true, rows: await deeper(who) }; }
   return to ? { of: text, to, same: !!near && !nick, also: (!!nick || !near) && found > 0, han: !!said || !!nick, rows: more } : undefined;
 }
 /** 几份名单并成一份，同一张只列一次。guess：照原样一张都没有，列的是猜的写法；named：打的是一整类、一种风格，或并过两种署名时，只按名字搜到的那些 */
