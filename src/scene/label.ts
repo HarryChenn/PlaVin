@@ -3,17 +3,11 @@ import type { Album, Pressing, Side } from '../catalog/types';
 import { fmt } from '../audio/groove';
 import { rpmText } from './turntables';
 import { rng } from '../rng';
-import { tagOf } from '../catalog/tag';
-import { brief, canvas, type Ctx, fit, FONT, linesOf, lum, paletteOf, rgb } from './art';
+import { brief, canvas, type Ctx, fit, FONT, linesOf, lum } from './art';
+import { deep, hottest, inkOn, type Kind, mix, pale, paperOf, vivid, yearOf } from './paper';
 
 /** 标芯：纸贴在唱片中间。版式都是自己画的，按年代换，同一家厂牌同一时期用同一种；颜色跟着封面走 */
 const S = 1024, H = S / 2, TAU = Math.PI * 2;
-const hex = (c: number[]) => '#' + c.map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
-const mix = (a: string, b: string, k: number) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * k)); };
-/** 压到够深、提到够浅，印在纸上才像油墨 */
-const deep = (c: string, to = 0.24) => { const l = lum(c); return l <= to ? mix(c, '#000000', 0.06) : mix(c, '#0b0a0c', 1 - to / l); };
-const pale = (c: string, to = 0.84) => { const l = lum(c); return l >= to ? c : mix(c, '#fffaf0', (to - l) / (0.985 - l)); };
-const vivid = (c: string) => { const v = rgb(c); return Math.max(...v) - Math.min(...v); };
 
 /** 沿圆周写一行，字头朝外。mid 是正中在哪个角度（-90° 是正上方） */
 function arc(g: Ctx, text: string, r: number, mid: number, gap = 0) {
@@ -27,20 +21,18 @@ const chord = (y: number, edge = 46) => 2 * Math.sqrt(Math.max(0, (H - edge) ** 
 const cut = (g: Ctx, s: string, w: number) => { if (g.measureText(s).width <= w) return s; while (s.length > 2 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s.trimEnd() + '…'; };
 const RIGHTS = 'ALL RIGHTS RESERVED  ·  UNAUTHORISED COPYING, HIRING, LENDING, PUBLIC PERFORMANCE AND BROADCASTING OF THIS RECORD PROHIBITED  ·  ';
 
-interface Sheet { g: Ctx; name: string; cat: string; year: string; rpm: string; side: string; title: string; artist: string; tracks: Side['tracks']; pal: string[]; R: () => number; /** 资料写明了标芯什么颜色时：就用这张纸 */ bg?: string }
-/** 印在这张纸上的墨 */
-const inkOn = (bg: string) => lum(bg) > 0.45 ? '#1b1817' : '#ece7da';
+interface Sheet { g: Ctx; name: string; cat: string; year: string; rpm: string; side: string; title: string; artist: string; tracks: Side['tracks']; pal: string[]; R: () => number; /** 纸的颜色；given：资料里写明了，pal 就是它和配它的墨 */ bg: string; given: boolean }
 /** 大孔唱片中间挖掉一大块，字往上下让开。画之前定好 */
 let wide = false; const dodge = (y: number) => !wide ? y : y > H + 100 ? 766 + (y - 640) * 0.8 : y > 240 && y < 400 ? 240 + (y - 240) * 0.35 : y;
 /** 曲目：center 居中一行一首；否则歌名靠左、时长靠右 */
-function songs(s: Sheet, x: number, y: number, w: number, h: number, ink: string, center = false) {
-  y = dodge(y); if (wide) h = Math.min(h, 936 - y); const { g } = s, rows = linesOf(s.tracks), lh = Math.min(34, h / Math.max(1, rows.length)), z = Math.min(25, lh * 0.8); g.fillStyle = ink; g.font = `500 ${z}px ${FONT}`;
+function songs(s: Sheet, x: number, y: number, w: number, h: number, ink: string, center = false, edge = 46) {
+  y = dodge(y); if (wide) h = Math.min(h, 936 - y); if (edge > 46) h = Math.min(h, S - edge - 22 - y); const { g } = s, rows = linesOf(s.tracks), lh = Math.min(34, h / Math.max(1, rows.length)), z = Math.min(25, lh * 0.8); g.fillStyle = ink; g.font = `500 ${z}px ${FONT}`;
   // 靠左靠右的那种，宽度按最窄的一行算，时长才对得齐
   const room = Math.min(w, H + chord(y + lh * (rows.length - 0.2), 64) / 2 - x);
   rows.forEach(({ head, t, i }, k) => {
-    const b = y + lh * (k + 0.8); if (head) { line(g, head, x, b, center ? Math.min(w, chord(b)) : room, z, 700, center ? 'center' : 'left'); g.font = `500 ${z}px ${FONT}`; return; }
+    const b = y + lh * (k + 0.8); if (head) { line(g, head, x, b, center ? Math.min(w, chord(b, edge)) : room, z, 700, center ? 'center' : 'left'); g.font = `500 ${z}px ${FONT}`; return; }
     const time = t.assumed || !t.duration ? '' : fmt(t.duration), tw = time ? g.measureText(time).width + 18 : 0, n = /^\d+\. /.test(t.title) ? '' : `${i + 1}. `; /* 曲名自己带着第几乐章的，不再编号 */
-    if (center) { g.textAlign = 'center'; g.fillText(cut(g, n + t.title, Math.min(w, chord(b)) - tw) + (time ? `  ${time}` : ''), x, b); return; }
+    if (center) { g.textAlign = 'center'; g.fillText(cut(g, n + t.title, Math.min(w, chord(b, edge)) - tw) + (time ? `  ${time}` : ''), x, b); return; }
     const nw = z * 1.35; g.textAlign = 'left'; g.fillText(`${i + 1}`, x, b); g.fillText(cut(g, t.title, room - nw - tw), x + nw, b); g.textAlign = 'right'; g.fillText(time, x + room, b);
   }); g.textAlign = 'left'; return y + lh * rows.length;
 }
@@ -53,56 +45,56 @@ function flank(s: Sheet, ink: string, y = H, big = 60, inset = 0) {
 }
 
 type Draw = (s: Sheet) => void;
-const BLANK = '#f3f0e8', LOOKS: Record<string, Draw> = {
+const LOOKS: Record<Kind, Draw> = {
   /** 深色底、银字，厂牌名沿着上沿 */
   classic(s) {
-    const { g, pal, R } = s, base = [...pal].sort((a, b) => vivid(b) - vivid(a))[0], bg = s.bg ?? deep(base, 0.2), metal = R() < 0.35 ? '#dcc184' : '#d8d8d3', ink = s.bg && lum(bg) > 0.45 ? inkOn(bg) : metal; g.fillStyle = bg; g.fillRect(0, 0, S, S); ring(g, 484, 3, ink);
+    const { g, bg, R } = s, metal = R() < 0.35 ? '#dcc184' : '#d8d8d3', ink = lum(bg) > 0.45 ? inkOn(bg) : metal; g.fillStyle = bg; g.fillRect(0, 0, S, S); ring(g, 484, 3, ink);
     g.fillStyle = ink; arcFit(g, s.name.toUpperCase(), 372, -Math.PI / 2, 2.35, 96, 800, 120); g.font = `600 22px ${FONT}`; arc(g, s.rpm === '45' ? '45 R.P.M.' : s.rpm === '78' ? '78 R.P.M.' : 'LONG PLAYING  ·  33⅓ R.P.M.', 316, -Math.PI / 2, 5); flank(s, ink);
     g.fillStyle = ink; line(g, s.title, H, 716, 620, 46, 700); line(g, s.artist, H, 760, 560, 30, 500); songs(s, H, 780, 700, 150, ink, true);
   },
   /** 上下两色，中间一条宽带 */
   band(s) {
-    const { g, pal, R } = s, dice = R() < 0.55, light = s.bg ? lum(s.bg) > 0.45 : dice, bg = s.bg ?? (light ? pale(pal[0]) : deep(pal[0], 0.3)), acc = s.bg ? pal[1] : pal.find(c => Math.abs(lum(c) - lum(bg)) > 0.3 && vivid(c) > 30) ?? (light ? deep(pal[1]) : pale(pal[1])), ink = light ? '#1a1817' : '#f2ede0', on = lum(acc) > 0.55 ? '#1a1817' : '#f7f2e6'; g.fillStyle = bg; g.fillRect(0, 0, S, S);
+    const { g, pal, bg } = s, light = lum(bg) > 0.45, acc = s.given ? pal[1] : pal.find(c => Math.abs(lum(c) - lum(bg)) > 0.3 && vivid(c) > 30) ?? (light ? deep(pal[1]) : pale(pal[1])), ink = light ? '#1a1817' : '#f2ede0', on = lum(acc) > 0.55 ? '#1a1817' : '#f7f2e6'; g.fillStyle = bg; g.fillRect(0, 0, S, S);
     g.fillStyle = acc; g.fillRect(0, H - 66, S, 132); g.fillStyle = ink; line(g, s.name, H, 300, 640, 118, 900, 'center', 120); g.fillRect(H - 250, dodge(338), 500, 3); flank(s, on, H - 2, 56);
     g.fillStyle = ink; line(g, s.title, H, 648, 700, 44, 700); line(g, s.artist, H, 690, 600, 28, 500); songs(s, H, 712, 720, 200, ink, true);
   },
   /** 天色渐变，一组由粗到细的横条 */
   horizon(s) {
-    const { g, pal } = s, l = [...pal].sort((a, b) => lum(a) - lum(b)), low = deep(l[0], 0.2), hot = [...pal].sort((a, b) => vivid(b) - vivid(a))[0], sky = g.createLinearGradient(0, 0, 0, H + 20); sky.addColorStop(0, deep(hot, 0.34)); sky.addColorStop(1, pale(hot, 0.72)); g.fillStyle = low; g.fillRect(0, 0, S, S); g.fillStyle = sky; g.fillRect(0, 0, S, H + 20);
+    const { g, pal } = s, l = [...pal].sort((a, b) => lum(a) - lum(b)), low = deep(l[0], 0.2), hot = s.bg, sky = g.createLinearGradient(0, 0, 0, H + 20); sky.addColorStop(0, deep(hot, 0.34)); sky.addColorStop(1, pale(hot, 0.72)); g.fillStyle = low; g.fillRect(0, 0, S, S); g.fillStyle = sky; g.fillRect(0, 0, S, H + 20);
     for (let i = 0; i < 6; i++) { g.fillStyle = pale(hot, 0.72 - i * 0.06); g.fillRect(0, H + 34 + i * 24 - i, S, 15 - i * 2.2); } const ink = '#f6f0e2'; g.fillStyle = ink; line(g, s.name, H, 268, 660, 120, 800, 'center', 120); line(g, s.artist, H, 340, 560, 32, 600);
     g.fillStyle = '#191614'; line(g, s.cat, 178, H - 6, 200, 28, 600); line(g, `${s.side}`, 850, H - 4, 100, 60, 800); g.fillStyle = ink; line(g, s.title, H, 736, 660, 46, 700); songs(s, H, 758, 700, 160, ink, true);
   },
   /** 外沿几道彩色同心圈 */
   rings(s) {
-    const { g, pal, R } = s, dice = R() < 0.5, bg = s.bg ?? (dice ? pale(pal[0], 0.88) : deep(pal[0], 0.16)), ink = lum(bg) > 0.45 ? '#1b1918' : '#f3eee1', cs = [...pal].filter(c => Math.abs(lum(c) - lum(bg)) > 0.12).sort((a, b) => lum(a) - lum(b)); g.fillStyle = bg; g.fillRect(0, 0, S, S);
+    const { g, pal, bg } = s, ink = lum(bg) > 0.45 ? '#1b1918' : '#f3eee1', cs = [...pal].filter(c => Math.abs(lum(c) - lum(bg)) > 0.12).sort((a, b) => lum(a) - lum(b)); g.fillStyle = bg; g.fillRect(0, 0, S, S);
     const q = cs.length > 1 ? cs : [ink, mix(ink, bg, 0.5)]; q.slice(0, 4).forEach((c, i) => ring(g, 494 - i * 26, 20, c)); const edge = 512 - q.slice(0, 4).length * 26 - 24; g.fillStyle = ink; line(g, s.name, H, 268, chord(230, 512 - edge) - 60, 108, 900, 'center', 80); flank(s, ink, H, 64, (512 - edge) * 0.42);
-    g.fillStyle = ink; line(g, s.title, H, 690, 600, 46, 800); line(g, s.artist, H, 730, 560, 28, 600); songs(s, H, 748, 620, 140, ink, true);
+    g.fillStyle = ink; line(g, s.title, H, 664, 600, 46, 800); line(g, s.artist, H, 704, 560, 28, 600); songs(s, H, 720, 620, 140, ink, true, 512 - edge + 26);
   },
   /** 放射状的两种近色 */
   burst(s) {
-    const { g, pal } = s, hot = [...pal].sort((a, b) => vivid(b) - vivid(a))[0], a = s.bg ?? (lum(hot) > 0.45 ? mix(hot, '#fff6e2', 0.25) : mix(hot, '#ffffff', 0.12)), b = mix(a, lum(a) > 0.45 ? '#7a3b16' : '#000000', 0.2), ink = lum(a) > 0.5 ? '#1d1613' : '#f8f2e2', n = 36; g.fillStyle = a; g.fillRect(0, 0, S, S); g.fillStyle = b; for (let i = 0; i < n; i++) { g.beginPath(); g.moveTo(H, H); g.arc(H, H, 740, i / n * TAU, (i + 0.5) / n * TAU); g.fill(); }
+    const { g, bg: a } = s, b = mix(a, lum(a) > 0.45 ? '#7a3b16' : '#000000', 0.2), ink = lum(a) > 0.5 ? '#1d1613' : '#f8f2e2', n = 36; g.fillStyle = a; g.fillRect(0, 0, S, S); g.fillStyle = b; for (let i = 0; i < n; i++) { g.beginPath(); g.moveTo(H, H); g.arc(H, H, 740, i / n * TAU, (i + 0.5) / n * TAU); g.fill(); }
     // 中间留一块素的写字
     const f = g.createRadialGradient(H, H, 300, H, H, 470); f.addColorStop(0, a); f.addColorStop(1, a + '00'); g.fillStyle = f; g.fillRect(0, 0, S, S); g.fillStyle = ink; arcFit(g, s.name, 372, -Math.PI / 2, 2.1, 110, 900, 120); flank(s, ink); g.fillStyle = ink; line(g, s.title, H, 690, 620, 46, 800); line(g, s.artist, H, 732, 560, 28, 500); songs(s, H, 752, 600, 160, ink, true); ring(g, 490, 4, ink);
   },
   /** 外圈一行小字，左边厂牌、右边曲目 */
   rim(s) {
-    const { g, pal, R } = s, base = pal[Math.floor(R() * 2)], bg = s.bg ?? (lum(base) > 0.5 ? pale(base, 0.78) : deep(base, 0.17)), ink = lum(bg) > 0.45 ? '#181716' : '#f1ede4'; g.fillStyle = bg; g.fillRect(0, 0, S, S); rim(g, 474, 15.5, mix(ink, bg, 0.25)); g.fillStyle = ink;
+    const { g, bg } = s, ink = lum(bg) > 0.45 ? '#181716' : '#f1ede4'; g.fillStyle = bg; g.fillRect(0, 0, S, S); rim(g, 474, 15.5, mix(ink, bg, 0.25)); g.fillStyle = ink;
     line(g, s.name, H, 236, 620, 92, 800, 'center', 100); line(g, s.title, H, 328, 660, 38, 600); line(g, s.artist, H, 368, 600, 26, 500); g.fillRect(92, H - 1, 232, 2); g.fillRect(700, H - 1, 232, 2); line(g, s.cat, 100, H - 18, 220, 28, 600, 'left'); line(g, `${s.rpm} RPM`, 100, H + 36, 200, 24, 500, 'left'); line(g, s.side, 924, H - 16, 100, 62, 800, 'right'); line(g, s.year, 924, H + 36, 160, 24, 500, 'right'); songs(s, 244, 640, 536, 200, ink);
   },
   /** 素白纸，一个大面号 */
   paper(s) {
-    const { g, pal, R } = s, dice = R() < 0.3, dark = s.bg ? lum(s.bg) <= 0.45 : dice, bg = s.bg ?? (dark ? '#171716' : '#f3f0e8'), ink = dark ? '#efece4' : '#171716', acc = s.bg ? pal[1] : [...pal].sort((a, b) => vivid(b) - vivid(a))[0], hue = s.bg ? acc : vivid(acc) > 40 ? (dark ? pale(acc, 0.55) : lum(acc) > 0.6 ? deep(acc, 0.5) : acc) : ink; g.fillStyle = bg; g.fillRect(0, 0, S, S);
+    const { g, pal, bg } = s, dark = lum(bg) <= 0.45, ink = dark ? '#efece4' : '#171716', acc = s.given ? pal[1] : hottest(pal), hue = s.given ? acc : vivid(acc) > 40 ? (dark ? pale(acc, 0.55) : lum(acc) > 0.6 ? deep(acc, 0.5) : acc) : ink; g.fillStyle = bg; g.fillRect(0, 0, S, S);
     g.fillStyle = hue; line(g, s.side, 246, 408, 260, 300, 900, 'center', 120); g.fillStyle = ink; line(g, s.name, 420, 236, 430, 50, 800, 'left'); line(g, s.cat, 420, 280, 400, 28, 500, 'left'); line(g, [s.year, `${s.rpm} RPM`].filter(Boolean).join('   '), 420, 318, 400, 28, 500, 'left');
     g.fillRect(110, dodge(660), 804, 3); line(g, s.title, 150, 712, 430, 38, 700, 'left'); line(g, s.artist, 874, 712, 270, 26, 500, 'right'); songs(s, 206, 732, 612, 190, ink);
   },
   /** 满版封面色，下方小字 */
   flood(s) {
-    const { g, pal, R } = s, i = Math.floor(R() * 2), bg = s.bg ?? pal[i], ink = lum(bg) > 0.52 ? '#151414' : '#f8f4ea', acc = pal.filter(c => c !== bg).sort((a, b) => Math.abs(lum(b) - lum(bg)) - Math.abs(lum(a) - lum(bg)))[0]; g.fillStyle = bg; g.fillRect(0, 0, S, S); g.fillStyle = acc; g.beginPath(); g.arc(H, H, 262, 0, TAU); g.fill(); g.fillStyle = bg; g.beginPath(); g.arc(H, H, 176, 0, TAU); g.fill();
+    const { g, pal, bg } = s, ink = lum(bg) > 0.52 ? '#151414' : '#f8f4ea', acc = pal.filter(c => c !== bg).sort((a, b) => Math.abs(lum(b) - lum(bg)) - Math.abs(lum(a) - lum(bg)))[0]; g.fillStyle = bg; g.fillRect(0, 0, S, S); g.fillStyle = acc; g.beginPath(); g.arc(H, H, 262, 0, TAU); g.fill(); g.fillStyle = bg; g.beginPath(); g.arc(H, H, 176, 0, TAU); g.fill();
     g.fillStyle = ink; line(g, s.title, H, 156, chord(130) - 60, 62, 800, 'center', 120); line(g, s.artist, H, 206, chord(180) - 80, 30, 500); line(g, s.side, 120, H + 24, 110, 74, 900); line(g, s.cat, 902, H - 4, 170, 24, 600); line(g, `${s.rpm} RPM`, 902, H + 30, 170, 22, 500); songs(s, H, 792, 640, 120, ink, true); g.fillStyle = ink; line(g, s.name, H, 948, 300, 24, 700);
   },
   /** 白标：一张没印的白纸，盖了个章 */
   white(s) {
-    const { g, R } = s; g.fillStyle = BLANK; g.fillRect(0, 0, S, S); const [c, q] = canvas(S), hue = ['#27356e', '#27356e', '#7c1f24', '#24211f'][Math.floor(R() * 4)]; q.fillStyle = hue;
+    const { g, R } = s; g.fillStyle = s.bg; g.fillRect(0, 0, S, S); const [c, q] = canvas(S), hue = ['#27356e', '#27356e', '#7c1f24', '#24211f'][Math.floor(R() * 4)]; q.fillStyle = hue;
     line(q, s.title, H, 236, 620, 78, 800, 'center', 100); line(q, [s.name, s.artist].filter(Boolean)[1] ?? s.name, H, 296, 520, 36, 600); if (s.cat) line(q, s.cat, H, 344, 420, 34, 600); line(q, s.side, H, 816, 200, 150, 800);
     // 章上的油墨厚薄不匀
     q.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 2600; i++) { q.globalAlpha = 0.25 + R() * 0.6; q.beginPath(); q.arc(R() * S, 150 + R() * 690, 0.6 + R() * 2.2, 0, TAU); q.fill(); }
@@ -110,21 +102,15 @@ const BLANK = '#f3f0e8', LOOKS: Record<string, Draw> = {
   },
   /** 试压片：压片厂印好的表格，填上是哪张 */
   test(s) {
-    const { g } = s, ink = '#1b1a19', pen = '#26356f'; g.fillStyle = BLANK; g.fillRect(0, 0, S, S); ring(g, 488, 3, ink); g.fillStyle = ink; line(g, 'TEST PRESSING', H, 214, 640, 74, 800, 'center', 110); if (s.name !== s.artist) line(g, s.name, H, 268, 460, 30, 600);
+    const { g } = s, ink = '#1b1a19', pen = '#26356f'; g.fillStyle = s.bg; g.fillRect(0, 0, S, S); ring(g, 488, 3, ink); g.fillStyle = ink; line(g, 'TEST PRESSING', H, 214, 640, 74, 800, 'center', 110); if (s.name !== s.artist) line(g, s.name, H, 268, 460, 30, 600);
     const row = (k: string, v: string, x: number, y: number, w: number) => { const q = dodge(y); g.fillStyle = ink; g.fillRect(x, q + 10, w, 2); g.font = `500 17px ${FONT}`; g.textAlign = 'left'; g.fillText(k, x, q - 40); g.fillStyle = pen; line(g, v, x + 8, y, w - 16, 38, 600, 'left'); };
     row('SIDE', s.side, 106, H + 20, 180); row('SPEED', `${s.rpm} RPM`, 738, H + 20, 180); row('ARTIST', s.artist || s.name, 232, 700, 560); row('TITLE', s.title, 232, 790, 560); row('CAT. NO.', s.cat, 312, 880, 400);
   },
 };
-/** 各年代常见的版式 */
-const ERA: [number, (keyof typeof LOOKS)[]][] = [[1965, ['classic', 'classic', 'band']], [1976, ['classic', 'rings', 'burst', 'band', 'horizon']], [1990, ['horizon', 'band', 'rim', 'rings', 'paper']], [9999, ['rim', 'paper', 'flood', 'band', 'paper', 'flood', 'rings']]];
-const yearOf = (p: Pressing) => +/^\d{4}/.exec(p.year)?.[0]! || 9000;
 
-export function drawLabel(a: Album, p: Pressing, side: Side, force?: string): HTMLCanvasElement {
-  const [c, g] = canvas(S), y = yearOf(p), era = ERA.findIndex(e => y < e[0]), /* 没有厂牌的，标芯最上面印艺人名 */ own = !p.label, name = own ? a.artist : p.label.replace(/\s*\(\d+\)$/, ''), R = rng(`${name}${era}`), tag = tagOf(p.notes);
-  // 早年大厂的白标宣传片，是平常的版式印在白纸上
-  const promo = tag.kind === 'white' && !own && y < 1990 && p.size === 12 && /\bpromo\b/i.test(p.notes ?? ''), bg = promo ? BLANK : tag.paper === '#0c0c0d' ? '#171616' : tag.paper, pal = bg ? [bg, tag.second ?? mix(bg, inkOn(bg), 0.72), mix(bg, inkOn(bg), 0.3)] : paletteOf(a);
-  const list = ERA[era][1].filter(k => (!p.largeHole || !['rim', 'paper', 'horizon'].includes(k)) && (!bg || k !== 'horizon' && (k !== 'burst' || vivid(bg) > 60 && !tag.second))), kind = force ? force : tag.kind && !promo ? tag.kind : p.rpm === 78 ? 'classic' : list[Math.floor(R() * list.length)];
-  wide = !!p.largeHole; g.save(); g.beginPath(); g.arc(H, H, H, 0, TAU); g.clip(); LOOKS[kind]({ g, name, cat: p.catno, year: /^\d{4}/.test(p.year) ? p.year.slice(0, 4) : '', rpm: rpmText(side.rpm ?? (p.rpm === 33 && p.spin || p.rpm)), side: side.name, title: a.title, artist: own ? '' : a.artist, tracks: side.tracks, pal, R, bg });
+export function drawLabel(a: Album, p: Pressing, side: Side, force?: Kind): HTMLCanvasElement {
+  const [c, g] = canvas(S), { kind, promo, ...sheet } = paperOf(a, p, force);
+  wide = !!p.largeHole; g.save(); g.beginPath(); g.arc(H, H, H, 0, TAU); g.clip(); LOOKS[kind]({ g, ...sheet, cat: p.catno, year: /^\d{4}/.test(p.year) ? p.year.slice(0, 4) : '', rpm: rpmText(side.rpm ?? (p.rpm === 33 && p.spin || p.rpm)), side: side.name, title: a.title, artist: p.label ? a.artist : '', tracks: side.tracks });
   if (promo) { g.fillStyle = '#1b1817'; g.font = `600 20px ${FONT}`; arc(g, 'PROMOTIONAL COPY  ·  NOT FOR SALE', 470, Math.PI / 2, 4); }
   // 纸的颗粒，和印刷时墨色的深浅
   const N = rng(p.id + side.name); for (let i = 0; i < 5200; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.055)'; const q = 1 + N() * 2.4; g.fillRect(N() * S, N() * S, q, q); }

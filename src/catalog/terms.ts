@@ -54,7 +54,7 @@ const LOW = new Map(Object.entries(TERM).map(([k, v]) => [k.toLowerCase(), v]));
 /** 一段格式说明的中文 */
 export function term(t: string): string {
   if (getLang() !== 'zh' || CJK.test(t)) return tr(t); const known = LOW.get(t.toLowerCase()); if (known) return known;
-  let m = /^(\d)(?:st|nd|rd|th)(?: (?:Pressing|Issue|Press|State|Edition))?$/i.exec(t); if (m) return `第 ${m[1]} 版`; m = /^(\d+)(?:st|nd|rd|th) Anniversary(?: Edition)?$/i.exec(t); if (m) return `${m[1]} 周年版`;
+  let m = /^(\d)(?:st|nd|rd|th)(?: (?:Pressing|Issue|Press|State|Edition|Release))?$/i.exec(t); if (m) return `第 ${m[1]} 版`; m = /^(\d+)(?:st|nd|rd|th) Anniversary(?: Edition)?$/i.exec(t); if (m) return `${m[1]} 周年版`;
   const s = sleeve(t); if (s) return s; if (PLANT.test(t)) return `${t} 压制`; m = /^["“']?([A-Z])["”']? Sleeve(?: Variant)?$/i.exec(t); if (m) return `“${m[1]}”款封套`; m = /^(?:Version|Variant) (\d)$/i.exec(t) ?? /^(\d)(?:st|nd|rd|th) Version$/i.exec(t); if (m) return `第 ${m[1]} 版`;
   m = /^(.+?) (?:Press(?:ing)?|Issue)$/i.exec(t); const o = m && ORDER[m[1].toLowerCase()]; if (o) return o; m = /^(.+?) Press(?:ing)?$/i.exec(t); if (m) return `${m[1]} 压制`; m = /^(.+?) (Labels?|Logo|Text|Lettering|Cover|Sleeve)$/i.exec(t); const c = m && part(m[1]); return c ? c + { l: '标芯', o: '标志', t: '字', c: '封面', s: '封套' }[/^label/i.test(m![2]) ? 'l' : /^logo/i.test(m![2]) ? 'o' : /^(text|lett)/i.test(m![2]) ? 't' : /^c/i.test(m![2]) ? 'c' : 's'] : t;
 }

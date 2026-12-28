@@ -3,7 +3,7 @@ import type { Album, Pressing, Track, VinylLook } from '../catalog/types';
 import { rng } from '../rng';
 import { dimsOf, fmt, inchOf, type GrooveMap } from '../audio/groove';
 import { outline } from '../catalog/shape';
-import { tagOf } from '../catalog/tag';
+import { paperOf } from './paper';
 
 export const FONT = '"Archivo Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", sans-serif';
 /** 中文字体按字分包，画进画布前要先把用到的字载入 */
@@ -192,7 +192,7 @@ export function drawDiscIcon(S: number, p: Pressing, a?: Album, cover?: HTMLImag
   g.strokeStyle = lum(p.look.colors[0]) > 0.4 ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.10)'; g.lineWidth = Math.max(0.6, S / 220); for (let r = 0.42; r < 0.96; r += 0.09) { g.beginPath(); g.arc(h, h, q * r, 0, 7); g.stroke(); } if (o) { g.beginPath(); g.arc(h, h, q, 0, 7); g.stroke(); }
   g.globalAlpha = 0.28; g.globalCompositeOperation = 'screen'; for (const t of [-0.9, 2.24]) { const q = g.createConicGradient(t - 0.3, h, h); q.addColorStop(0, 'transparent'); q.addColorStop(0.05, '#fff'); q.addColorStop(0.1, 'transparent'); g.fillStyle = q; g.fillRect(0, 0, S, S); } if (p.holo && p.holo.kind !== 'etched') { const w = p.holo.kind === 'hologram' ? Math.min(q, D.label * k + h * 0.13) : q, z = g.createConicGradient(0.4, h, h); for (let i = 0; i <= 18; i++) z.addColorStop(i / 18, `hsl(${i * 100 % 360} 90% 60% / ${i % 3 ? 0.95 : 0.1})`); g.globalAlpha = 0.75; g.fillStyle = z; g.beginPath(); g.arc(h, h, w, 0, 7); g.fill(); }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  const pal = paletteOf(a), R = rng(p.label); if (p.look.style !== 'picture') { const t = tagOf(p.notes); disc(g, h, h, D.label * k, t.kind ? '#f3f0e8' : t.paper ?? pal[Math.floor(R() * pal.length)]); } disc(g, h, h, p.largeHole ? 0.2 * h : D.hole * 1.5 * k, '#e6e8e1'); return c;
+  if (p.look.style !== 'picture') disc(g, h, h, D.label * k, paperOf(a, p).bg); disc(g, h, h, p.largeHole ? 0.2 * h : D.hole * 1.5 * k, '#e6e8e1'); return c;
 }
 
 /** 沿半径的一维法线 + 粗糙度（透明通道是声槽疏密；外缘略微隆起），竖向为半径（0 = 标芯边缘，1 = 外缘） */

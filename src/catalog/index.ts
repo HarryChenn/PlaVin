@@ -67,8 +67,15 @@ export async function getAlbum(src: Source, id: string, fresh = false): Promise<
   } }
   await ids; cache.set(k, a); return a;
 }
+/** 先选哪一版：资料里标明的原版排在头一行，不选年份登记早了一年的外国版。原版登记的是印错的、试压的、宣传用的、非官方的，换成一张普通的 */
+export function leadRow(rows: string[][]): { star: string } | undefined {
+  const [m] = rows, odd = (v: string[]) => /\b(?:Misprint|Mispress)\b/.test(v[5]) ? 1 : /\b(?:Unofficial|Test Pressing|White Label|Promo|Transcription)\b/.test(v[5]) ? 2 : 0, o = odd(m), far = (v: string[]) => Math.abs((+v[1].slice(0, 4) || 9999) - (+m[1].slice(0, 4) || 0)), discs = (v: string[]) => v[5].split(';').reduce((n, x) => n + (parseInt(x.replace('!', '')) || 1), 0);
+  // 印错的也是当年的真唱片，只换成同一国、同一年的
+  if (o) { const l = rows.filter(v => v[1] && !odd(v) && (o === 2 || far(v) === 0 && v[2] === m[2])), miss = (v: string[]) => Math.min(far(v), 60) + (v[2] === m[2] ? 0 : 1.5) + (discs(v) === discs(m) ? 0 : 1) + (v[3] === m[3] ? 0 : 0.5); if (l.length) return { star: l.reduce((a, b) => miss(b) < miss(a) ? b : a)[0] }; }
+  return m[1] ? { star: m[0] } : undefined;
+}
 /** Discogs 整份数据里的版本和曲目，不用登录 */
-async function fromList(row: Album): Promise<Album | undefined> { const d = await deepAlbum(row.id); if (d?.rows.length) return { ...row, /* 资料里标明的原版排在头一行：先选它，不选年份登记早了一年的外国版 */ ...(d.rows[0][1] && !row.star ? { star: d.rows[0][0] } : {}), pressings: d.rows.map(v => { const p = fromDump(v, d.lists[+v[6]]); for (const s of p.sides) for (const t of s.tracks) if (t.by === row.artist) delete t.by; return p; }) }; }
+async function fromList(row: Album): Promise<Album | undefined> { const d = await deepAlbum(row.id); if (d?.rows.length) return { ...row, ...(!row.star && leadRow(d.rows) || {}), pressings: d.rows.map(v => { const p = fromDump(v, d.lists[+v[6]]); for (const s of p.sides) for (const t of s.tracks) if (t.by === row.artist) delete t.by; return p; }) }; }
 const discsOf = (p: Pressing) => Number(/^(\d+) ?×/.exec(p.notes ?? '')?.[1] ?? 1), code = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const lent = new Map<string, Promise<Album | undefined>>();
 /** 同一张专辑只问一次；没问到（网络不通、对方忙）的给 null，下次再问 */
