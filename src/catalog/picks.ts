@@ -1,11 +1,12 @@
 import type { Album, Pressing } from './types';
 import { caa } from './all';
 import { again } from '../again';
-import { fitSides, fromFormat, withNotes, withQty } from './discogs';
+import { fitSides, fromFormat, withNotes, withQty, wrapped } from './discogs';
+import { remarksOf } from './remarks';
 /** 首页精选：真实专辑的版本资料，由 tools/fetch-picks.mjs 从 Discogs 的公开目录生成。封面和试听不在里面，打开时向 Apple 取。 */
-interface Raw { id: string; artist: string; title: string; alias?: string; genre: string; year: string; apple: number; store?: string; plain?: boolean; bag?: boolean; mb?: string; star?: number; palette?: string[]; sets: [string, number][][][]; ps: { id: string; y: string; c: string; l: string; n: string; f: string; t: string; q: number; d?: string[]; b?: string; s: number; h?: Pressing['holo']; v?: string }[] }
+interface Raw { id: string; artist: string; title: string; alias?: string; genre: string; year: string; apple: number; store?: string; plain?: boolean; bag?: boolean; mb?: string; star?: number; palette?: string[]; sets: [string, number][][][]; ps: { id: string; y: string; c: string; l: string; n: string; f: string; t: string; q: number; d?: string[]; b?: string; s: number; h?: Pressing['holo']; v?: string; /** 备注里写明、格式里没写的：折门、侧标 */ r?: string }[] }
 const press = (a: Raw, p: Raw['ps'][number]): Pressing => {
-  const x = withNotes(fromFormat({ id: p.id, year: p.y, country: p.c, label: p.l, catno: p.n }, p.f, p.t, p.d), p.v);
+  const x = wrapped(withNotes(fromFormat({ id: p.id, year: p.y, country: p.c, label: p.l, catno: p.n }, p.f, p.t, p.d), p.v), remarksOf(p.r));
   // 没有画封面的单曲版本装在开孔纸套里
   const bag = (a.plain || a.bag) && x.size < 12 && !/picture sleeve/i.test(p.f); return { ...x, ...(bag ? { packaging: 'paper' as const } : {}), barcode: p.b, holo: p.h, notes: withQty(p.q, x.notes), sides: fitSides(a.sets[p.s].map((ts, i) => ({ name: String.fromCharCode(65 + i), tracks: ts.map(([title, d], j) => ({ id: `${i}-${j}`, title, duration: d || 210, ...(d ? {} : { assumed: true }) })) })), x) };
 };

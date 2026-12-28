@@ -278,6 +278,7 @@
 - [x] 网站腾出 55 MB（998 → 944 MB，上限 1 GB）：数据取来以后用 libdeflate 重压一遍（`tools/squeeze.py`，由 `get-find.mjs` 在临时环境里装 `deflate` 跑，四核两三分钟，只在换数据包时跑），格式不变，包也不用重推。zopfli 还能再小 2%，但要半小时，不值得
 - [ ] 换下一期数据（每月初出新的）：视频补丁不用再单独打，重跑提取就有；条码跟着取（`go run tools/dump/*.go … barcodes` → `tools/pack-bars.mjs`），备注也是（`… remarks` → `tools/pack-notes.mjs`，要拿没补过的切片来做）
 - [x] 备注里写明、格式里没写的补进来（`src/catalog/remarks.ts` 认，`tools/dump/remarks.go` 粗筛 65 万个版本的句子，`tools/pack-notes.mjs` 收成几个字、写完读回来核对）：26.9 万个版本补准，折门封套 17.5 万（《Paranoid》美国版原来是单片的），装厂牌纸袋或素纸袋的 5.8 万，写明哪一面 33、哪一面 45 的 1.8 万，彩胶 5,700。补丁包 1 MB，构建时由 `get-find.mjs` 的 annotate 合进切片。素纸袋按写的颜色画（白、黑、牛皮纸……），没开窗的不开窗；“别的版本是折门的”“部分是彩胶”这类不算
+- [x] 首页精选也吃到备注里的折门和侧标（《Random Access Memories》《Midnights》《OK Computer》等 29 版折门、1 版侧标）；`tools/fetch-picks.mjs` 默认沿用已经挑好的版本，只更新资料，`--again` 才重新挑
 - [x] “300 张一盒”：有人把印了多少份填进“几张”那一格，516 个版本因此成了几十上百张的盒装（《18 Strings》）。看曲目只有 A、B 两面、或者比张数还少的，按真正几张（`src/catalog/edition.ts`；数据里约 500 套真的几十张的老套装不动）
 - [x] 没有空格的超长专辑名（《Snuffsaidbutgorblimey…》）不再把专辑页撑宽；画的封面上也从中间断行
 - [x] “Shaped Sleeve”“Hexagon-Shaped Label”说的是封套、标芯的形状，不再当成异形唱片

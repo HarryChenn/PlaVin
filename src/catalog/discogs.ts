@@ -155,7 +155,7 @@ export function noted(p: Pressing, notes = ''): Pressing {
   return { ...p, look: { ...look, text: t.toLowerCase().replace(/(^|[ /-])[a-z]/g, x => x.toUpperCase()).replace(/ (With|And) /g, x => x.toLowerCase()) }, assumed: p.assumed!.filter(x => x !== '胶色').concat(look.loose ?? []) };
 }
 /** 备注里写明、格式里没写的：折门、纸袋；盒装和本来就写了的不动 */
-const wrapped = (q: Pressing, r: Remarks): Pressing => { const p = r.obi === undefined || q.obi ? q : { ...q, obi: r.obi }; return p.packaging !== 'single' ? p : r.fold ? { ...p, packaging: 'gatefold' } : r.bag ? { ...p, bag: r.bag } : p; };
+export const wrapped = (q: Pressing, r: Remarks): Pressing => { const p = r.obi === undefined || q.obi ? q : { ...q, obi: r.obi }; return p.packaging !== 'single' ? p : r.fold ? { ...p, packaging: 'gatefold' } : r.bag ? { ...p, bag: r.bag } : p; };
 /** 一面 33、一面 45 的，备注写明是哪一面就照它 */
 function spun(p: Pressing, sides: Side[], r: Remarks): { p: Pressing; sides: Side[] } { sides = turned(sides, r, p.notes); const l = paced(sides, r, !!p.mixed || !!p.plates?.some(x => x.mixed)); return l === sides || p.mixed || p.plates ? { p, sides: l } : { p: { ...p, mixed: [...new Set(l.flatMap(s => s.rpm ?? []))] }, sides: l }; }
 /** 盘面图案：格式文字说有什么，备注说在哪一面；有整面空白又写了 Etched 的，是蚀刻 */
