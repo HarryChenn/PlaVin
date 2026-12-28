@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sift } from '../src/catalog/seek';
-import { addRecent, arrange, isSaved, readShelf, type ShelfItem, toggleSaved } from '../src/catalog/shelf';
+import { addRecent, arrange, isSaved, onWall, readShelf, type ShelfItem, toggleSaved } from '../src/catalog/shelf';
 import type { Album, Pressing } from '../src/catalog/types';
 
 const al = (source: Album['source'], id: string, title = 'Rumours', artist = 'Fleetwood Mac') => ({ source, id, title, artist, year: '', genre: '', pressings: [] }) as Album, pr = (id: string) => ({ id, sides: [] }) as unknown as Pressing;
@@ -28,6 +28,10 @@ describe('在收藏里找', () => {
   const o = (title: string, artist: string, pressing: object) => ({ src: 'discogs', id: title, pid: title, title, artist, pressing, at: 0 }) as unknown as ShelfItem;
   const l = [o('Abbey Road', 'The Beatles', { label: 'Apple Records', catno: 'PCS 7088', year: '1969', country: 'UK' }), o('A Night At The Opera', 'Queen', { label: 'EMI', catno: 'EMTC 103', year: '1975', country: 'Netherlands', look: { text: 'Red Translucent' } }), o('Old', 'Nobody', {})], got = (q: string) => sift(l, q).map(x => x.title).join();
   it('艺人、编号、年份、国家、颜色、中文叫法都行', () => { expect([got('beatles 1969'), got('披头士'), got('PCS7088'), got('emtc 103'), got('netherlands'), got('queen red'), got('xyz')]).toEqual(['Abbey Road', 'Abbey Road', 'Abbey Road', 'A Night At The Opera', 'A Night At The Opera', 'A Night At The Opera', '']); expect(sift(l, ' ')).toBe(l); });
+  it('墙上挂十张：新收的都在，其余每天换一批，同一天不变', () => {
+    const m = Array.from({ length: 300 }, (_, i) => ({ ...o('T' + i, 'A', {}), id: String(7000 + i) })), at = (d: number, l = m) => onWall(l, d).map(x => x.title); expect(onWall(m.slice(0, 10), 1)).toEqual(m.slice(0, 10)); expect(at(9)).toEqual(at(9)); expect(new Set(at(9)).size).toBe(10); for (const t of ['T0', 'T1', 'T2', 'T3', 'T4']) expect(at(9)).toContain(t);
+    const many = new Set<string>(); for (let d = 20000; d < 20100; d++) for (const t of at(d).slice(3, 6)) many.add(t); expect(many.size).toBeGreaterThan(150); expect(at(9, [{ ...o('New', 'A', {}), id: '1' }, ...m]).slice(3, 6)).toEqual(at(9).slice(3, 6)); expect(onWall([m[0], { ...m[0], pid: 'x' }], 1)).toHaveLength(1);
+  });
   it('按艺人（不看 The，同一位按年份）、按年份（没写年份的在最后）', () => {
     const m = [o('Old', 'Nobody', {}), o('Help!', 'The Beatles', { year: '1965' }), ...l.slice(0, 2), o('范特西', '周杰伦', { year: '2001-09' }), o('淡淡幽情', '邓丽君', { year: '1983' })], by = (k: 'new' | 'artist' | 'year', lang: string) => arrange(m, k, s => s, lang).map(x => x.title).join('|');
     expect(by('new', 'zh')).toBe('Old|Help!|Abbey Road|A Night At The Opera|范特西|淡淡幽情'); expect(by('artist', 'zh')).toContain('Help!|Abbey Road|Old|A Night At The Opera'); expect(by('artist', 'zh')).toContain('淡淡幽情|范特西'); expect(by('year', 'en')).toBe('Help!|Abbey Road|A Night At The Opera|淡淡幽情|范特西|Old');

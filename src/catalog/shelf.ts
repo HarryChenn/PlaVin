@@ -47,6 +47,13 @@ export async function openShelf(s: string): Promise<ShelfItem[]> {
 }
 /** 收下别人发来的：已经有的不重复 */
 export const missing = (l: ShelfItem[]) => { const mine = readShelf('saved'); return l.filter((x, i) => ![...mine, ...l.slice(0, i)].some(y => homeOf(y.src) === homeOf(x.src) && y.id === x.id && y.pid === x.pid)); };
+/** 墙上挂哪十张：同一张专辑只挂一版。十张以内全挂；多了就一半新收的，一半从别的里挑，每天换一批（手机上只挂前六张，也是一半一半） */
+export function onWall(all: ShelfItem[], day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5)): ShelfItem[] {
+  const once = new Set<string>(), l = all.filter(x => { const k = `${homeOf(x.src)}/${x.id}`; return !once.has(k) && once.add(k); }); if (l.length <= 10) return l;
+  // 同一天每次进来都是这几张；收了新的，挑中的也尽量不变
+  const luck = (x: ShelfItem) => { let h = day * 2654435761 >>> 0; for (const c of x.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; return Math.imul(h, 2246822519) >>> 0; }, old = l.slice(5).map(x => [luck(x), x] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  return [...l.slice(0, 3), ...old.slice(0, 3), ...l.slice(3, 5), ...old.slice(3, 5)];
+}
 /** 收藏怎么排。new 是存着的顺序，新收的在前；同一位艺人的按年份 */
 export type Order = 'new' | 'artist' | 'year';
 export function arrange(l: ShelfItem[], by: Order, name: (s: string) => string, lang: string): ShelfItem[] {

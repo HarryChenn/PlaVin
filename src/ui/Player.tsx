@@ -11,7 +11,7 @@ import { loadCovers, loadPreviews, untitled } from '../catalog/apple';
 import { picks } from '../catalog/picks';
 import { audioOnly, filesIn, lengthOf, listFrom, planFiles, restoreAudio, saveAudio, saveList, saveLong, spread } from '../catalog/localAudio';
 import { fetchFull } from '../catalog/old';
-import { addRecent, homeOf, isSaved, readShelf, type ShelfItem, toggleSaved } from '../catalog/shelf';
+import { addRecent, homeOf, isSaved, onWall, readShelf, type ShelfItem, toggleSaved } from '../catalog/shelf';
 import { deepVideos, plain } from '../catalog/deep';
 import { linkOf, searchFor, setLink, videoIn, withLinks } from '../catalog/linked';
 import { fmt } from '../audio/groove';
@@ -52,7 +52,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
   }, []);
   useOnline(!!err && !!st, () => setAgain(n => n + 1));
   // 收藏挂在唱机后面的墙上：点一下心形，墙上马上多一张或少一张；点墙上哪张就换哪张
-  const [typing, setTyping] = useState(false), [kept, setKept] = useState(0); useEffect(() => { if (!st) return; const once = new Set<string>(); st.wall.hang(readShelf('saved').filter(x => !once.has(`${x.src}/${x.id}`) && once.add(`${x.src}/${x.id}`))); }, [st, kept]);
+  const [typing, setTyping] = useState(false), [kept, setKept] = useState(0); useEffect(() => { if (!st) return; st.wall.hang(onWall(readShelf('saved'))); }, [st, kept]);
   useEffect(() => { if (!st) return; st.seekCover = seekCover; st.onWall = x => { location.hash = `#/play/${x.src}/${encodeURIComponent(x.id)}/${encodeURIComponent(x.pid)}`; }; }, [st]);
   const want = useRef<typeof place.cue>(undefined);
   useEffect(() => {

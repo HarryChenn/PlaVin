@@ -5,12 +5,13 @@ import { countryName } from '../catalog/country';
 import { loadCovers } from '../catalog/apple';
 import { picks } from '../catalog/picks';
 import { sift } from '../catalog/seek';
-import { endMove, moveIn, useMove } from '../catalog/move';
+import { discogsToken } from '../catalog/discogs';
+import { endMove, moveIn, moveMine, useMove } from '../catalog/move';
 import { arrange, inLink, item, missing, openShelf, type Order, packShelf, readShelf, takeAll, type ShelfItem } from '../catalog/shelf';
 import { lookText } from '../catalog/terms';
 import type { Album } from '../catalog/types';
 import { getLang, L } from '../i18n';
-import { albumOf, IconBtn, Nav, Sleeve, useMore } from './bits';
+import { albumOf, errText, IconBtn, Nav, Sleeve, useMore } from './bits';
 import { useTitle } from './media';
 // 只替前几张找备用封面，Apple 那边一分钟只让问二十来次
 /** 点开先到专辑页，停在收藏的那个版本上。收藏的是哪一版要看得出来：彩胶露一点边，写上颜色 */
@@ -33,12 +34,12 @@ function Start() { const [l, setL] = useState<ShelfItem[]>([]); useEffect(() => 
 /** 从 Discogs 搬收藏：怎么导出、搬到第几张、哪些没搬来 */
 function Bring({ open, close }: { open: boolean; close: () => void }) {
   const m = useMove(), pick = useRef<HTMLInputElement>(null), n = (x: number, one: string, many = one + 's') => `${x} ${x === 1 ? one : many}`; if (!open && !m) return null;
-  const how = !m || m.bad, said = m && !m.busy && !m.bad && [L(`搬来 ${m.added} 张。`, `${n(m.added, 'record')} added.`), m.had && L(`${m.had} 张本来就有。`, `${m.had} already here.`), m.other && L(`${m.other} 张不是黑胶，没有搬。`, `${m.other} not vinyl, skipped.`), m.failed && L(`${m.failed} 张没有取到，再选一次文件就接着搬。`, `${m.failed} did not load. Choose the file again to continue.`), m.full && L('这台设备上存不下更多了。', 'This device has no room for more.'), m.lost.length && L(`${m.lost.length} 张没有找到：`, `${m.lost.length} not found:`)].filter(Boolean).join(L('', ' '));
+  const how = !m || m.bad || !!m.err, linked = !!discogsToken.get(), said = m && !how && !m.busy && [L(`搬来 ${m.added} 张。`, `${n(m.added, 'record')} added.`), m.had && L(`${m.had} 张本来就有。`, `${m.had} already here.`), m.other && L(`${m.other} 张不是黑胶，没有搬。`, `${m.other} not vinyl, skipped.`), m.failed && L(`${m.failed} 张没有取到，再选一次文件就接着搬。`, `${m.failed} did not load. Choose the file again to continue.`), m.full && L('这台设备上存不下更多了。', 'This device has no room for more.'), m.lost.length && L(`${m.lost.length} 张没有找到：`, `${m.lost.length} not found:`)].filter(Boolean).join(L('', ' '));
   return <section className="bring" aria-label={L('从 Discogs 搬来收藏', 'Import from Discogs')}>
-    {how ? <><p>{L('在 Discogs 的', 'On the Discogs ')}<a href="https://www.discogs.com/users/export" target="_blank" rel="noreferrer">{L('导出页', 'export page')}</a>{L('选 Collection，点 Request Data Export，把下载到的文件选进来', ', choose Collection and click Request Data Export. Choose the downloaded file here')}{!matchMedia('(pointer:coarse)').matches && L('，或者拖到这一页', ', or drop it on this page')}{L('。文件只在这台设备上读，不上传。', '. It is read on this device and never uploaded.')}</p>
+    {how ? <>{linked && <><p>{L('已经连接了 Discogs，可以直接从你的账号搬。', 'Discogs is connected, so your collection can come straight from your account.')}</p><button className="primary" onClick={() => void moveMine()}>{L('从账号搬', 'Import from my account')}</button></>}{m?.err !== undefined && <p className="bad" role="alert">{errText(m.err)}</p>}<p>{linked && L('也可以用文件：', 'Or use a file. ')}{L('在 Discogs 的', 'On the Discogs ')}<a href="https://www.discogs.com/users/export" target="_blank" rel="noreferrer">{L('导出页', 'export page')}</a>{L('选 Collection，点 Request Data Export，把下载到的文件选进来', ', choose Collection and click Request Data Export. Choose the downloaded file here')}{!matchMedia('(pointer:coarse)').matches && L('，或者拖到这一页', ', or drop it on this page')}{L('。文件只在这台设备上读，不上传。', '. It is read on this device and never uploaded.')}</p>
       {m?.bad && <p className="bad" role="alert">{L('这个文件不是 Discogs 导出的收藏，里面没有 release_id 这一列。', 'This is not a Discogs collection export: it has no release_id column.')}</p>}
-      <button className="primary" onClick={() => pick.current?.click()}>{L('选文件', 'Choose file')}</button><input ref={pick} type="file" accept=".csv,.zip,text/csv,application/zip" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void moveIn(f); }} /></>
-      : m.busy ? <><p role="status">{m.total ? L(`正在找第 ${Math.min(m.done + 1, m.total)} 张，共 ${m.total} 张。找到的已经在下面，可以先去听。`, `Finding ${Math.min(m.done + 1, m.total)} of ${m.total}. Records appear below as they are found; feel free to go and play one.`) : L('正在读文件…', 'Reading the file…')}</p><progress max={m.total || 1} value={m.done} aria-label={L('进度', 'Progress')} /></>
+      <button className={linked ? 'primary soft' : 'primary'} onClick={() => pick.current?.click()}>{L('选文件', 'Choose file')}</button><input ref={pick} type="file" accept=".csv,.zip,text/csv,application/zip" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void moveIn(f); }} /></>
+      : m.busy ? <><p role="status">{m.total ? L(`正在找第 ${Math.min(m.done + 1, m.total)} 张，共 ${m.total} 张。找到的已经在下面，可以先去听。`, `Finding ${Math.min(m.done + 1, m.total)} of ${m.total}. Records appear below as they are found; feel free to go and play one.`) : L('正在读收藏…', 'Reading your collection…')}</p><progress max={m.total || 1} value={m.done} aria-label={L('进度', 'Progress')} /></>
       : <><p role="status">{said}</p>{m.lost.length > 0 && <ul>{m.lost.map(x => <li key={x.id}><a href={`https://www.discogs.com/release/${x.id}`} target="_blank" rel="noreferrer">{x.artist} · {x.title}</a></li>)}</ul>}</>}
     <IconBtn label={m?.busy ? L('停下', 'Stop') : L('关闭', 'Close')} onClick={() => { endMove(); close(); }}><X /></IconBtn></section>;
 }

@@ -1,10 +1,11 @@
 import { type Coded, codedAs, deepAlbum, deepRow, findLoose, pressedAs } from './deep';
+import { askLink, discogsToken } from './discogs';
 import { leadRow } from './index';
 import { fold, type Entry } from './all';
 // 从 Discogs 带过来：贴进来的唱片链接、导出的收藏。都写着发行号，名字和编号只用来找到是哪张专辑，最后拿发行号核对，不会认错
 
 /** 要找的一版。words 是链接里的名字，艺人和专辑名连在一起 */
-export interface Want { id: string; no?: string; artist?: string; title?: string; words?: string; at?: number }
+export interface Want { id: string; no?: string; artist?: string; title?: string; words?: string; /** 知道是哪张专辑的，直接去核对 */ album?: string; at?: number }
 const words = (s: string) => { try { return decodeURIComponent(s).replace(/[-_+]+/g, ' ').trim(); } catch { return s.replace(/[-_+]+/g, ' ').trim(); } };
 /** Discogs 的网址：/release/369892-Queen-We-Are-The-Champions、早年的 /Queen-We-Are-The-Champions/release/369892、/master/6649；也认论坛里写的 [r369892]、[m6649] */
 export function linkOf(q: string): (Want & { master?: boolean }) | undefined {
@@ -16,6 +17,7 @@ const bare = (s: string) => s.replace(/\s\(\d+\)(?=$|[,\s])/g, '');
 /** 是哪张专辑的哪一版。没有的（不是黑胶、太新、已经删掉）返回空 */
 export async function locate(w: Want): Promise<Coded | undefined> {
   const tried = new Set<string>(), check = async (l: Entry[]) => { const some = l.filter(e => !tried.has(e.a.id) && tried.add(e.a.id)); for (let i = 0; i < some.length; i += 4) { const x = (await Promise.all(some.slice(i, i + 4).map(e => pressedAs(e, w.id)))).find(Boolean); if (x) return x; } };
+  const a = w.album && await deepRow(w.album), hit = a && await check([{ a, bits: 0, key: '' }]); if (hit) return hit;
   // 没有归到哪张专辑底下的版本，自己就是一张
   const lone = await deepRow('r' + w.id); if (lone) return pressedAs({ a: lone, bits: 0, key: '' }, w.id);
   // 先按编号，名字像的先核对；再按名字
@@ -24,8 +26,12 @@ export async function locate(w: Want): Promise<Coded | undefined> {
 }
 /** 贴的是 Discogs 链接时，它说的那一张 */
 export async function findLink(q: string): Promise<Coded[] | undefined> {
-  const l = linkOf(q); if (!l) return; if (!l.master) { const x = await locate(l); return x ? [x] : []; }
-  const a = await deepRow(l.id), v = a && leadRow((await deepAlbum(l.id))?.rows ?? [])?.star, x = v && await pressedAs({ a, bits: 0, key: '' }, v); return x ? [x] : [];
+  const l = linkOf(q); if (!l) return; const x = l.master ? await lead(l.id) : await locate(l); if (x) return [x]; if (!discogsToken.get()) return [];
+  const y = await askLink(l.id, l.master), known = y && !l.master && await locate({ id: l.id, album: y.a.id }); return known ? [known] : y ? [{ e: { a: { ...y.a, pressings: [] }, bits: 0, key: '' }, p: y.p, no: y.p.catno }] : [];
+}
+/** 专辑的链接：用它的默认版本 */
+async function lead(id: string): Promise<Coded | undefined> {
+  const a = await deepRow(id), v = a && leadRow((await deepAlbum(id))?.rows ?? [])?.star; return v ? pressedAs({ a, bits: 0, key: '' }, v) : undefined;
 }
 
 /** 带引号、引号里能换行的 CSV */
