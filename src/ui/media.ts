@@ -2,10 +2,10 @@ import { artistOf, songOf, titleOf } from '../catalog/named';
 import { useEffect } from 'react';
 import type { Album, Pressing, Track } from '../catalog/types';
 import type { Stage, StageState } from '../scene/stage';
-import { getLang, L } from '../i18n';
+import { getLang } from '../i18n';
 
 /** 标签页的标题；历史记录、书签里靠它认出是哪一页。不写就是网站的名字 */
-export function useTitle(text = '') { const l = getLang(); useEffect(() => { document.title = text || L('黑胶模拟器', 'Vinyl Simulator'); return () => { document.title = L('黑胶模拟器', 'Vinyl Simulator'); }; }, [text, l]); }
+export function useTitle(text = '') { const l = getLang(); useEffect(() => { document.title = text || 'PlaVin'; return () => { document.title = 'PlaVin'; }; }, [text, l]); }
 
 /** 锁屏、耳机和键盘上的播放键，还有标签页的标题：放的是哪首、怎么停、怎么换 */
 export function useMedia(st: Stage | null, a: Album | undefined, p: Pressing | undefined, t: Track | undefined, on: boolean, s: StageState | undefined) {

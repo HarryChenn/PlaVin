@@ -3,7 +3,7 @@ export type Lang = 'zh' | 'en';
 const KEY = 'vinyl-lang', subs = new Set<() => void>();
 const first = (): Lang => { try { const s = localStorage.getItem(KEY); if (s === 'zh' || s === 'en') return s; } catch { /* 禁用存储 */ } return typeof navigator !== 'undefined' && !/^zh/i.test(navigator.language ?? 'zh') ? 'en' : 'zh'; };
 let lang: Lang = first();
-const mark = () => { if (typeof document === 'undefined') return; document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'; document.title = L('黑胶模拟器', 'Vinyl Simulator'); };
+const mark = () => { if (typeof document === 'undefined') return; document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'; document.title = 'PlaVin'; };
 export const getLang = () => lang;
 export function setLang(l: Lang) { lang = l; try { localStorage.setItem(KEY, l); } catch { /* 禁用存储 */ } mark(); subs.forEach(f => f()); }
 export const useLang = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, getLang);
