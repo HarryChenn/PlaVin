@@ -82,6 +82,11 @@ export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist
   g.restore();
 }
 
+/** 圆头像里没有封面图时：画一张小唱片，不留被圆边切断的字。配色照名字挑，几位并排不全是一个颜色 */
+export function drawFace(g: Ctx, size: number, a: Pick<Album, 'artist'>) {
+  const pal = PALETTES[a.artist.length % PALETTES.length], [p0, p1, p2] = pal, q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : inkOn(p0, pal); g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = q; g.fillRect(0, 0, 1000, 1000);
+  g.strokeStyle = p0; g.lineWidth = 3; g.globalAlpha = 0.16; for (let r = 230; r < 480; r += 34) { g.beginPath(); g.arc(500, 500, r, 0, 7); g.stroke(); } g.globalAlpha = 1; disc(g, 500, 500, 176, p2); disc(g, 500, 500, 22, p0); g.restore();
+}
 /** 封面上哪一块最有看头：缩成 24×24 再比明暗起伏，细小的字缩没了，不会专挑有字的地方 */
 function lively(cover: CanvasImageSource, w: number, h: number): [number, number] {
   const N = 24, [, g] = canvas(N); g.drawImage(cover, 0, 0, N, N); let p: Uint8ClampedArray; try { p = g.getImageData(0, 0, N, N).data; } catch { return [0.5, 0.4]; }

@@ -21,6 +21,6 @@ export function App() {
   // 播放的网址少了版本号，就去那张专辑的页面
   if ((r[0] === 'album' || r[0] === 'play') && r[2]) return <AlbumPage key={r[1] + r[2]} src={r[1] as Source} id={r[2]} pid={r[3]} />;
   if (r[0] === 'shelf') return r[1] ? <Shared key={r[1]} data={r[1]} /> : <Shelf />;
-  if ((r[0] === 'label' || r[0] === 'style') && r[1]?.trim()) return <LabelPage key={r[0] + r[1]} name={r[1].trim()} style={r[0] === 'style'} />;
+  if ((r[0] === 'label' || r[0] === 'style') && r[1]?.trim()) return <LabelPage key={r[0] + r[1]} name={r[1].trim()} style={r[0] === 'style'} at={r[2]} />;
   return r[0] === 'by' && r[1]?.trim() ? <ArtistPage key={r[1]} who={r[1].trim()} /> : <Browse at={r} />;
 }

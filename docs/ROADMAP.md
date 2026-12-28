@@ -7,7 +7,7 @@
 用户 2026-12-28 提的八件事：
 - [x] 封面：连着 Discogs 时列表原来完全不补封面，现在按艺人一次取一百张，单张的单独问；搜索带回来的不再丢掉（`catalog/index.ts` 的 ask，`discogs.ts` 的 dress）。Discogs 的图不许跨站读像素，贴不进 WebGL：封套和墙上的封面挖空，图垫在画布后面按同样的透视摆好，明暗和灯光颜色照旧（`scene/pane.ts`）
 - [x] 从墙上取：收藏的唱片从墙上那一格飞到手里，放的时候那一格空着，收回去挂回原处；没挂出来的照旧从柜子里拿（`stage.ts` 的 berth / fly，`wall.ts` 的 berth / take）
-- [x] 换视角可以选：点开是六张当场拍的小图（自动、平视、侧面、俯视、唱针、房间），平视和侧面是新加的（`stage.ts` 的 stand / glimpse）
+- [x] 换视角可以选：点开是六张当场拍的小图（自动、平视、侧面、俯视、唱针、房间），平视和侧面是新加的（`stage.ts` 的 stand / glimpse）。墙上没有画也没有收藏的房间，“房间”那张往下多看一截，柜子和地板都在画面里（`wall.ts` 的 size.low）
 - [x] 多几个场景：加了三套，一共七套，各带一台真实型号的唱机（`tools/models/room.py` 的 brick / tatami / pastel，`tools/models/turntables.py` 的 garrard / sondek / evo）：
   - 红砖（红砖墙、钢窗、木梁、水泥地、钢架柜）配 Garrard 301：左开关、右转速（33 / 45 / 78）、中间微调；石板底座，S 形臂和圆头唱头是配的，301 本身不带唱臂
   - 和室（榻榻米、障子、襖、挂的墨圈、红枫、矮桌和坐垫）配 Linn Sondek LP12 + Ittok 唱臂：槽纹胡桃木底座、不锈钢台面、黑色唱臂板，左前角一个开关，转速灯在旁边；窗上糊纸，光是匀的，没有窗影（`rooms.ts` 的 sheer）
@@ -17,6 +17,9 @@
 - [x] 搜索：结果最上面是歌手（连着 Discogs 用他的照片，否则用最热门那张的封面）、厂牌、风格的圆像，点进去是各自的页面。歌手页列出他的全部黑胶，分专辑、单曲和 EP、合作，按热度或年份排，底下是合作过的人和同样风格的歌手（`catalog/artists.ts`，`ui/ArtistPage.tsx`，`ui/Who.tsx`）。搜索框空着时列出最近搜过的（只存本机，`ui/asks.ts`）；结果能按形式筛、按年份排
   - 同一个人合成一页：资料里有的署名周杰倫、有的署名 Jay Chou，索引认得是一个人，歌手页就把两边的唱片并起来，按热度排（`artists.ts` 的 otherName，`deep.ts` 的 hotter）；“周杰伦 (Jay Chou)”、Utada Hikaru 和 Hikaru Utada、久石 譲和久石譲都算同一位（`words.ts` 的 aka、tightHan），搜索里也只出一张卡片；Riuichi Sakamoto 这种拼法不同的、王菲早年署的“王靖雯”（penNames）不算合作
   - 厂牌和艺人一起打（blue note coltrane、滚石 罗大佑、columbia miles davis 1959）列出他在这家出的唱片（`deep.ts` 的 findMade）：两份索引取交集；大厂只存了最热门的几百张，不够十二张时再翻这位最热门的 24 张有没有这家的版本。厂牌的中文叫法和缩写在 `nick.ts` 的 MAKERS
+  - 打的是一整类（爵士、摇滚 70年代、jazz 1959）：先给一张进这个分类的卡片，下面直接列这一类（那几年）的唱片（`where.ts` 的 kindIn）；打风格的名字（city pop 80s、瞪鞋）、厂牌带年份（blue note 1960）也一样，列的是那种风格、那家厂牌的唱片，不是名字里碰巧有这几个字的（`deep.ts` 的 styleHits / findMade）
+  - 厂牌页、风格页能按年代看、按年份排（选了才把几百张的名单取全，两三兆），年代写在网址里：`#/label/Blue%20Note/1960`；搜索里带着年代的，卡片直接进到那十年
+  - 没有封面图的歌手，圆头像里画一张小唱片，不再是被切断的字（`art.ts` 的 drawFace）
   - 打的是专辑名（rumours、love supreme、月之暗面），也先给出唱它的人；开头的 The、A 打不打都行；只署姓的 Karajan 和 Herbert von Karajan 只列一位；搜索结果写上年份，几张都叫 Greatest Hits 的分得开；精选从词头对起，搜 low 不再先出 Yellow Magic Orchestra
   - 筛空了就说是筛掉了，一点全部列出；看完一张退回来，形式和排序还在
 - [ ] 改名 PlaVin：页面、文档、包名都改好了，导航上标志旁边写着名字。分享卡片的网址和数据包的地址照仓库现在的名字自动写（`vite.config.ts` 的 SITE，`tools/get-find.mjs` 的 HOMES）。剩下：仓库名要用户在 GitHub 设置里改成 Plavin，改了以后网址变成 harrychenn.github.io/Plavin/，旧网址不会跳转，两份 README 和个人主页里的链接要跟着换
