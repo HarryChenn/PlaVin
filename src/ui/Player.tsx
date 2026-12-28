@@ -26,6 +26,7 @@ import { nobody, tongues } from '../catalog/words';
 import { L, tr, useLang } from '../i18n';
 import { useMedia } from './media';
 import { Cover, errText, IconBtn, Moving, place, rpmText, useOnline } from './bits';
+import { ScanBtn } from './Scan';
 import { leave, settle } from './trail';
 import { frontOf, pic } from '../pics';
 import { quickCover } from '../catalog/quick';
@@ -231,7 +232,7 @@ function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱�
     } catch (e) { if (alive.current) { setBusy(''); setBad(errText(e)); } }
   };
   const no = new Map(hit?.of === text ? hit.nos.map(x => [x.e.a.id, x]) : []), open = (a: Album, song?: string) => ({ href: `#/album/${a.source}/${encodeURIComponent(a.id)}`, 'aria-busy': busy === a.id + (song ?? ''), onClick: (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (!busy) void take(a, song, song ? undefined : no.get(a.id)?.p.id); } });
-  return <><form className="seek" role="search" onSubmit={e => { e.preventDefault(); field.current?.blur(); }}><Search /><input ref={field} type="search" enterKeyHint="search" value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} placeholder={L('唱片、艺人、歌名、编号或条码', 'Album, artist, song, catalog no. or barcode')} aria-label={L('搜索唱片、艺人、歌曲或唱片编号', 'Search albums, artists, songs or catalog numbers')} />{q && <IconBtn label={L('清空', 'Clear')} onClick={() => { setQ(''); field.current?.focus(); }}><X /></IconBtn>}</form>
+  return <><form className="seek" role="search" onSubmit={e => { e.preventDefault(); field.current?.blur(); }}><Search /><input ref={field} type="search" enterKeyHint="search" value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} placeholder={L('唱片、艺人、歌名、编号或条码', 'Album, artist, song, catalog no. or barcode')} aria-label={L('搜索唱片、艺人、歌曲或唱片编号', 'Search albums, artists, songs or catalog numbers')} />{q ? <IconBtn label={L('清空', 'Clear')} onClick={() => { setQ(''); field.current?.focus(); }}><X /></IconBtn> : <ScanBtn onFound={setQ} />}</form>
     {!text && like.map(r => <section className="like" key={rowLink(r)}><h3>{rowName(r)}<a href={rowLink(r)}>{L('全部', 'See all')}</a></h3><ul>{r.list.map(({ a }) => <li key={a.id}><a {...open(a)}><Cover a={a} size={240} seek="slow" /><strong>{titleOf(a)}</strong><span>{r.by ? a.year : artistOf(a.artist)}</span></a></li>)}</ul></section>)}
     {!text && <h3>{mine.length ? L('收藏、最近放过的和精选', 'Saved, recent and picks') : L('精选', 'Picks')}<a href="#/">{L('全部唱片', 'All records')}</a></h3>}
     {bad && <p className="bad" role="alert">{bad}</p>}

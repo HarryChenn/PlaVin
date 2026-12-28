@@ -17,6 +17,7 @@ import { useTitle } from './media';
 import { getLang, L, tr, useLang } from '../i18n';
 import { Shuffle } from 'lucide-react';
 import { Cover, errText, IconBtn, Nav, place, Sleeve, Token } from './bits';
+import { ScanBtn } from './Scan';
 import { read, settle } from './trail';
 import { DECADES, fromHash, type Tab, toHash } from './where';
 
@@ -90,7 +91,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
   const name = (t: Tab) => t === 'all' ? L('全部', 'All') : t === 'picks' ? L('精选', 'Picks') : t === 'old' ? L('整首', 'Full songs') : SHORT[t] ? L(...SHORT[t]) : tr(GENRES[t]), count = list.length.toLocaleString(getLang() === 'zh' ? 'zh-CN' : 'en'), waiting = aged ? !old.length && !lost : !all.done && tab !== 'picks', whole = !text && tab === 'all' && !dec && total > list.length; useTitle(by ? artistOf(who) : text || (tab === 'all' ? '' : name(tab)));
   return <main><Nav on="find" /><h1 className="sr">{L('找唱片', 'Find records')}</h1>
     <form className="search" role="search" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); void online(); }}>
-      <input ref={field} type="search" value={by ? artistOf(who) : q} onFocus={ready} onChange={e => { if (!text) setDec(''); setQ(e.target.value); setTab('all'); setN(STEP); }} placeholder={innerWidth < 640 ? L('唱片、艺人或歌名', 'Album, artist or song') : L('唱片、艺人、歌名、编号或条码', 'Album, artist, song, catalog no. or barcode')} aria-label={L('搜索唱片、艺人、歌曲、唱片编号或条码', 'Search albums, artists, songs, catalog numbers or barcodes')} />
+      <div className="typed"><input ref={field} type="search" value={by ? artistOf(who) : q} onFocus={ready} onChange={e => { if (!text) setDec(''); setQ(e.target.value); setTab('all'); setN(STEP); }} placeholder={innerWidth < 640 ? L('唱片、艺人或歌名', 'Album, artist or song') : L('唱片、艺人、歌名、编号或条码', 'Album, artist, song, catalog no. or barcode')} aria-label={L('搜索唱片、艺人、歌曲、唱片编号或条码', 'Search albums, artists, songs, catalog numbers or barcodes')} />{!q && !by && <ScanBtn onFound={c => { setDec(''); setQ(c); setTab('all'); setN(STEP); }} />}</div>
       <div className="tabs" role="tablist" aria-label={L('分类', 'Categories')} onKeyDown={e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, l = [...e.currentTarget.children] as HTMLElement[], i = l.indexOf(document.activeElement as HTMLElement); if (d && i >= 0) { e.preventDefault(); l[(i + d + l.length) % l.length].focus(); } }}>{TABS.map(t => <button type="button" role="tab" key={t} tabIndex={tab === t ? 0 : -1} aria-selected={!text && tab === t} onClick={() => { setTab(t); setQ(''); setN(STEP); }}>{name(t)}</button>)}</div>
       {!text && typeof tab === 'number' && <nav className="kinds" aria-label={L('风格', 'Styles')}>{sorts.tab === tab && sorts.l.map(s => <a key={s} href={`#/style/${encodeURIComponent(s)}`} onClick={leave}>{styleName(s)}</a>)}</nav>}
     </form>
@@ -106,7 +107,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
     {aged && lost && <p className="note bad" role="alert">{L('名单没有取到。', 'The list did not load.')}<button className="text" onClick={fetchOld}>{L('再试一次', 'Try again')}</button></p>}
     {all.bad && tab !== 'picks' && !aged && <p className="note bad" role="alert">{L('目录没有取到。', 'The catalog did not load.')}<button className="text" onClick={() => all.part ? loadMore() : void loadAll(deepMeta())}>{L('再试一次', 'Try again')}</button></p>}
     {text && net === 'busy' && <p className="note" role="status">{L(`正在 ${tok ? 'Discogs' : 'MusicBrainz'} 里找更多…`, `Searching ${tok ? 'Discogs' : 'MusicBrainz'} for more…`)}</p>}
-    {text && net && net !== 'busy' && <p className="note bad" role="alert">{net}</p>}
+    {text && net && net !== 'busy' && <p className="note bad" role="alert">{net}<button className="text" onClick={() => void online()}>{L('再试一次', 'Try again')}</button></p>}
     {text && !net && !list.length && <p className="note">{noBarcode(text) || L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.')}</p>}
     {n >= list.length && !waiting && !aged && <div className="fine foot"><p>{L('唱片资料来自 Discogs 每月公开的数据，按收藏人数排列；流派里，只属于这一类的往前排。封面来自 Cover Art Archive 和 Apple Music，30 秒试听来自 Apple Music，整首由 YouTube 播放。', 'Record data comes from the monthly Discogs data release, sorted by how many members own each album; within a genre, albums filed only under that genre come first. Covers from Cover Art Archive and Apple Music; 30-second previews from Apple Music; full songs from YouTube.')}</p><Token onChange={() => setTok(!!discogsToken.get())} /></div>}
   </main>;
