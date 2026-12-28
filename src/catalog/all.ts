@@ -29,7 +29,7 @@ export const titled = (t: string) => fold(t).replace(/^(?:the|an?) (?=.)/, '');
 /** 每个词都要出现，写了年份的按年份挑；名字一样的排前面，其余按原来的热门顺序。extra 是从分片名单里已经搜到的，接在后面一起排 */
 export function find(list: Entry[], q: string, extra: Entry[] = []): Album[] {
   const s = split(q), k = fold(q), n = fold(s.name), w = n.split(' ').filter(Boolean); if (!w.length && !s.years.length) return [];
-  const name = (e: Entry) => e.key ||= keyOf(e.a), at = new Map<Entry, number>(), hit = list.filter((e, i) => { const ok = w.every(x => name(e).includes(x)) && inYears(s.years, name(e), e.a.year); if (ok) at.set(e, i); return ok; }); extra.forEach(name); hit.push(...extra);
+  const name = (e: Entry) => e.key ||= keyOf(e.a), at = new Map<Entry, number>(), hit = list.filter((e, i) => { const ok = w.every(x => /* 第五号的 5 不能对上 Op. 125 */ x.length < 3 && /^\d+$/.test(x) ? ` ${name(e)} `.includes(` ${x} `) : name(e).includes(x)) && inYears(s.years, name(e), e.a.year); if (ok) at.set(e, i); return ok; }); extra.forEach(name); hit.push(...extra);
   // 专辑和艺人同名时，看哪边更热门：搜 Radiohead 先出乐队的唱片，搜 Blue 先出那张专辑
   const bare = (x: string) => x.replace(/^the /, ''), q0 = bare(n || k), same = (x: string) => x === k || !!n && bare(x) === bare(n), by = (e: Entry) => same(fold(e.a.artist)), called = (e: Entry) => same(fold(e.a.title)) || titled(e.a.title) === titled(n || k), album = hit.findIndex(e => called(e) && !by(e)), band = hit.findIndex(by), first = band >= 0 && (album < 0 || band < album);
   // 只打了姓或半个名字：Hendrix、Marley、Floyd、Stones。真叫这个名字的又远没有那么热门，就先出名气大的那位

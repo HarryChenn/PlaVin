@@ -23,3 +23,14 @@ test('合成一份：正好叫这个名字的在前，接着是这一类热门�
   // 只有歌名对上：列这首歌在的那张
   expect(names(merge('晴天 周杰伦', { ...none, all, deep: [], songs: [{ title: '晴天', artist: '周杰倫', a: slow.a }, { title: '晴天', artist: '周杰倫', a: slow.a }] }).list)).toEqual(['Souvlaki']);
 });
+test('打的是乐队里的一个人，他自己的唱片排在乐队那张前面；没有自己的，乐队那张照列', () => {
+  const ymo = { ...e('Yellow Magic Orchestra', 'Solid State Survivor', 1979, '电子').a, alias: 'YMO 细野晴臣' }, own = ['泰安洋行', 'Hosono House', 'はらいそ'].map(t => e('細野晴臣', t, 1976, '日本流行'));
+  expect(names(merge('细野晴臣', { ...none, pk: [ymo], all: [], deep: own }).list)[0]).toBe('泰安洋行'); expect(names(merge('细野晴臣', { ...none, pk: [ymo], all: [], deep: [] }).list)).toEqual(['Solid State Survivor']);
+});
+test('一位艺人有两种署名：两边的唱片合着排；打的其实是专辑名就不动', () => {
+  const a = e('細野晴臣', 'Super Xevious', 1984, '电子'), b = e('Haruomi Hosono', 'Hosono House', 1973, '摇滚'), r = merge('細野晴臣', { ...none, all: [], deep: [a], duo: [b, a] }); expect(names(r.list)).toEqual(['Hosono House', 'Super Xevious']); expect(names(r.named!)).toEqual(['Super Xevious']);
+  const blue = e('Joni Mitchell', 'Blue', 1971, '摇滚'); expect(names(merge('blue', { ...none, all: [], deep: [blue], duo: [a] }).list)).toEqual(['Blue']);
+});
+test('“第五号”的 5 不会对上 Op. 125', () => {
+  const nine = e('Beethoven', 'Symphony No. 9, Op. 125', 1955, '古典'), five = e('Beethoven', 'Symphonie Nr.5', 1963, '古典'); expect(names(merge('Beethoven Symphony 5', { ...none, all: [nine], deep: [five] }).list)).toEqual(['Symphonie Nr.5']);
+});
