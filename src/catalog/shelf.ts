@@ -6,13 +6,19 @@ export interface ShelfItem { src: Album['source']; id: string; pid: string; titl
 const SRC = ['picks', 'musicbrainz', 'discogs', 'archive'];
 type Kind = 'saved' | 'recent';
 const KEY = (k: Kind) => `vinyl-${k}`;
-export function readShelf(k: Kind): ShelfItem[] { try { const v = JSON.parse(localStorage.getItem(KEY(k)) ?? '[]'), l: ShelfItem[] = Array.isArray(v) ? v.filter(x => SRC.includes(x?.src)) : []; return k === 'recent' ? l.filter((x, i) => l.findIndex(y => sameAlbum(x, y)) === i) : l; } catch { return []; } }
+/** 读过的留着：几百上千张时，每看一眼都重新解析一遍太慢。拿到的数组别改 */
+const kept = new Map<Kind, { raw: string; l: ShelfItem[] }>();
+export function readShelf(k: Kind): ShelfItem[] {
+  try {
+    const raw = localStorage.getItem(KEY(k)) ?? '[]', had = kept.get(k); if (had?.raw === raw) return had.l; const v = JSON.parse(raw), all: ShelfItem[] = Array.isArray(v) ? v.filter(x => SRC.includes(x?.src)) : [], l = k === 'recent' ? all.filter((x, i) => all.findIndex(y => sameAlbum(x, y)) === i) : all; kept.set(k, { raw, l }); return l;
+  } catch { return []; }
+}
 /** 精选也是 Discogs 上的专辑，编号同一套：从精选进来的和搜出来的是同一张 */
 export const homeOf = (src: ShelfItem['src']) => src === 'picks' ? 'discogs' : src;
 /** 最近播放按专辑算，换个版本、换个资料来源还是同一张。同一来源里同名的可能真是两张（如几张同名专辑），只认编号 */
 const sameAlbum = (x: ShelfItem, y: ShelfItem) => x.src === y.src ? x.id === y.id : homeOf(x.src) === homeOf(y.src) && x.id === y.id || fold(x.title) === fold(y.title) && fold(x.artist) === fold(y.artist);
 /** 存不下（空间满了、禁用了存储）时不影响播放，返回 false */
-const write = (k: Kind, v: ShelfItem[]) => { try { localStorage.setItem(KEY(k), JSON.stringify(v)); return true; } catch { return false; } };
+const write = (k: Kind, v: ShelfItem[]) => { try { const raw = JSON.stringify(v); localStorage.setItem(KEY(k), raw); kept.set(k, { raw, l: v }); return true; } catch { return false; } };
 const same = (x: ShelfItem, a: Album, p: Pressing) => homeOf(x.src) === homeOf(a.source) && x.id === a.id && x.pid === p.id;
 /** 只留展示需要的字段，曲目回到数据源再取 */
 export const item = (a: Album, p: Pressing): ShelfItem => ({ src: a.source, id: a.id, pid: p.id, title: a.title, artist: a.artist, coverUrl: p.coverUrl ?? a.coverUrl ?? a.spareUrl, spareUrl: a.spareUrl, palette: a.palette, plain: a.plain, pressing: { ...p, sides: [] }, at: Date.now() });

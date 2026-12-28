@@ -1,6 +1,6 @@
 import { artistOf, otherSong, songOf, titleOf } from '../catalog/named';
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Armchair, ChevronLeft, ExternalLink, Heart, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Music, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Unlink, Volume2, X } from 'lucide-react';
 import { getAlbum, getPressing, leadOf, queueCover, type Source } from '../catalog';
 import { fold } from '../catalog/all';
@@ -220,9 +220,11 @@ function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱�
   // 手机键盘盖住多高，列表底下就多留多高
   useEffect(() => { const v = window.visualViewport, e = document.documentElement.style; if (!v) return; const f = () => e.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - v.height - v.offsetTop))}px`); f(); v.addEventListener('resize', f); v.addEventListener('scroll', f); return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f); e.removeProperty('--kb'); }; }, []);
   useEffect(() => { setBad(''); if (!text) return setGot(undefined); let on = true; const t = setTimeout(() => void searchAll(text, x => { if (on) setGot(x); }, () => on).catch(() => {}), 200); return () => { on = false; clearTimeout(t); }; }, [text]);
-  const seen = new Set([text ? '' : now.replace(/^picks\//, 'discogs/')]), once = (k: string) => !seen.has(k) && !!seen.add(k);
-  const [held] = useState(() => [...readShelf('saved'), ...readShelf('recent')]), mine = sift(held, text).filter(x => once(`${homeOf(x.src)}/${x.id}`)).slice(0, text ? 6 : undefined).map(x => ({ a: albumOf(x), pid: x.pid, url: x.pressing.coverUrl })), had = new Set(mine.map(x => x.a.id));
-  const mark = (a: Album) => fold(`${tongues(a.artist)[0]} ${tongues(a.title)[0]}`), rest = text ? [] : pk.filter(a => once(`discogs/${a.id}`) && !(cur && mark(a) === mark(cur)) && !mine.some(m => mark(m.a) === mark(a))).map(a => ({ a, pid: a.star ?? a.pressings[0].id, url: undefined })), hit = got && text ? got : undefined, songs = hit?.songs ?? [], list = hit?.list.filter(a => !had.has(a.id)).slice(0, 60) ?? [];
+  const [held] = useState(() => [...readShelf('saved'), ...readShelf('recent')]), { mine, rest } = useMemo(() => {
+    const seen = new Set([text ? '' : now.replace(/^picks\//, 'discogs/')]), once = (k: string) => !seen.has(k) && !!seen.add(k), mark = (a: { artist: string; title: string }) => fold(`${tongues(a.artist)[0]} ${tongues(a.title)[0]}`);
+    const mine = sift(held, text).filter(x => once(`${homeOf(x.src)}/${x.id}`)).slice(0, text ? 24 : undefined).map(x => ({ a: albumOf(x), pid: x.pid, url: x.pressing.coverUrl })); if (text) return { mine, rest: [] };
+    const same = new Set(mine.map(m => mark(m.a))); if (cur) same.add(mark(cur)); return { mine, rest: pk.filter(a => once(`discogs/${a.id}`) && !same.has(mark(a))).map(a => ({ a, pid: a.star ?? a.pressings[0].id, url: undefined })) };
+  }, [held, text, now, pk, cur?.id]), had = new Set(mine.map(x => x.a.id)), hit = got && text ? got : undefined, songs = hit?.songs ?? [], list = hit?.list.filter(a => !had.has(a.id)).slice(0, 60) ?? [];
   const racks = [...mine, ...rest], [shown, end] = useMore(racks.length, 40);
   // 搜到的还不知道有哪些版本：先取资料，用最早的（精选用指定的）那一版。从歌曲点进来的，放上去就落到那首
   const take = async (a: Album, song?: string, pid?: string) => {
