@@ -113,7 +113,7 @@ export class DeckAudio {
   anchor(track: number, base: number) { this.clip = { track, base, done: false, last: base }; }
 
   tick(deck: Deck) {
-    this.watch(deck); deck.pace = 1; const c = this.ctx; if (!c) return; const t = c.currentTime, s = deck.spot, on = deck.down && deck.playing && s.zone === 'track';
+    this.watch(deck); deck.pace = 1; const c = this.ctx; if (!c) return; const t = c.currentTime, s = deck.spot, on = deck.down && deck.playing && s.zone === 'track'; this.reopen(c, on && !this.viaTube(this.side?.tracks[s.track]));
     // 唱臂移开了，回来就是重新放
     if (deck.job || deck.atRest) this.clip.track = -1;
     if (this.over >= 0 && (deck.job || deck.held || s.track !== this.over || deck.down && !deck.cueUp)) this.over = -1;
@@ -152,6 +152,12 @@ export class DeckAudio {
     const g = deck.groove!, end = g.bands[i].play - 1, t = deck.spot.time, c = this.clip; if (c.track !== i || c.done || Math.abs(t - c.last) > 0.4) { if (t > end) deck.armR = radiusFor(g, i, end); this.anchor(i, Math.min(t, end)); }
     this.clip.last = deck.spot.time; deck.pace = this.rate(deck, i); return Math.max(0, (this.clip.last - this.clip.base) / deck.pace);
   }
+  /** 来电话、闹钟响，手机会把声音总闸关掉，回来不一定自己打开：正放着就去开，一秒多还没开，请人点一下画面 */
+  private reopen(c: AudioContext, need: boolean) {
+    if (c.state === 'running') { this.ran = true; this.cut = 0; return; } if (!this.ran || !need || this.shut || document.hidden) return;
+    const now = performance.now(); if (!this.cut) { this.cut = now; c.resume().catch(() => {}); } else if (now - this.cut > 1500) { this.cut = 0; this.knock(); }
+  }
+  private ran = false; private cut = 0;
   /** 浏览器不让出声：说一声，等人点一下画面，就在那一下里放 */
   private knock() {
     if (this.shut) return; this.shut = true; this.onShut?.(); const kinds = ['pointerup', 'touchend', 'click', 'keydown'] as const;
