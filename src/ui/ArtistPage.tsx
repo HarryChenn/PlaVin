@@ -2,8 +2,8 @@ import { Shuffle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { searchOnline } from '../catalog';
 import { type Entry, isBy, keep, loadAll, state, useAll } from '../catalog/all';
-import { alone, type Artist, mates, otherName, others, weave } from '../catalog/artists';
-import { deepBy, deepMeta, labelRows, styleRows, stylesOf } from '../catalog/deep';
+import { alone, type Artist, backs, mates, otherName, others, penNames } from '../catalog/artists';
+import { deepBy, deepMeta, hotter, labelRows, styleRows, stylesOf } from '../catalog/deep';
 import { artistOf, titleOf } from '../catalog/named';
 import { styleName } from '../catalog/styles';
 import type { Album } from '../catalog/types';
@@ -14,19 +14,19 @@ import { useTitle } from './media';
 import { calledOf, Face, WhoCard } from './Who';
 
 type Kind = 'all' | 'lp' | 'single' | 'with'; type Sort = 'hot' | 'new' | 'old';
-interface Memo { deep: Entry[]; more: Album[]; kind: Kind; sort: Sort; n: number; full: boolean; /** 他的另一种文字的名字 */ alt?: string; near?: { style: string; l: Artist[] } }
+interface Memo { deep: Entry[]; more: Album[]; kind: Kind; sort: Sort; n: number; full: boolean; /** 他的另一种文字的名字 */ alt?: string; /** 他用过的艺名 */ pens?: string[]; near?: { style: string; l: Artist[] } }
 /** 看过的留着：点开一张再退回来，还是原来的样子 */
 const seen = new Map<string, Memo>();
 const KINDS: [Kind, string, string][] = [['all', '全部', 'All'], ['lp', '专辑', 'Albums'], ['single', '单曲和 EP', 'Singles & EPs'], ['with', '和别人合作', 'Collaborations']];
 /** 一位歌手：他的全部黑胶，热门的在前；底下是合作过的人和同样风格的歌手 */
 export function ArtistPage({ who }: { who: string }) {
   useLang(); const all = useAll(), [memo] = useState(() => { const m = seen.get(who) ?? { deep: [], more: [], kind: 'all' as Kind, sort: 'hot' as Sort, n: 48, full: false }; seen.set(who, m); return m; }), [, redraw] = useState(0), draw = () => redraw(n => n + 1), [busy, setBusy] = useState(!memo.full), [bad, setBad] = useState<unknown>(), [again, setAgain] = useState(0), run = useRef(0);
-  const { name, also } = calledOf(who), learn = (l: Entry[]) => { memo.deep = l; memo.alt ??= otherName(who, l.map(e => e.a)); }, /** 两个名字都算他 */ me = () => memo.alt ? `${who} = ${memo.alt}` : who, self = me(); useTitle(name); useOnline(!!bad, () => setAgain(n => n + 1));
+  const { name, also } = calledOf(who), learn = (l: Entry[]) => { memo.deep = l; memo.alt ??= otherName(who, l.map(e => e.a)); memo.pens = penNames(who, l.map(e => e.a)); }, /** 两个名字都算他 */ me = () => [who, ...memo.alt ? [memo.alt] : [], ...memo.pens ?? []].join(' = '), self = me(); useTitle(name); useOnline(!!bad, () => setAgain(n => n + 1));
   useEffect(() => {
     if (memo.full) return; const id = ++run.current, on = () => id === run.current; setBusy(true); setBad(undefined); void loadAll(deepMeta());
     void (async () => {
       const ids = new Set<string>(), once = (l: Entry[]) => keep(l).filter(e => !ids.has(e.a.id) && ids.add(e.a.id)); let rows: Entry[] = [], lost: unknown;
-      try { const l = await Promise.all(aka(who).map(x => deepBy(x, y => { if (on() && y.length > memo.deep.length) { learn(keep(y)); draw(); } }))); rows = once(l.flat()); if (!on()) return; learn(rows); draw(); if (memo.alt) { const more = keep(await deepBy(memo.alt)); if (!on()) return; memo.deep = rows = weave(rows, more); draw(); } } catch (e) { lost = e; }
+      try { const l = await Promise.all(aka(who).map(x => deepBy(x, y => { if (on() && y.length > memo.deep.length) { learn(keep(y)); draw(); } }))); rows = once(l.flat().sort(hotter)); if (!on()) return; learn(rows); draw(); const alt = otherName(who, rows.map(e => e.a), 1); if (alt) { const more = await deepBy(alt); if (!on()) return; const back = memo.alt ? '' : otherName(alt, more.map(e => e.a)); if (memo.alt || backs(back, who)) { memo.alt = alt; learn(rows = [...rows, ...once(more)].sort(hotter)); draw(); } } } catch (e) { lost = e; }
       // 他没出过黑胶的专辑，到网上再找；顺便配上封面
       try { await searchOnline(aka(who)[0], l => { if (!on()) return false; memo.more = l.filter(a => isBy(a, me())); draw(); return true; }, rows); } catch (e) { if (!rows.length) lost ??= e; }
       if (!on()) return; memo.full = !lost; setBad(lost); setBusy(false);

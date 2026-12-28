@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alone, mates, others, otherName, singers, weave } from '../src/catalog/artists';
+import { alone, backs, mates, others, otherName, penNames, singers } from '../src/catalog/artists';
 import type { Album } from '../src/catalog/types';
 import { aka } from '../src/catalog/words';
 
@@ -21,18 +21,27 @@ describe('搜索里的歌手', () => {
     const l = [al('具島直子 = Naoko Gushima')]; expect(raws('naoko gushima', l)).toEqual([l[0].artist]); expect(raws('具岛直子', l)).toEqual([l[0].artist]);
   });
   it('另一种文字写在括号里的是同一个人；括号里是编号的不是', () => {
-    const l = [al('周杰倫'), al('周杰伦 (Jay Chou)'), al('Jay Chou')]; expect(raws('周杰伦', l)).toEqual(['周杰倫']); expect(singers('周杰伦', l)[0].n).toBe(2); expect(raws('jay chou', l)).toEqual(['周杰伦 (Jay Chou)']);
-    expect(['周杰伦 (Jay Chou)', 'Perfume（パフューム）', 'Genesis (2)', 'Air (French Band)', '東京 (都)', 'A = 乙女 (Bee)'].map(aka)).toEqual([['周杰伦', 'Jay Chou'], ['Perfume', 'パフューム'], ['Genesis (2)'], ['Air (French Band)'], ['東京 (都)'], ['A', '乙女', 'Bee']]);
+    const l = [al('周杰倫'), al('周杰伦 (Jay Chou)'), al('Jay Chou')]; expect(raws('周杰伦', l)).toEqual(['周杰倫 = Jay Chou']); expect(singers('周杰伦', l)[0].n).toBe(3); expect(raws('jay chou', l)).toEqual(['周杰伦 (Jay Chou)']);
+    expect(['周杰伦 (Jay Chou)', 'Perfume（パフューム）', 'Genesis (2)', 'Air (French Band)', '東京 (都)', 'A = 乙女 (Bee)'].map(aka)).toEqual([['周杰伦', 'Jay Chou', 'Chou Jay'], ['Perfume', 'パフューム'], ['Genesis (2)'], ['Air (French Band)'], ['東京 (都)'], ['A', '乙女', 'Bee']]);
   });
-  it('换了一种文字署名的认得出是同一个人，两份名单并得起来', () => {
+  it('换了一种文字署名的认得出是同一个人', () => {
     const l = [al('周杰倫'), al('Jay Chou'), al('周杰倫'), al('周杰伦 (Jay Chou)'), al('周杰倫 / 費玉清')]; expect(otherName('Jay Chou', l)).toBe('周杰倫'); expect(otherName('周杰倫', l)).toBeUndefined(); expect(l.map(a => alone(a, 'Jay Chou = 周杰倫'))).toEqual([true, true, true, true, false]);
+    const m = [al('Akina'), al('中森明菜'), al('中森明菜'), al('中森明菜')]; expect(otherName('Akina', m)).toBeUndefined(); expect(otherName('Akina', m, 1)).toBe('中森明菜'); expect([backs('Akina Nakamori', 'Akina'), backs('Kitaro', 'Kitaro'), backs('Lee So Ra', 'Sora'), backs(undefined, 'Sora'), backs('Naomi Aoki', 'Naoko Aoki')]).toEqual([true, true, false, false, false]);
     expect(otherName('Air', [al('Air'), al('Gilberto'), al('Gilberto')])).toBeUndefined(); expect(otherName('Nujabes', [al('Nujabes'), al('澤野弘之')])).toBeUndefined();
-    expect(weave([1, 9, 3, 8], [1, 2, 3, 4, 5])).toEqual([1, 9, 2, 3, 8, 4, 5]); expect(weave([7], [])).toEqual([7]);
   });
   it('名字拼法不同、只写缩写的还是他自己，同姓的别人不是', () => {
     const own = (artist: string, who: string) => alone(al(artist), who); expect([own('Riuichi Sakamoto', 'Ryuichi Sakamoto'), own('Gushima N.', 'Naoko Gushima'), own('Bowie', 'David Bowie')]).toEqual([true, true, true]);
     expect([own('Janet Jackson', 'Michael Jackson'), own('David Sylvian Riuichi Sakamoto', 'Ryuichi Sakamoto'), own('Tin Machine', 'David Bowie'), own('Queen & David Bowie', 'David Bowie'), own('Miles Davis Quintet', 'Miles Davis')]).toEqual([false, false, false, false, false]);
     expect(mates('Ryuichi Sakamoto', [al('Riuichi Sakamoto / Alva Noto')]).map(x => x.raw)).toEqual(['Alva Noto']);
+  });
+  it('罗马字的姓名颠倒着写也是同一个人', () => {
+    const l = [al('Hikaru Utada'), al('宇多田ヒカル'), al('宇多田ヒカル = Utada Hikaru'), al('宇多田ヒカル'), al('Hikaru Utada'), al('宇多田ヒカル')];
+    expect(raws('hikaru utada', l)).toEqual(['Hikaru Utada = 宇多田ヒカル']); expect(raws('宇多田光', l)).toEqual(['Hikaru Utada = 宇多田ヒカル']); expect(raws('宇多田ヒカル', l)).toEqual(['宇多田ヒカル = Utada Hikaru']); expect(singers('hikaru utada', l)[0].n).toBe(6);
+    expect(aka('Black Love')).toEqual(['Black Love']); expect(raws('beatles', [al('The Beatles'), al('The Beatles = ザ・ビートルズ')])).toEqual(['The Beatles']);
+  });
+  it('汉字名字里的空格不算；用过的艺名认得出', () => {
+    expect(alone(al('久石 譲'), '久石譲')).toBe(true); expect(raws('久石让', [al('久石 譲'), al('久石譲')])).toEqual(['久石 譲']);
+    const l = [al('王菲'), al('王靖雯'), al('王靖雯'), al('梁朝偉'), al('梁朝偉'), al('王菲, 張學友')]; expect(penNames('王菲', l)).toEqual(['王靖雯']); expect(alone(l[1], '王菲 = 王靖雯')).toBe(true); expect(penNames('Faye Wong', l.slice(0, 3))).toEqual(['王靖雯']); expect(penNames('Sora', [al('이소라'), al('이소라')])).toEqual([]); expect(penNames('鄧麗君 = Teresa Teng', [al('テレサ・テン'), al('テレサ・テン'), al('Theresa Teng'), al('尤雅')])).toEqual(['テレサ・テン']); expect(penNames('坂本龍一', [al('滝沢洋一'), al('滝沢洋一')])).toEqual([]); expect(penNames('荒井由実', [al('松任谷由実'), al('松任谷由実')])).toEqual(['松任谷由実']);
   });
   it('打的是专辑名，给唱这张的人；不相干的不给', () => {
     expect(raws('modal soul', [al('Nujabes', 'Modal Soul'), al('Various', 'Modal Soul Classics')])).toEqual(['Nujabes']);

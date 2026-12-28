@@ -18,7 +18,7 @@ import { inYears, split } from './words';
 /** 换个写法再找：of 是打进去的字，to 是猜的写法。same：只差空格或标点，排在前面；also：字面上也搜到几张，一起列 */
 export interface Fix { of: string; to: string; same: boolean; also: boolean; /** 是拼音认出来的 */ han: boolean; rows: Entry[] }
 /** 手里有的几份名单 */
-export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]; old: Album[]; fix?: Fix; /** 打的是唱片编号 */ nos?: Coded[] }
+export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]; old: Album[]; fix?: Fix; /** 打的是唱片编号 */ nos?: Coded[]; /** 一头打的是厂牌：lead 时排在按名字搜到的前面 */ made?: { lead: boolean; l: Entry[] } }
 
 /** 按歌名找；打的是中文译名就连原名一起找，两边都有的（挪威的森林）先列照原样搜到的 */
 export async function findTunes(text: string): Promise<Song[]> {
@@ -39,11 +39,11 @@ export async function mend(text: string, rows: Entry[], pk: Album[], deeper: Dee
   return to ? { of: text, to, same: !!near && !nick, also: (!!nick || !near) && found > 0, han: !!said || !!nick, rows: more } : undefined;
 }
 /** 几份名单并成一份，同一张只列一次。guess：照原样一张都没有，列的是猜的写法 */
-export function merge(text: string, { pk, all, deep, more, old, fix, nos = [] }: Piles): { list: Album[]; guess: boolean } {
+export function merge(text: string, { pk, all, deep, more, old, fix, nos = [], made }: Piles): { list: Album[]; guess: boolean } {
   const mine = new Map(pk.map(a => [a.id, a])), look = (t: string, d: Entry[]) => find(all, t, d).map(x => mine.get(x.id) ?? x), { years } = split(text), f = fix?.of === text ? fix : undefined, near = f ? look(f.to, f.rows) : [], words = fold(text).split(' ').filter(Boolean), ids = new Set<string | undefined>();
   const hits = pk.filter(x => matchPick(x, text)), /* 只是年份、厂牌、流派对上的精选，不排在名字对上的前面：搜 1984 先出 Van Halen 那张 */ named = (x: Album) => words.every(w => fold(`${x.artist} ${x.title} ${x.alias ?? ''}`).includes(w));
   const got = [...f?.same ? near : [], ...hits.filter(named), ...look(text, deep), /* 精选里没有这一版的，换成有全部版本的那一份 */ ...nos.map(x => { const m = mine.get(x.e.a.id); return m?.pressings.some(p => p.id === x.p.id) ? m : x.e.a; }), ...hits, ...more.filter(x => inYears(years, fold(x.title), x.year)), ...words.length ? old.filter(x => matchOld(x, words)) : []];
-  const list = (f?.also ? got.filter(x => isBy(x, text)).length > (f.han ? 3 : 0) ? [...got, ...near] : [...near, ...got] : got.length ? got : near).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); return { list, guess: !!f && !got.length && !!near.length };
+  const press = made?.l.map(x => mine.get(x.a.id) ?? x.a) ?? [], own = f?.also ? got.filter(x => isBy(x, text)).length > (f.han ? 3 : 0) ? [...got, ...near] : [...near, ...got] : got.length ? got : near, list = (made?.lead ? [...press, ...own] : [...own, ...press]).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); return { list, guess: !!f && !got.length && !press.length && !!near.length };
 }
 
 /** 条码、链接没找到时怎么说；都不是就是空的 */

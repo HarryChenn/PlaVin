@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Album } from './types';
 import t2s from './t2s.json';
-import { aka, ALSO, folder, inYears, parties, split, tongues } from './words';
+import { aka, ALSO, folder, inYears, parties, split, tightHan, tongues } from './words';
 import { packed } from '../again';
 import { loadIds } from './quick';
 import { dubsOf } from './nick';
@@ -40,13 +40,13 @@ export function find(list: Entry[], q: string, extra: Entry[] = []): Album[] {
 
 /** 这张是不是这位艺人的：名字要整个对上，搜 Prince 不会带出 Prince Buster。合作的、带乐队的也算；who 可以写成“英文名 = 原文名” */
 export function isBy(a: Album, who: string): boolean {
-  const bare = (x: string) => fold(x).replace(/^the /, ''), solo = (x: string) => !/ |[^\x00-\u024f]/.test(fold(x)), parts = parties(a.artist).flatMap(aka);
+  const bare = (x: string) => tightHan(fold(x)).replace(/^the /, ''), solo = (x: string) => !/ |[^\x00-\u024f]/.test(fold(x)), parts = parties(a.artist).flatMap(aka);
   return aka(who).some(name => {
-    const w = bare(name), n = fold(name); if (!w) return false;
+    const w = bare(name), n = tightHan(fold(name)); if (!w) return false;
     return parts.some(x => {
       const k = bare(x); if (k === w || w.includes(' ') && k.startsWith(w + ' ') && /^(trio|quartet|quintet|sextet|septet|octet|orchestra|big band|group|band|ensemble)$/.test(k.slice(w.length + 1))) return true;
       // “Prince And The Revolution”是他，“Love And Rockets”不是 Love：只有一个词的名字，另一边得像个完整的名字
-      const l = x.split(/\s*[,&、]\s*|\s+(?:\+|and|y|et|und|con|x)\s+/i); return l.length > 1 && l.some(p => fold(p) === n) && (!solo(name) || /\s\+\s/.test(x) || !l.every(solo));
+      const l = x.split(/\s*[,&、]\s*|\s+(?:\+|and|y|et|und|con|x)\s+/i); return l.length > 1 && l.some(p => tightHan(fold(p)) === n) && (!solo(name) || /\s\+\s/.test(x) || !l.every(solo));
     });
   });
 }
