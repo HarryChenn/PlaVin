@@ -65,9 +65,9 @@
       "into": "public/find",
       "notes": true,
       "urls": [
-        "https://raw.githubusercontent.com/HarryChenn/Vinyl_Player_Simulator/data/notes-20261201.tar"
+        "https://raw.githubusercontent.com/HarryChenn/Vinyl_Player_Simulator/data/notes-20261201-2.tar"
       ],
-      "sha256": "3615af36a74e10dcf251a34254dd6f68a1dba03944c00663c0c8e016e127a499"
+      "sha256": "224ebc547286a3972d6d44bc847a864e959dab056c7ee2f84609678fe7d3b508"
     }
   ]
 }

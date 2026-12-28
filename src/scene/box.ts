@@ -1,6 +1,7 @@
 import { printed, printedBy } from '../catalog/named';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { obiOf } from '../catalog/remarks';
 import type { Album, Pressing } from '../catalog/types';
 import { dimsOf } from '../audio/groove';
 import { canvasTex, thickOf } from './record';
@@ -17,7 +18,7 @@ export const boxDeep = (p: Pressing) => 0.04 + thickOf(p) + LEAF * bagsOf(p.side
 
 /** 硬纸板的函套：四面和书脊都是平的，右边敞开，中心在原点，正面朝 +z */
 export function buildBox(a: Album, p: Pressing, fibre: THREE.Texture, cover?: CanvasImageSource, back?: CanvasImageSource) {
-  const root = new THREE.Group(), w = boxWide(p), h = w / 2, D = boxDeep(p), obi = /日本|japan|^JP$/i.test(p.country), hue = paletteOf(a)[0], ink = lum(hue) < 0.5 ? '#f3efe4' : '#171717';
+  const root = new THREE.Group(), w = boxWide(p), h = w / 2, D = boxDeep(p), obi = obiOf(p), hue = paletteOf(a)[0], ink = lum(hue) < 0.5 ? '#f3efe4' : '#171717';
   const tex = (W: number, H: number, draw: (g: CanvasRenderingContext2D) => void) => { const [c, g] = canvas(W, H); draw(g); return canvasTex(c); };
   const skin = (o: THREE.MeshPhysicalMaterialParameters) => new THREE.MeshPhysicalMaterial({ roughness: 0.6, bumpMap: fibre, bumpScale: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.4, specularIntensity: 0.7, ...o });
   const front = tex(1400, 1400, g => cover ? g.drawImage(cover, 0, 0, 1400, 1400) : drawCover(g, 1400, a, false, obi ? OBI / w * 1000 : 0)), rear = tex(1400, 1400, g => back ? g.drawImage(back, 0, 0, 1400, 1400) : drawBack(g, 1400, a, p, cover));

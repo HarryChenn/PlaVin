@@ -1,6 +1,6 @@
 import { hubOf } from './tag';
 import type { Album, Plate, Pressing, Side } from './types';
-import { paced, type Remarks, remarksOf, sentences, turned } from './remarks';
+import { obiIn, paced, type Remarks, remarksOf, sentences, turned } from './remarks';
 import { getJson } from './musicbrainz';
 import { fold, genreName } from './all';
 import { splitSides } from './guess';
@@ -61,9 +61,10 @@ export function readFormats(all: Fmt[]) { const fs = all.filter(x => /vinyl|shel
 type Base = Pick<Pressing, 'id' | 'title' | 'year' | 'country' | 'label' | 'catno'>;
 /** f 是完整格式文字；detail 是版本详情里专写胶色和工艺的那一段；discs 是每张碟各自的说明 */
 export function fromFormat(b: Base, f: string, detail?: string, discs?: string[], cuts?: Cut[]): Pressing {
+  const obi = obiIn(f, b.year);
   const big = cuts?.reduce((m, x) => inchOf(x) > inchOf(m) ? x : m), size = big?.size ?? parseSize(f), inch = big ? big.inch : parseInch(f), w = parseWeight(f), old = /shellac/i.test(f), shape = parseShape(f), holo = parseHolo(f), pic = /\bpicture disc\b/i.test(f), said = colorWords(detail ?? f), words = pic && !/pic/i.test(said) ? [said, 'Picture Disc'].filter(Boolean).join(', ') : said, look = parseVinylLook(words), spin = old ? parseSpin(f) : parseCrawl(f), mixed = old ? undefined : big ? big.mixed : parseMixed(f), rpm = old && (spin || /\b78\b/.test(f) || !/\b(33|45)\b[^,]*RPM/i.test(f)) ? 78 : big?.rpm ?? parseRpm(f, size), told = discs?.map(colorWords), /* 分开登记、只有这一张没写颜色的，是黑胶 */ each = told?.some(Boolean) ? told.map(x => x || 'Black') : told, looks = each && new Set(each).size > 1 && each.every(Boolean) ? each.map(parseVinylLook) : undefined;
   const heft = (z: number, i?: string) => w ?? (i && parseFloat(i) < 10 ? Math.round((old ? 90 : 40) * (parseFloat(i) / 7) ** 2) : old ? 200 : z === 7 ? 40 : 140), hub = hubOf(f), /* 写明了的照写的；没写的，美国、加拿大、日本的 45 转是大孔 */ wide = (z: number, r: number, inch?: string) => z === 7 && !inch && (hub ? hub === 'wide' : r === 45 && BIG_HOLE.test(b.country));
-  return { ...b, ...(/^not on label\b/i.test(b.label) ? { label: '', indie: /self[- ]?released/i.test(b.label) ? 'self' as const : 'none' as const } : {}), size, rpm, ...(mixed ? { mixed } : {}), ...(spin ? { spin } : {}), weight: heft(size, inch), ...(cuts ? { plates: cuts.map(x => ({ size: x.size, rpm: x.rpm, ...(x.mixed ? { mixed: x.mixed } : {}), weight: x.size === 7 && !x.inch && !old ? 40 : heft(x.size, x.inch), ...(x.inch ? { inch: x.inch } : {}), ...(x.shape ? { shape: x.shape } : {}), ...(wide(x.size, x.rpm, x.inch) && !x.shape ? { largeHole: true } : {}) })) } : {}), look: looks ? { ...looks[0], text: look.text } : words ? look : { ...look, text: old ? 'Shellac' : 'Black' }, ...(looks ? { looks } : {}), packaging: old ? 'paper' : parsePackaging(f), inner: old ? 'kraft' : 'white', ...(wide(size, rpm, inch) && !shape ? { largeHole: true } : {}), inch, ...(shape && shape !== 'unknown' ? { shape } : {}), holo, notes: f, sides: [], assumed: [shape === 'unknown' ? '外形' : '', old || words ? !looks && look.loose || '' : '胶色', w || old || size === 7 ? '' : '克重'].filter(Boolean) };
+  return { ...b, ...(/^not on label\b/i.test(b.label) ? { label: '', indie: /self[- ]?released/i.test(b.label) ? 'self' as const : 'none' as const } : {}), size, rpm, ...(mixed ? { mixed } : {}), ...(spin ? { spin } : {}), weight: heft(size, inch), ...(cuts ? { plates: cuts.map(x => ({ size: x.size, rpm: x.rpm, ...(x.mixed ? { mixed: x.mixed } : {}), weight: x.size === 7 && !x.inch && !old ? 40 : heft(x.size, x.inch), ...(x.inch ? { inch: x.inch } : {}), ...(x.shape ? { shape: x.shape } : {}), ...(wide(x.size, x.rpm, x.inch) && !x.shape ? { largeHole: true } : {}) })) } : {}), look: looks ? { ...looks[0], text: look.text } : words ? look : { ...look, text: old ? 'Shellac' : 'Black' }, ...(looks ? { looks } : {}), packaging: old ? 'paper' : parsePackaging(f), inner: old ? 'kraft' : 'white', ...(wide(size, rpm, inch) && !shape ? { largeHole: true } : {}), inch, ...(shape && shape !== 'unknown' ? { shape } : {}), holo, ...(obi === undefined ? {} : { obi }), notes: f, sides: [], assumed: [shape === 'unknown' ? '外形' : '', old || words ? !looks && look.loose || '' : '胶色', w || old || size === 7 ? '' : '克重'].filter(Boolean) };
 }
 /** 从格式文字里留下真正说胶色和工艺的几段 */
 const colorWords = (t: string) => t.split(',').map(x => x.replace(PRINTED, '').trim()).map(x => NOT_DISC.test(x) && DISC.test(x) ? discOnly(x) : x).filter(x => x && !NOT_COLOR.test(x) && !NOT_DISC.test(x) && !NOT_DISC_EITHER.test(x) && (/black|\b(noire?|schwarz\w*|negro|nero|blk)\b/i.test(x) || parseVinylLook(x).style !== 'black')).join(', ');
@@ -153,7 +154,7 @@ export function noted(p: Pressing, notes = ''): Pressing {
   return { ...p, look: { ...look, text: t.toLowerCase().replace(/(^|[ /-])[a-z]/g, x => x.toUpperCase()).replace(/ (With|And) /g, x => x.toLowerCase()) }, assumed: p.assumed!.filter(x => x !== '胶色').concat(look.loose ?? []) };
 }
 /** 备注里写明、格式里没写的：折门、纸袋；盒装和本来就写了的不动 */
-const wrapped = (p: Pressing, r: Remarks): Pressing => p.packaging !== 'single' ? p : r.fold ? { ...p, packaging: 'gatefold' } : r.bag ? { ...p, bag: r.bag } : p;
+const wrapped = (q: Pressing, r: Remarks): Pressing => { const p = r.obi === undefined || q.obi ? q : { ...q, obi: r.obi }; return p.packaging !== 'single' ? p : r.fold ? { ...p, packaging: 'gatefold' } : r.bag ? { ...p, bag: r.bag } : p; };
 /** 一面 33、一面 45 的，备注写明是哪一面就照它 */
 function spun(p: Pressing, sides: Side[], r: Remarks): { p: Pressing; sides: Side[] } { sides = turned(sides, r, p.notes); const l = paced(sides, r, !!p.mixed || !!p.plates?.some(x => x.mixed)); return l === sides || p.mixed || p.plates ? { p, sides: l } : { p: { ...p, mixed: [...new Set(l.flatMap(s => s.rpm ?? []))] }, sides: l }; }
 /** 盘面图案：格式文字说有什么，备注说在哪一面；有整面空白又写了 Etched 的，是蚀刻 */

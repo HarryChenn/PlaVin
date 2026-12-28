@@ -1,5 +1,6 @@
 import { printed, printedBy } from '../catalog/named';
 import * as THREE from 'three';
+import { obiOf } from '../catalog/remarks';
 import type { Album, Pressing } from '../catalog/types';
 import { dimsOf } from '../audio/groove';
 import { canvasTex, thickOf } from './record';
@@ -26,7 +27,7 @@ const OBI = 0.46;
 export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, back?: CanvasImageSource, /** 厂牌自己的开窗纸袋 */ house = false) {
   if (p.packaging === 'box') return buildBox(a, p, fibre(), cover, back);
   const raw = house || p.packaging === 'paper', root = new THREE.Group(), w = raw ? bagSize(p).w : dimsOf(p).far * 2 + 0.13, h = w / 2, T = raw ? 0.006 : 0.01, /** 碟越多越厚 */ gap = Math.max(0.021, thickOf(p) + 0.009) + LEAF / 2 * (bagsOf(p.sides.length) - 1), die = raw && (house || a.plain) ? bagSize(p).r : 0;
-  const obi = /日本|japan|^JP$/i.test(p.country) && !raw, tex = (draw: (g: CanvasRenderingContext2D) => void) => { const [c, g] = canvas(1400); draw(g); return canvasTex(c); };
+  const obi = !raw && obiOf(p), tex = (draw: (g: CanvasRenderingContext2D) => void) => { const [c, g] = canvas(1400); draw(g); return canvasTex(c); };
   const front = tex(g => house ? drawHouse(g, 1400, a, p, die / w) : cover ? g.drawImage(cover, 0, 0, 1400, 1400) : drawCover(g, 1400, a, false, obi ? OBI / w * 1000 : 0));
   const rear = house ? front : tex(g => back ? g.drawImage(back, 0, 0, 1400, 1400) : drawBack(g, 1400, a, p, cover));
   const skin = (map: THREE.Texture) => raw ? paper({ map, roughness: 0.88, bumpMap: fibre(), bumpScale: 2 }) : new THREE.MeshPhysicalMaterial({ map, roughness: 0.55, bumpMap: fibre(), bumpScale: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.32, specularIntensity: 0.7 });

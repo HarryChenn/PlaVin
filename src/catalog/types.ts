@@ -99,6 +99,8 @@ export interface Pressing {
   packaging: Packaging;
   /** 备注写明没有图片封套、装在纸袋里的 */
   bag?: Bag;
+  /** 有没有侧标：资料写明的，或者从格式看得出没有的；没写就按 obiOf 猜 */
+  obi?: boolean;
   /** 没有厂牌的（label 是空的）：self 是自己发行，none 是资料写明没有 */
   indie?: 'self' | 'none';
   inner: InnerSleeve;

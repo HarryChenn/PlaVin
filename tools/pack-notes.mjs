@@ -1,4 +1,4 @@
-// 备注里写明、格式里没写的（折门封套、哪一面多少转、装在什么纸袋里、从里往外刻、胶色）收成几个字，补进切片的备注那一列。
+// 备注里写明、格式里没写的（折门封套、侧标、哪一面多少转、装在什么纸袋里、从里往外刻、胶色）收成几个字，补进切片的备注那一列。
 // 用法：先 go run tools/dump/*.go … 工作目录 remarks，再 node --max-old-space-size=8000 tools/pack-notes.mjs 工作目录/remarks.tsv 输出.tar，放到 data 分支，改 tools/find.json（"notes": true）；构建时 tools/get-find.mjs 合进切片
 // 认法只有一套，在 src/catalog/remarks.ts 和 discogs.ts 的 tintOf，网页读这几个字用的也是它。每条写完都读回来对一遍，对不上的不要。
 import { spawnSync } from 'node:child_process';
@@ -8,9 +8,9 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 /** row 是切片里的一版（发行号、年份、国家、厂牌、编号、格式、第几份曲目、现有的备注），said 是这一版备注里的原句。返回补上以后的备注，没有要补的就是 undefined */
-export function add({ fromRow, noted, tintOf, gist, remarksOf, bagOf }, row, said) {
+export function add({ fromRow, noted, tintOf, gist, remarksOf, bagOf, obiOf }, row, said) {
   const p = fromRow(row), had = row[7] ?? '', all = [had, ...said].filter(Boolean).join('\n'), r = remarksOf(all), old = remarksOf(had);
-  if (p.packaging !== 'single' || old.fold) delete r.fold; if (p.packaging !== 'single' || r.fold || old.bag || bagOf(p)) delete r.bag; if (old.speed || !p.mixed && new Set(Object.values(r.speed ?? {})).size < 2) delete r.speed; if (old.out) delete r.out;
+  if (p.packaging !== 'single' || old.fold) delete r.fold; if (p.packaging !== 'single' || r.fold || old.bag || bagOf(p)) delete r.bag; if (old.speed || !p.mixed && new Set(Object.values(r.speed ?? {})).size < 2) delete r.speed; if (old.out) delete r.out; if (old.obi !== undefined || r.obi === obiOf(p)) delete r.obi;
   const now = JSON.stringify(noted(p, had).look), tint = now === JSON.stringify(p.look) ? tintOf(p, said.join('\n')) : undefined, sum = t => JSON.stringify([remarksOf(t), noted(p, t).look]);
   const out = [had, gist(r), tint && tint[0].toUpperCase() + tint.slice(1)].filter(Boolean).join('. '); if (out === had) return;
   const want = { ...old, ...r }, got = remarksOf(out); return Object.keys({ ...want, ...got }).every(k => JSON.stringify(want[k]) === JSON.stringify(got[k])) && (!tint || JSON.stringify(noted(p, out).look) === JSON.stringify(noted(p, tint).look)) && sum(out) !== sum(had) ? out : undefined;

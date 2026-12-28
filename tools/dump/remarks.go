@@ -14,11 +14,12 @@ import (
 
 const hues = `red|blue|green|yellow|orange|purple|violet|pink|white|gr[ae]y|brown|gold(en)?|silver|clear|transparent|translucent|colou?red|marbled?|splatter(ed)?|swirl|turquoise|teal|magenta|lilac|lavender|amber|bronze|copper|cream|beige|maroon|burgundy|olive|mint|aqua|navy|coral|peach`
 
-// 备注里可能用得上的句子：折门封套、哪一面多少转、厂牌纸袋、反着刻、胶色。这里只粗筛，算不算数由页面那头的 src/catalog/remarks.ts 定（tools/pack-notes.mjs）
+// 备注里可能用得上的句子：折门封套、侧标、哪一面多少转、厂牌纸袋、反着刻、胶色。这里只粗筛，算不算数由页面那头的 src/catalog/remarks.ts 定（tools/pack-notes.mjs）
 var remark = regexp.MustCompile(`(?i)\bgate[ -]?fold` +
 	`|\b(sides?|face|seite|lado|lato|kant) ?["'(]?([A-Z]{1,2}|\d)\b[^.;\n]{0,60}\b(33|45)\b|\b(33|45)\b[^.;\n]{0,40}\b(sides?|face|seite|lado|lato|kant) ?["'(]?([A-Z]|\d)\b` +
 	`|\b(company|generic|die[ -]?cut|plain|house|stock)\b[^.;\n]{0,30}\b(sleeve|cover|jacket|bag)` +
 	`|\binside[ -]?(to[ -])?out(side|ward|wards)?\b|\b(cent(er|re)|inner|inside)[ -](to|start)\b|\bfrom (the )?(cent(er|re)|inside|inner|label)\b|\breverse[ -]?(cut|groove)|\boutwards?\b|\bbackwards?\b` +
+	`|\bobis?\b` +
 	`|\b(` + hues + `)\b[^.;\n]{0,30}\b(vinyls?|wax)\b`)
 
 // 每个版本备注里的这些句子，写到 remarks.tsv：专辑编号（没归到专辑的是 r 加发行号）、发行号、国家、格式、一句一列

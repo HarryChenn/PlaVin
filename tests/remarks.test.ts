@@ -1,7 +1,7 @@
 // @ts-nocheck 用到打包脚本，工程里没有它的类型
 import { describe, expect, it } from 'vitest';
 import * as discogs from '../src/catalog/discogs';
-import { gist, paced, remarksOf, turned } from '../src/catalog/remarks';
+import { gist, obiOf, paced, remarksOf, turned } from '../src/catalog/remarks';
 import * as house from '../src/scene/house';
 import { add } from '../tools/pack-notes.mjs';
 
@@ -33,12 +33,20 @@ describe('备注里写明的', () => {
     for (const t of ['Reverse Groove', 'Plays Inside-Out', 'Vertical Cut, Centre Start', 'Inside Out Cut!', 'Reverse Playing', 'Center-start, Sapphire']) expect(dump(`1|${t}|LP,Album`).sides.map(s => !!s.out), t).toEqual([true, true]); expect(dump('1|Inside-Out Cut (A Side)|LP').sides.map(s => !!s.out)).toEqual([true, false]);
     for (const t of ['Black & White Inside Out', 'Inside Out Edition', 'inside-out sleeve', 'Red & Blue [Inside-Outside Splatter]']) expect(dump(`1|${t}|LP,Album`).sides.some(s => s.out), t).toBe(false);
   });
-  it('收成几个字，读回来一样', () => { for (const t of ['Gatefold sleeve with obi. Side A at 45 RPM, side B at 33 RPM', 'Company sleeve. Side B plays inside-out', 'Generic black die-cut sleeve', 'Die cut sleeve', 'Track B1 plays from the inside out', 'Plays inside out']) { const r = remarksOf(t); expect(remarksOf(gist(r)), t).toEqual(r); } expect(gist({})).toBe(''); });
+  it('侧标：写明有、写明没有；只有一部分有、别的版本有，不算', () => {
+    for (const t of ['Comes with obi strip', 'With insert & OBI.', 'Hand-numbered obi, limited to 100 copies', 'Limited to 100 copies on pink vinyl with Japanese Obi Strip']) expect(remarksOf(t).obi, t).toBe(true);
+    for (const t of ['No obi', 'Promo version, white label, without OBI', 'There was no obi strip with this release, only a sticker']) expect(remarksOf(t).obi, t).toBe(false);
+    for (const t of ['25 copies come with obi strip', 'Also available with obi', 'Originally came with an obi', '200 copies were retailed by Assai Records with a signed obi', 'Some copies had a flyer affixed to the obi', 'Red obi for 50 copies. No obi for the other half', 'Unknown Mobile']) expect(remarksOf(t).obi, t).toBeUndefined();
+    const obi = (country: string, year: string, f: string, notes = '') => obiOf(discogs.fromDump(['1', year, country, 'X', '1', f, '0', notes], list)); // 日本 1960 年以后的十二寸默认有；七寸、十寸、九十年代起的十二寸单曲默认没有
+    expect([obi('Japan', '1978', '1||LP,Album'), obi('Japan', '', '1||LP,Album'), obi('Japan', '1985', '1||12",45 RPM,Single'), obi('Japan', '1957', '1||LP'), obi('Japan', '1978', '1||7",45 RPM,Single'), obi('Japan', '1962', '1||10",33 ⅓ RPM'), obi('Japan', '1998', '1||12",33 ⅓ RPM'), obi('Japan', '1978', '1||LP,Album,Test Pressing'), obi('US', '1978', '1||LP,Album')]).toEqual([true, true, true, false, false, false, false, false, false]);
+    expect([obi('Japan', '1978', '1||LP,Album', 'No obi'), obi('Japan', '1978', '1||7",EP', 'Comes with obi'), obi('US', '2020', '1|Red, Obi|LP,Album'), obi('US', '2020', '1||LP,Album', 'With obi strip'), obi('Japan', '1978', '1|No obi|LP,Album'), obi('Japan', '1998', '1||12",45 RPM', 'With obi')]).toEqual([false, true, true, true, false, true]);
+  });
+  it('收成几个字，读回来一样', () => { for (const t of ['Gatefold sleeve with obi. Side A at 45 RPM, side B at 33 RPM', 'Company sleeve. Side B plays inside-out', 'Generic black die-cut sleeve', 'No obi', 'Die cut sleeve', 'Track B1 plays from the inside out', 'Plays inside out']) { const r = remarksOf(t); expect(remarksOf(gist(r)), t).toEqual(r); } expect(gist({})).toBe(''); });
   it('格式里的“不折门”不当折门', () => { expect(['Gatefold', 'Non-Gatefold', 'Not Gatefold', 'No Gatefold', 'Red Gatefold'].map(t => dump(`1|${t}|LP,Album`).packaging)).toEqual(['gatefold', 'single', 'single', 'single', 'gatefold']); });
   it('长句子不会卡住', () => { const t = performance.now(); for (const s of ['generic '.repeat(36), 'side a '.repeat(42), 'play '.repeat(55), 'red vinyl '.repeat(29), 'A '.repeat(149)]) { remarksOf(s); discogs.noted(dump('1||LP'), s); } expect(performance.now() - t).toBeLessThan(120); });
   it('补丁只补格式里没写的，已有的备注留着', () => {
-    const t = { ...discogs, gist, remarksOf, ...house }, row = (f: string, had = '') => ['1', '1999', 'US', 'X', '1', f, '0', had], put = (f: string, said: string[], had = '') => add(t, row(f, had), said);
+    const t = { ...discogs, gist, obiOf, remarksOf, ...house }, row = (f: string, had = '') => ['1', '1999', 'US', 'X', '1', f, '0', had], put = (f: string, said: string[], had = '') => add(t, row(f, had), said);
     expect(put('1||LP,Album', ['Comes in a gatefold sleeve with poster', 'Pressed on red vinyl'])).toBe('Gatefold sleeve. Red vinyl'); expect(put('1|Gatefold|LP,Album', ['Gatefold sleeve'])).toBeUndefined(); expect(put('1|Red|LP,Album', ['Red vinyl'])).toBeUndefined();
-    expect(put('1||12",33 ⅓ RPM,45 RPM', ['Side A plays at 45 RPM'])).toBe('Side A: 45 RPM'); expect(put('1||12",45 RPM', ['Side A plays at 45 RPM'])).toBeUndefined(); expect(put('1||LP', ['Gatefold sleeve'], 'Hologram on side B')).toBe('Hologram on side B. Gatefold sleeve'); expect(put('1||LP', ['Recorded in Memphis'])).toBeUndefined();
+    expect(put('1||12",33 ⅓ RPM,45 RPM', ['Side A plays at 45 RPM'])).toBe('Side A: 45 RPM'); expect(put('1||12",45 RPM', ['Side A plays at 45 RPM'])).toBeUndefined(); expect(put('1||LP', ['Gatefold sleeve'], 'Hologram on side B')).toBe('Hologram on side B. Gatefold sleeve'); expect(put('1||LP', ['Recorded in Memphis'])).toBeUndefined(); expect(put('1||LP', ['Comes with obi'])).toBe('With obi'); expect(put('1|Obi|LP', ['Comes with obi'])).toBeUndefined();
   });
 });

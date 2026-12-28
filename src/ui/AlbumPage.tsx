@@ -123,7 +123,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
         {cur && <div className="spec" ref={spec}><h2>{hueText(cur)}</h2>
           {cur.looks && cur.looks.length > 2 && <Hues p={cur} a={a} />}
           <p>{[cur.year, countryName(cur.country)].filter(Boolean).map(x => `${x} · `)}{cur.label ? cur.label.split(', ').map((x, i) => <span key={i}>{i > 0 && ', '}<Maker name={x} /></span>) : makerText(cur)} {cur.catno}</p>
-          <p>{[discs > 1 && L(`${discs} 张`, `${discs} discs`), [`${cur.inch ?? cur.size}″`, ...bonus(cur)].join(' + '), cur.shape && L(...SHAPE[cur.shape]), L(`${speeds(cur)} 转`, `${speeds(cur)} rpm`), `${cur.weight} g`, packOf(a, cur)].filter(Boolean).join(' · ')}</p>
+          <p>{[discs > 1 && L(`${discs} 张`, `${discs} discs`), [`${cur.inch ?? cur.size}″`, ...bonus(cur)].join(' + '), cur.shape && L(...SHAPE[cur.shape]), L(`${speeds(cur)} 转`, `${speeds(cur)} rpm`), `${cur.weight} g`, packOf(a, cur), cur.obi && !/\bobi\b/i.test(cur.notes ?? '') && L('带侧标', 'obi strip')].filter(Boolean).join(' · ')}</p>
           {parseFloat(cur.inch ?? '') > 12 && <p>{L('广播电台用的大盘，家用唱机放不下，按 12″ 显示。', 'Too big for a home turntable, so it is shown at 12″.')}</p>}
           {cur.sides.some(s => s.rpm) && <p>{cur.sides.some(s => s.rpm && !s.told && s.tracks.length) ? L(`${perSide(cur, '面', '转')}。资料没写哪面是哪个，这里是估的。`, `Side ${perSide(cur, 'at', 'rpm')}. The listing does not say which side is which, so this is a guess.`) : L(perSide(cur, '面', '转'), `Side ${perSide(cur, 'at', 'rpm')}`)}</p>}
           {cur.sides.some(s => s.out) && <p>{outText(cur)}</p>}
