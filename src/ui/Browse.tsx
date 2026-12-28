@@ -8,6 +8,7 @@ import { discogsToken, listCovers } from '../catalog/discogs';
 import { joined } from '../catalog/near';
 import { OLD_KINDS, oldRecords } from '../catalog/old';
 import { picks } from '../catalog/picks';
+import { findLink, linkOf } from '../catalog/bring';
 import { barcodeOf, findBarcode } from '../catalog/barcode';
 import { findTunes, type Fix, heard, mend, merge, noBarcode, ready } from '../catalog/seek';
 import type { Album } from '../catalog/types';
@@ -54,13 +55,15 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
     const ids = new Set<string>(), l = await Promise.all(tongues(t).map(x => deepBy(x, y => put?.(keep(y))).catch(() => []))); return keep(l.flat().filter(e => !ids.has(e.a.id) && ids.add(e.a.id)));
   };
   const known = async (id: number) => {
+    // 贴的是 Discogs 链接：就是那一张，别的都不用找
+    if (!by && linkOf(text)) { const l = await findLink(text) ?? []; keep(l.map(x => x.e)); if (id === run.current) setCodes({ of: text, l }); return []; }
     const nos = by ? Promise.resolve([]) : findCodes(text).then(l => { keep(l.map(x => x.e)); if (id === run.current) setCodes({ of: text, l }); return l; }).catch(() => []);
     if (!by) { void findLabel(text).then(l => { if (id === run.current) setMaker({ of: text, l }); }, () => {}); void findStyle(text).then(s => { if (id === run.current) setMood({ of: text, s }); }, () => {}); }
     // 歌曲排在唱片上面，两样都有了才一起露出来，免得把正在看的往下推
     const songs = by ? Promise.resolve([]) : findTunes(text).catch(() => []), show = async (part: Entry[]) => { const l = await songs; if (id !== run.current) return; setTunes({ of: text, l }); if (part.length) setDeep(part); };
     const rows = await deeper(text, l => void show(l)); await show(rows); let sure = false; if ((await nos).length || !by && barcodeOf(text)) return rows; if (!by) void heard(text, rows, deeper, f => { if (!sure && id === run.current) setFix(f); }).catch(() => {}); await loadAll(deepMeta()); if (id !== run.current || by) return rows; const f = await mend(text, rows, pk, deeper); sure = true; if (id === run.current) setFix(f); return rows;
   };
-  const online = async () => { clearTimeout(timer.current); const id = ++run.current; if (text.length < 2 && !/[^\x00-\x7f]/.test(text)) return; setNet('busy'); const rows = await known(id); if (id !== run.current) return; setDeep(rows);
+  const online = async () => { clearTimeout(timer.current); const id = ++run.current; if (text.length < 2 && !/[^\x00-\x7f]/.test(text)) return; setNet('busy'); if (!by && linkOf(text)) { try { await known(id); if (id === run.current) { setNet(''); setFin(text); } } catch (e) { if (id === run.current) setNet(errText(e)); } return; } const rows = await known(id); if (id !== run.current) return; setDeep(rows);
     // 认出了编号，又没有叫这个名字的唱片：不用再到网上按名字找
     if (!by && !rows.length && (await findCodes(text).catch(() => [])).length) { if (id === run.current) { setNet(''); setFin(text); } return; }
     // 照着封底条码打的
@@ -70,7 +73,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
     if (!by && rows.length > 60 && rows.some(e => isBy(e.a, text))) void deepBy(text).then(l => { if (id === run.current) { const had = new Set(rows.map(e => e.a.id)); setDeep([...rows, ...keep(l.filter(e => !had.has(e.a.id)))]); } }, () => {});
     const s = split(text), ask = s.name && s.years.length && !rows.some(e => s.years.every(y => fold(e.a.title).includes(y.word))) ? s.name : joined(state.list, text) || text; try { await searchOnline(by ? tongues(text)[0] : ask, l => { if (id !== run.current) return false; setMore(l); return true; }, rows); if (id === run.current) { setNet(''); setFin(text); } } catch (e) { if (id === run.current) { setNet(errText(e)); setFin(text); } } };
   const first = useRef(true);
-  useEffect(() => { if (first.current) { first.current = false; if (!text || memo.more.length) return; } const id = ++run.current; setMore([]); setNet(''); if (!text) { setDeep([]); setFix(undefined); return; } timer.current = window.setTimeout(() => { void known(id).then(l => { if (id === run.current) setDeep(l); }); timer.current = window.setTimeout(() => void online(), 600); }, 200); return () => clearTimeout(timer.current); }, [text, tok]);
+  useEffect(() => { if (first.current) { first.current = false; if (!text || memo.more.length) return; } const id = ++run.current; setMore([]); setNet(''); if (!text) { setDeep([]); setFix(undefined); return; } timer.current = window.setTimeout(() => { void known(id).then(l => { if (id === run.current) setDeep(l); }, () => {}); timer.current = window.setTimeout(() => void online(), 600); }, 200); return () => clearTimeout(timer.current); }, [text, tok]);
   const { list, guess } = useMemo(() => {
     const mine = new Map(pk.map(a => [a.id, a])), rest = (l: Album[]) => l.filter(a => !mine.has(a.id)); let l: Album[], guess = false;
     if (by) { const ids = new Set<string | undefined>(); l = [...pk.filter(a => isBy(a, text)), ...all.list.filter(e => isBy(e.a, text)).map(e => e.a), ...deep.map(e => e.a), ...[...more, ...old].filter(a => isBy(a, text))].map(a => mine.get(a.id) ?? a).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); }
@@ -106,7 +109,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
     <div ref={end} />
     {aged && lost && <p className="note bad" role="alert">{L('名单没有取到。', 'The list did not load.')}<button className="text" onClick={fetchOld}>{L('再试一次', 'Try again')}</button></p>}
     {all.bad && tab !== 'picks' && !aged && <p className="note bad" role="alert">{L('目录没有取到。', 'The catalog did not load.')}<button className="text" onClick={() => all.part ? loadMore() : void loadAll(deepMeta())}>{L('再试一次', 'Try again')}</button></p>}
-    {text && net === 'busy' && <p className="note" role="status">{L(`正在 ${tok ? 'Discogs' : 'MusicBrainz'} 里找更多…`, `Searching ${tok ? 'Discogs' : 'MusicBrainz'} for more…`)}</p>}
+    {text && net === 'busy' && <p className="note" role="status">{linkOf(text) ? L('正在找这一张…', 'Finding this release…') : L(`正在 ${tok ? 'Discogs' : 'MusicBrainz'} 里找更多…`, `Searching ${tok ? 'Discogs' : 'MusicBrainz'} for more…`)}</p>}
     {text && net && net !== 'busy' && <p className="note bad" role="alert">{net}<button className="text" onClick={() => void online()}>{L('再试一次', 'Try again')}</button></p>}
     {text && !net && !list.length && <p className="note">{noBarcode(text) || L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.')}</p>}
     {n >= list.length && !waiting && !aged && <div className="fine foot"><p>{L('唱片资料来自 Discogs 每月公开的数据，按收藏人数排列；流派里，只属于这一类的往前排。封面来自 Cover Art Archive 和 Apple Music，30 秒试听来自 Apple Music，整首由 YouTube 播放。', 'Record data comes from the monthly Discogs data release, sorted by how many members own each album; within a genre, albums filed only under that genre come first. Covers from Cover Art Archive and Apple Music; 30-second previews from Apple Music; full songs from YouTube.')}</p><Token onChange={() => setTok(!!discogsToken.get())} /></div>}

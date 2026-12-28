@@ -1,5 +1,7 @@
-import { type Entry, find, fold, isBy, keep, loadAll, state } from './all';
+import { type Entry, find, fold, isBy, keep, keyOf, loadAll, state } from './all';
+import { countryName } from './country';
 import { type Coded, deepMeta, findCodes, findDeep, findSongs, type Song } from './deep';
+import { findLink, linkOf } from './bring';
 import { barcodeOf, findBarcode } from './barcode';
 import { matchPick, searchOnline } from './index';
 import { joined, sounded, spelled, warm } from './near';
@@ -7,6 +9,7 @@ import { nicked, spelt } from './nick';
 import { getLang, L } from '../i18n';
 import { matchOld, oldRecords } from './old';
 import { picks } from './picks';
+import type { ShelfItem } from './shelf';
 import type { Album } from './types';
 import { inYears, split } from './words';
 // 搜索的规则：首页和唱机页的唱片柜用同一套
@@ -42,15 +45,22 @@ export function merge(text: string, { pk, all, deep, more, old, fix, nos = [] }:
   const list = (f?.also ? got.filter(x => isBy(x, text)).length > (f.han ? 3 : 0) ? [...got, ...near] : [...near, ...got] : got.length ? got : near).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); return { list, guess: !!f && !got.length && !!near.length };
 }
 
-/** 条码没找到时怎么说；打的不是条码就是空的 */
-export const noBarcode = (text: string) => { const b = barcodeOf(text); return !b ? '' : b.ok ? L('没有找到这个条码。试试书脊上的编号，或者搜艺人和专辑名。', 'No record found for this barcode. Try the catalog number on the spine, or search by artist and title.') : L('条码的最后一位对不上，可能打错了一位。', 'The last digit does not match, so one digit may be wrong.'); };
+/** 条码、链接没找到时怎么说；都不是就是空的 */
+export const noBarcode = (text: string) => { const b = barcodeOf(text); return linkOf(text) ? L('没有找到这一张。它可能不是黑胶，也可能是最近才登记的。', 'This one was not found. It may not be a vinyl release, or it was added to Discogs recently.') : !b ? '' : b.ok ? L('没有找到这个条码。试试书脊上的编号，或者搜艺人和专辑名。', 'No record found for this barcode. Try the catalog number on the spine, or search by artist and title.') : L('条码的最后一位对不上，可能打错了一位。', 'The last digit does not match, so one digit may be wrong.'); };
 /** 先把搜索要用的名单取好，打字时就不用等 */
 export const ready = () => { if (getLang() === 'zh') warm(); void picks(); void loadAll(deepMeta()).catch(() => {}); };
+const said = new WeakMap<ShelfItem, string>();
+/** 在收藏里找：艺人、专辑、厂牌、编号、年份、国家、颜色都行，中文叫法和缩写也认 */
+export function sift(l: ShelfItem[], q: string): ShelfItem[] {
+  const ways = [q, nicked(q) || spelt(q)].map(t => fold(t).split(' ').filter(Boolean)).filter(w => w.length); if (!ways.length) return l;
+  return l.filter(x => { const p = x.pressing; let t = said.get(x); if (!t) said.set(x, t = `${keyOf({ ...x, source: x.src, year: '', genre: '', pressings: [] } as Album)} ${fold([p.label, p.catno, /* 编号连着打也认 */ p.catno?.replace(/[^\da-z]/gi, ''), p.year, p.country, countryName(p.country ?? ''), p.look?.text].filter(Boolean).join(' '))}`); return ways.some(w => w.every(k => t.includes(k))); });
+}
 export interface Found { of: string; list: Album[]; songs: Song[]; fix?: Fix; guess: boolean; nos: Coded[]; /** 都找过了 */ done: boolean; /** 网上的数据库没问到 */ err?: unknown }
 /** 唱片柜里的搜索：有多少先给多少，live 变成假就停。自己的名单里一张都没有时，才去网上的数据库问 */
 export async function searchAll(text: string, put: (f: Found) => void, live: () => boolean): Promise<void> {
   const p: Piles = { pk: [], all: [], deep: [], more: [], old: [] }, meta = deepMeta(), tunes = findTunes(text).catch(() => []); let songs: Song[] = [], n = 0, err: unknown;
   const show = (done = false) => { if (!live()) return; const { list, guess } = merge(text, { ...p, all: state.list }); n = list.length; if (n || songs.length || done) put({ of: text, list, songs, fix: p.fix, guess, nos: p.nos ?? [], done, err }); };
+  if (linkOf(text)) { await findLink(text).then(l => { p.nos = l; }, e => { err = e; }); keep(p.nos?.map(x => x.e) ?? []); return show(true); }
   const nos = findCodes(text).then(l => { p.nos = l; if (l.length) { keep(l.map(x => x.e)); show(); } return l.length; }).catch(() => 0);
   const rows = findDeep(text, undefined, l => { p.deep = keep(l); void tunes.then(() => show()); }).then(keep).catch(() => []), old = text.length > 1 ? oldRecords().then(l => { p.old = l; }, () => {}) : undefined;
   const deeper: Deeper = async (t, put) => keep(await findDeep(t, undefined, put && (l => put(keep(l)))).catch(() => [])); let sure = false;

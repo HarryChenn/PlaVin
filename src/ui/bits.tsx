@@ -3,6 +3,7 @@ import type React from 'react';
 import { Heart, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Album, Packaging, Pressing, VinylStyle } from '../catalog/types';
+import type { ShelfItem } from '../catalog/shelf';
 import { DIMS, dimsOf } from '../audio/groove';
 import { bagged, bagOf, bagSize, bareOf, drawBagged } from '../scene/house';
 import { drawCover, drawDiscIcon, drawDiscPair, kraftSheet, loadArtFont } from '../scene/art';
@@ -57,6 +58,14 @@ const PLAIN: Record<string, [string, string]> = { white: ['白色', 'white'], bl
 const PACK: Record<Packaging, [string, string]> = { single: ['单封套', 'Single sleeve'], gatefold: ['折门封套', 'Gatefold'], paper: ['开窗纸套', 'Paper sleeve'], box: ['盒装', 'Box set'] };
 export const styleName = (s: VinylStyle) => L(...STYLE[s]), /** 装在厂牌纸袋里的写纸套；只是照年代和国家猜的不写 */ packOf = (a: Album, p: Pressing) => { const b = bagged(a, p, false), c = b && bareOf(bagOf(p), p.size); if (b === 'likely') return ''; if (!c) return L(...PACK[b ? 'paper' : p.packaging]); const cut = bagSize(p).r > 0, [zh, en] = PLAIN[c] ?? PLAIN.white; return L(cut ? `${zh}开窗纸套` : `素面${zh.replace('色', '')}封套`, `Plain ${en} ${cut ? 'die-cut ' : ''}sleeve`); };
 export { rpmText } from '../scene/turntables';
+/** 长列表看到哪里画到哪里：先画 step 个，底下那条线快露出来时再多画一截 */
+export function useMore(total: number, step = 48): [n: number, end: React.RefObject<HTMLDivElement | null>] {
+  const [n, setN] = useState(step), end = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = end.current; if (!el || n >= total) return; const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) setN(k => k + step); }, { rootMargin: '1400px' }); o.observe(el); return () => o.disconnect(); }, [total, n]); return [n, end];
+}
+const albums = new Map<string, Album>();
+/** 收藏里的一张当专辑用。同一张每次给同一份，重画时封面不用再认一遍 */
+export function albumOf(x: ShelfItem): Album { const k = [x.src, x.id, x.pid, x.coverUrl, x.spareUrl].join('\n'); let a = albums.get(k); if (!a) { if (albums.size > 4000) albums.clear(); albums.set(k, a = { ...x, source: x.src, year: '', genre: '', pressings: [] } as Album); } return a; }
 /** 没取到的，网一通自己再取 */
 export const useOnline = (on: boolean, f: () => void) => useEffect(() => { if (!on) return; addEventListener('online', f); return () => removeEventListener('online', f); }, [on]);
 export function errText(e: unknown) {

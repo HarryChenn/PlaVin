@@ -35,7 +35,7 @@ The keyboard works too:
 
 ## What's in it
 
-**Records.** You can search 4.39 million albums released on vinyl, in 8.6 million pressings, from the [monthly Discogs data release](https://data.discogs.com/). Search by artist, album, song title, label, style (City Pop, Shoegaze) or the catalog number on the sleeve (SHVL 804). Chinese artists can also be found by pinyin. Type the barcode from the back cover to go straight to the pressing you own, or on a phone tap the icon next to the search box and scan it with the camera; the picture never leaves the device (1.03 million pressings have a barcode on file).
+**Records.** You can search 4.39 million albums released on vinyl, in 8.6 million pressings, from the [monthly Discogs data release](https://data.discogs.com/). Search by artist, album, song title, label, style (City Pop, Shoegaze) or the catalog number on the sleeve (SHVL 804). Chinese artists can also be found by pinyin. Type the barcode from the back cover to go straight to the pressing you own, or on a phone tap the icon next to the search box and scan it with the camera; the picture never leaves the device (1.03 million pressings have a barcode on file). Pasting a Discogs link into the search box works too.
 
 **Pressings.** Each album lists its pressings with year, country, label, catalog number, size, speed, color and sleeve. Colored, clear, marbled, splattered, picture, shaped and holographic discs are drawn from those notes, and on records cut from the inside out the needle starts at the inner edge and moves outward. Where the data says nothing, the page tells you instead of guessing.
 
@@ -58,7 +58,7 @@ The keyboard works too:
 
 They work the way the real ones do. The Planar 3 has its switch under the front left corner and changes speed by moving the belt, which happens for you when you change records. The TD 124 starts when you turn its knob to a speed. The Beogram cues and drops its own arm when you press ON. The SL-1210 has START·STOP. The TD 124 also plays 78s; in the other scenes a Victor V gramophone takes over for those.
 
-**Also.** The interface is in Chinese and English, fits phones, and can be installed as an app. There are no accounts: your shelf, history and added audio stay on your device. You can share your shelf as a link.
+**Also.** The interface is in Chinese and English, fits phones, and can be installed as an app. There are no accounts: your shelf, history and added audio stay on your device. You can share your shelf as a link. If your collection is on Discogs, choose its exported CSV on the Collection page and the vinyl is matched pressing by pressing.
 
 ## Run it locally
 

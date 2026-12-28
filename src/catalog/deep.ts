@@ -8,9 +8,12 @@ import { barAt, binOf, Bytes, codeOf, codesOf, formsOf, inYears, keyOf, loose, r
 interface Meta { rows: number; total: number; per: number; bins: number; ids: number; /** 版本和曲目分成几个文件，没有就是没打包 */ albums?: number }
 /** 一个词出现在哪些张里；part 表示太常见，只存了最热门的一部分 */
 interface Hits { at: Map<number, number>; part: boolean }
-const kept = new Map<string, Promise<unknown>>();
-/** 取过的留着；没取到的下次再取 */
-function once<T>(k: string, f: () => Promise<T>): Promise<T> { let p = kept.get(k) as Promise<T> | undefined; if (!p) { kept.set(k, p = f()); p.catch(() => kept.delete(k)); } return p; }
+const kept = new Map<string, Promise<unknown>>(), /** 版本切片拆开以后每个占一两兆，只留最近的；别的小得多 */ ROOM = (k: string) => /^a\d/.test(k) ? 40 : 600;
+/** 取过的留着，太多了从最早用过的丢起；没取到的下次再取 */
+function once<T>(k: string, f: () => Promise<T>): Promise<T> {
+  let p = kept.get(k) as Promise<T> | undefined; if (p) { kept.delete(k); kept.set(k, p); return p; } kept.set(k, p = f()); p.catch(() => { if (kept.get(k) === p) kept.delete(k); });
+  const like = /^a\d/.test(k), all = [...kept.keys()].filter(x => /^a\d/.test(x) === like); if (all.length > ROOM(k)) kept.delete(all.find(x => !/meta$|^styles$/.test(x))!); return p;
+}
 const file = async (n: string) => { const r = await own('find/' + n); if (r.status === 404 || r.headers.get('content-type')?.startsWith('text/html')) return; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
 /** 碎片都是 gzip 过的：网站上限 1 GB，不压放不下 */
 const open = async (n: string) => { const r = await file(n + '.z'); return r?.body ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) : undefined; };
@@ -111,6 +114,16 @@ export async function findCodes(q: string, max = 12): Promise<Coded[]> {
     }))).flat(); if (out.length) return out.slice(0, max);
   }
   return [];
+}
+/** 编号对得上的是哪几张专辑，热门的在前。还没核对过版本 */
+export async function codedAs(no: string, max = 40): Promise<Entry[]> { const m = await deepMeta(); if (!m) return []; const l = (await Promise.all([...codesOf(no)].slice(0, 4).map(marked))).flat(); return (await Promise.all([...new Set(l)].slice(0, max).map(i => row(m, i)))).filter(e => !!e); }
+/** 这张专辑里发行号是 id 的那一版；没有就是空的 */
+export async function pressedAs(e: Entry, id: string): Promise<Coded | undefined> { const g = await part(e.a.id); if (!g) return; const v = g.sum(g.c[1], g.at), k = g.c[3].indexOf(id, v); return k >= 0 && k < v + +g.c[1][g.at] ? { e, no: g.c[7][k], p: version(g, k) } : undefined; }
+/** 名字不一定全对得上时：对上的词越多、越少见的越靠前 */
+export async function findLoose(name: string, max = 24): Promise<Entry[]> {
+  const words = wordsOf(fold(name)).slice(0, 16), m = words.length ? await deepMeta() : undefined; if (!m) return []; const at = new Map<number, number>();
+  for (const l of await Promise.all(words.map(w => hits(m, w)))) { const rare = Math.log(m.rows / (l.at.size + 1)); for (const [i, v] of l.at) at.set(i, (at.get(i) ?? 0) + rare + (v >> 2) / 100); }
+  return (await Promise.all([...at].sort((a, b) => b[1] - a[1]).slice(0, max).map(([i]) => row(m, i)))).filter(e => !!e);
 }
 /** 编号索引里记着的几张，热门的在前 */
 const marked = async (code: string): Promise<number[]> => { const [s, mark] = slotOf(code), b = await bin(`c/${s}`); return b ? listed(b, mark).l.map(x => x[1]) : []; };

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addRecent, isSaved, readShelf, toggleSaved } from '../src/catalog/shelf';
+import { sift } from '../src/catalog/seek';
+import { addRecent, isSaved, readShelf, type ShelfItem, toggleSaved } from '../src/catalog/shelf';
 import type { Album, Pressing } from '../src/catalog/types';
 
 const al = (source: Album['source'], id: string, title = 'Rumours', artist = 'Fleetwood Mac') => ({ source, id, title, artist, year: '', genre: '', pressings: [] }) as Album, pr = (id: string) => ({ id, sides: [] }) as unknown as Pressing;
@@ -22,4 +23,9 @@ describe('最近播放', () => {
     const o = (id: string, pid: string) => ({ src: 'discogs', id, pid, title: 'T' + id, artist: 'A', pressing: {}, at: 0 }); localStorage.setItem('vinyl-recent', JSON.stringify([o('1', 'b'), o('2', 'c'), o('1', 'a')])); expect(got()).toEqual(['discogs/1/b', 'discogs/2/c']);
     toggleSaved(al('discogs', '1'), pr('a')); toggleSaved(al('discogs', '1'), pr('b')); expect(readShelf('saved')).toHaveLength(2); expect(isSaved(al('discogs', '1'), pr('a'))).toBe(true);
   });
+});
+describe('在收藏里找', () => {
+  const o = (title: string, artist: string, pressing: object) => ({ src: 'discogs', id: title, pid: title, title, artist, pressing, at: 0 }) as unknown as ShelfItem;
+  const l = [o('Abbey Road', 'The Beatles', { label: 'Apple Records', catno: 'PCS 7088', year: '1969', country: 'UK' }), o('A Night At The Opera', 'Queen', { label: 'EMI', catno: 'EMTC 103', year: '1975', country: 'Netherlands', look: { text: 'Red Translucent' } }), o('Old', 'Nobody', {})], got = (q: string) => sift(l, q).map(x => x.title).join();
+  it('艺人、编号、年份、国家、颜色、中文叫法都行', () => { expect([got('beatles 1969'), got('披头士'), got('PCS7088'), got('emtc 103'), got('netherlands'), got('queen red'), got('xyz')]).toEqual(['Abbey Road', 'Abbey Road', 'Abbey Road', 'A Night At The Opera', 'A Night At The Opera', 'A Night At The Opera', '']); expect(sift(l, ' ')).toBe(l); });
 });

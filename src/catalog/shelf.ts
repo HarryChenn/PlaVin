@@ -11,7 +11,8 @@ export function readShelf(k: Kind): ShelfItem[] { try { const v = JSON.parse(loc
 export const homeOf = (src: ShelfItem['src']) => src === 'picks' ? 'discogs' : src;
 /** 最近播放按专辑算，换个版本、换个资料来源还是同一张。同一来源里同名的可能真是两张（如几张同名专辑），只认编号 */
 const sameAlbum = (x: ShelfItem, y: ShelfItem) => x.src === y.src ? x.id === y.id : homeOf(x.src) === homeOf(y.src) && x.id === y.id || fold(x.title) === fold(y.title) && fold(x.artist) === fold(y.artist);
-const write = (k: Kind, v: ShelfItem[]) => { try { localStorage.setItem(KEY(k), JSON.stringify(v)); } catch { /* 空间不足或禁用存储时不影响播放 */ } };
+/** 存不下（空间满了、禁用了存储）时不影响播放，返回 false */
+const write = (k: Kind, v: ShelfItem[]) => { try { localStorage.setItem(KEY(k), JSON.stringify(v)); return true; } catch { return false; } };
 const same = (x: ShelfItem, a: Album, p: Pressing) => homeOf(x.src) === homeOf(a.source) && x.id === a.id && x.pid === p.id;
 /** 只留展示需要的字段，曲目回到数据源再取 */
 export const item = (a: Album, p: Pressing): ShelfItem => ({ src: a.source, id: a.id, pid: p.id, title: a.title, artist: a.artist, coverUrl: p.coverUrl ?? a.coverUrl ?? a.spareUrl, spareUrl: a.spareUrl, palette: a.palette, plain: a.plain, pressing: { ...p, sides: [] }, at: Date.now() });
@@ -22,8 +23,10 @@ export function addRecent(a: Album, p: Pressing) { const n = item(a, p); write('
 // —— 把收藏带到别的设备、发给朋友：内容压缩后就写在链接里，不经过服务器 ——
 const STYLES: Record<VinylStyle, 1> = { black: 1, solid: 1, translucent: 1, clear: 1, marble: 1, splatter: 1, swirl: 1, half: 1, tri: 1, colorInColor: 1, smoke: 1, picture: 1, glow: 1, galaxy: 1, merge: 1, pinwheel: 1, burst: 1, quad: 1, sides: 1 };
 const SHAPES: Record<Shape, 1> = { heart: 1, star: 1, square: 1, triangle: 1, hexagon: 1, octagon: 1, nonagon: 1, decagon: 1, saw: 1, pumpkin: 1, egg: 1, flower: 1, cloud: 1, cross: 1 };
+/** 一条链接装得下几张 */
+export const inLink = (l: ShelfItem[]) => Math.min(l.length, MAX);
 /** 封面只从这几处取，别处的地址不收 */
-const PICS = /^https:\/\/(coverartarchive\.org|archive\.org|i\.discogs\.com|is\d-ssl\.mzstatic\.com)\//, HEX = /^#[0-9a-f]{3,8}$/i, MAX = 500;
+const PICS = /^https:\/\/(coverartarchive\.org|archive\.org|i\.discogs\.com|is\d-ssl\.mzstatic\.com)\//, HEX = /^#[0-9a-f]{3,8}$/i, /** 一条链接最多装这么多张 */ MAX = 500;
 const through = async (b: Uint8Array<ArrayBuffer>, t: CompressionStream | DecompressionStream) => { const r = new Blob([b]).stream().pipeThrough(t).getReader(), l: Uint8Array<ArrayBuffer>[] = []; let n = 0; for (;;) { const x = await r.read(); if (x.done) break; l.push(x.value as Uint8Array<ArrayBuffer>); if ((n += x.value.length) > 2e6) { void r.cancel(); throw new Error('too long'); } } return new Uint8Array(await new Blob(l).arrayBuffer()); };
 export async function packShelf(l: ShelfItem[]): Promise<string> {
   const rows = l.slice(0, MAX).map(x => { const p = x.pressing, k = p.look; return [SRC.indexOf(x.src), x.id, x.pid, x.title, x.artist, x.coverUrl ?? 0, x.palette ?? 0, x.plain ? 1 : 0, p.label, p.size, p.shape ?? 0, p.largeHole ? 1 : 0, ...(k.style === 'black' ? [] : [k.style, k.colors, k.opacity, k.text])]; });
@@ -44,4 +47,5 @@ export async function openShelf(s: string): Promise<ShelfItem[]> {
 }
 /** 收下别人发来的：已经有的不重复 */
 export const missing = (l: ShelfItem[]) => { const mine = readShelf('saved'); return l.filter((x, i) => ![...mine, ...l.slice(0, i)].some(y => homeOf(y.src) === homeOf(x.src) && y.id === x.id && y.pid === x.pid)); };
-export const takeAll = (l: ShelfItem[]) => write('saved', [...missing(l), ...readShelf('saved')]);
+/** 按收藏的时间排，新的在前；存不下就一张都不收，返回 false */
+export const takeAll = (l: ShelfItem[]) => write('saved', [...missing(l), ...readShelf('saved')].sort((a, b) => b.at - a.at));
