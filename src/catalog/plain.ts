@@ -11,7 +11,7 @@ export function plainAsk(q: string): string {
   for (let t = q.trim(); ;) { const u = t.replace(AHEAD, '').replace(SURE, '').replace(STUCK, '').trim(); if (!u || u === t || TIED.test(u)) return t; t = u; }
 }
 /** 版次、录音方式这类词，名字里也可能真有（The Beatles In Mono），照原样一张都没有时才略过；没有这种词就是空的 */
-const MAYBE = /\s+(?:mono|stereo|re-?issued?|re-?press(?:ed)?|remaster(?:ed)?|180\s*g(?:rams?)?|(?:first|1st|original|og) press(?:ing)?|records?|albums?|discography|songs?|唱片|歌曲|首版|头版|頭版|原版|再版|单声道|立体声)$/i;
+const MAYBE = /\s+(?:mono|stereo|re-?issued?|re-?press(?:ed)?|remaster(?:ed)?|180\s*g(?:rams?)?|(?:33|45|78)\s*(?:rpm|转|轉)|33\s*1\/3(?:\s*rpm)?|colou?red|limited(?: edition)?|picture disc|(?:red|blue|green|yellow|pink|purple|orange|gold|silver|white|clear|splatter|marbled?)|(?:first|1st|original|og) press(?:ing)?|records?|albums?|discography|songs?|唱片|歌曲|首版|头版|頭版|原版|再版|单声道|立体声)$/i;
 export function looseAsk(q: string): string {
   let t = plainAsk(q); for (; ;) { const u = plainAsk(t.replace(MAYBE, '')); if (u === t || !u || TIED.test(u)) break; t = u; } return t === plainAsk(q) ? '' : t;
 }

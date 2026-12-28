@@ -6,7 +6,7 @@ test('结尾说“要黑胶”的词略过，名字里的不动', () => {
   for (const q of ['vinyl', 'lp', '黑胶', 'music on vinyl', 'the lp', '滚石唱片', '无印良品 同名专辑', 'blackpink the album', 'blue note records', 'vinyl confessions', 'LP1', '1984', 'abbey road', '专辑', 'https://www.discogs.com/release/1-x']) expect(plainAsk(q)).toBe(q);
 });
 test('照原样没有时，再略过版次这类词', () => {
-  expect(looseAsk('bill evans mono')).toBe('bill evans'); expect(looseAsk('pink floyd animals 180g reissue')).toBe('pink floyd animals'); expect(looseAsk('nujabes 唱片')).toBe('nujabes'); expect(looseAsk('kendrick gnx album vinyl')).toBe('kendrick gnx'); expect(looseAsk('radiohead')).toBe(''); expect(looseAsk('mono')).toBe(''); expect(looseAsk('blackpink the album')).toBe(''); expect(looseAsk('radiohead lp')).toBe('');
+  expect(looseAsk('bill evans mono')).toBe('bill evans'); expect(looseAsk('pink floyd animals 180g reissue')).toBe('pink floyd animals'); expect(looseAsk('nujabes 唱片')).toBe('nujabes'); expect(looseAsk('kendrick gnx album vinyl')).toBe('kendrick gnx'); expect(looseAsk('eagles hotel california 45rpm')).toBe('eagles hotel california'); expect(looseAsk('frank ocean blonde red vinyl')).toBe('frank ocean blonde'); expect(looseAsk('radiohead')).toBe(''); expect(looseAsk('mono')).toBe(''); expect(looseAsk('blackpink the album')).toBe(''); expect(looseAsk('radiohead lp')).toBe('');
 });
 test('专辑名只打了首字母', () => {
   const l = [['Daft Punk', 'Discovery'], ['Daft Punk', 'Random Access Memories'], ['Kanye West', 'Late Registration'], ['Radiohead', 'In Rainbows (From The Basement)']].map(([artist, title]) => ({ a: { artist, title } }) as Entry);
