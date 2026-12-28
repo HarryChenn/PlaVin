@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { gunzip, gzip } from 'node:zlib';
 /** 数据放在本仓库的 data 分支。仓库改过名：在 Actions 里用眼下的名字，别处先试新名字再试旧的 */
-const HOMES = [...new Set([process.env.GITHUB_REPOSITORY, 'HarryChenn/Plavin', 'HarryChenn/Vinyl_Player_Simulator'])].filter(Boolean).map(r => `https://raw.githubusercontent.com/${r}/data/`);
+const HOMES = [...new Set([process.env.GITHUB_REPOSITORY, 'HarryChenn/PlaVin'])].filter(Boolean).map(r => `https://raw.githubusercontent.com/${r}/data/`);
 /** 切片里从第几列起是视频，和 tools/dump/pack.go 一致 */
 export const VIDEO = 16;
 const zip = promisify(gzip), unzip = promisify(gunzip);

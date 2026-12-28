@@ -4,7 +4,7 @@
 
 Play vinyl in your browser. Pick a record, pick a pressing, slide it out of its sleeve, put it on the turntable and drop the needle.
 
-**Try it: https://harrychenn.github.io/Vinyl_Player_Simulator/**
+**Try it: https://harrychenn.github.io/PlaVin/**
 
 ![A walnut turntable playing an orange marbled record](public/share.jpg)
 
@@ -121,6 +121,6 @@ It is built with TypeScript, React, Three.js and Vite, with no backend and no da
 - Record data comes from the monthly Discogs data release (CC0) and [MusicBrainz](https://musicbrainz.org/).
 - Covers load from Apple, the [Cover Art Archive](https://coverartarchive.org/) and Discogs when you open a page. Previews come from Apple, and full songs play in YouTube's own player. The repository contains no recordings and no real covers.
 - The turntables were modeled from scratch to the published dimensions of the real ones. The first four and the gramophone were checked against photos; the last three were built from written descriptions only, so some details may be off. The model names only say which one each is based on. Rega, Thorens, SME, Bang & Olufsen, Technics, Garrard, Linn, Pro-Ject, Victor and other trademarks belong to their owners, who have no connection with this project. Badges are set in open-source typefaces (Besley and Jost), without the makers' logo artwork. The audio equipment and rooms are original designs. The record in the pictures here is fictional.
-- Licenses for the fonts, libraries and pinyin data are in [licenses.txt](https://harrychenn.github.io/Vinyl_Player_Simulator/licenses.txt) on the site.
+- Licenses for the fonts, libraries and pinyin data are in [licenses.txt](https://harrychenn.github.io/PlaVin/licenses.txt) on the site.
 - This project is not affiliated with Discogs, MusicBrainz, Apple, YouTube or the Internet Archive.
 - The repository has no open-source license yet. If you want to use the code elsewhere, please open an issue and ask first.

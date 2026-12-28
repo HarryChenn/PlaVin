@@ -29,9 +29,9 @@
   - 没有封面图的歌手，圆头像里画一张小唱片，不再是被切断的字（`art.ts` 的 drawFace）
   - 打的是专辑名（rumours、love supreme、月之暗面），也先给出唱它的人；开头的 The、A 打不打都行；只署姓的 Karajan 和 Herbert von Karajan 只列一位；搜索结果写上年份，几张都叫 Greatest Hits 的分得开；精选从词头对起，搜 low 不再先出 Yellow Magic Orchestra
   - 筛空了就说是筛掉了，一点全部列出；看完一张退回来，形式和排序还在
-- [ ] 改名 PlaVin：页面、文档、包名都改好了，导航上标志旁边写着名字。分享卡片的网址和数据包的地址照仓库现在的名字自动写（`vite.config.ts` 的 SITE，`tools/get-find.mjs` 的 HOMES）。剩下：仓库名要用户在 GitHub 设置里改成 Plavin，改了以后网址变成 harrychenn.github.io/Plavin/，旧网址不会跳转，两份 README 和个人主页里的链接要跟着换
-- [x] 个人主页 README 里的图换成首页截图（封面是站内自己画的，不放有版权的），名字改成 PlaVin；网址等仓库改名后再换
-- [x] 分支：`main` 是线上的版本，改动走功能分支（见 `CLAUDE.md`）。默认分支要用户在 GitHub 设置里换成 `main`，还要让 github-pages 环境允许 `main` 发布
+- [x] 改名 PlaVin：页面、文档、包名、仓库名都改好了（用户 2026-12-28 改的仓库名），网址是 harrychenn.github.io/PlaVin/，旧网址不再能用。分享卡片的网址和数据包的地址照仓库现在的名字自动写（`vite.config.ts` 的 SITE，`tools/get-find.mjs` 的 HOMES）
+- [x] 个人主页 README 里的图换成首页截图（封面是站内自己画的，不放有版权的），名字改成 PlaVin；网址也换成新的了
+- [x] 分支：`main` 是线上的版本，也是默认分支，合并进去就发布；改动走功能分支（见 `CLAUDE.md`）
 
 目标：看起来不廉价，转到哪个角度都是完整的；操作更像真的，但不加繁琐步骤；对照 Discogs，唱片尽量都能找到。
 - [x] 房间：Blender 建模加烘焙光照（`tools/models/room.py`）。唱片柜当桌子、窗帘、地毯、单人椅、唱片墙、吊灯、落地灯、绿植、画。镜头不穿墙
@@ -255,7 +255,7 @@
 - [x] 读屏检查：axe 四个页面中英文都没有问题；唱机页每一步、播到哪首都会念出来，按回车能走完整个流程；按钮的读屏名字都含看得见的字，语音操控点得中（真读屏软件没试过）
 - [x] PWA 离线安装
 - [x] 正式服务 `npm start`（`server/`，静态文件 + 图片转发）
-- [x] 部署到公网：https://harrychenn.github.io/Vinyl_Player_Simulator/ （GitHub Pages，推送后自动测试、构建、更新；2026-12-25 上线，封面、3D 贴图、试听在真实网址上测过）
+- [x] 部署到公网：https://harrychenn.github.io/PlaVin/ （GitHub Pages，推送后自动测试、构建、更新；2026-12-25 上线，封面、3D 贴图、试听在真实网址上测过）
 
 ## 第二部分：唱机
 - [x] 唱机规格模型（`TurntableSpec`）驱动外形、惯性、抖晃、噪声、操作方式
