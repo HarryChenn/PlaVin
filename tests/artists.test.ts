@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alone, mates, others, otherName, penNames, singers } from '../src/catalog/artists';
+import { alone, backs, mates, others, otherName, penNames, singers } from '../src/catalog/artists';
 import type { Album } from '../src/catalog/types';
 import { aka } from '../src/catalog/words';
 
@@ -26,6 +26,7 @@ describe('搜索里的歌手', () => {
   });
   it('换了一种文字署名的认得出是同一个人', () => {
     const l = [al('周杰倫'), al('Jay Chou'), al('周杰倫'), al('周杰伦 (Jay Chou)'), al('周杰倫 / 費玉清')]; expect(otherName('Jay Chou', l)).toBe('周杰倫'); expect(otherName('周杰倫', l)).toBeUndefined(); expect(l.map(a => alone(a, 'Jay Chou = 周杰倫'))).toEqual([true, true, true, true, false]);
+    const m = [al('Akina'), al('中森明菜'), al('中森明菜'), al('中森明菜')]; expect(otherName('Akina', m)).toBeUndefined(); expect(otherName('Akina', m, 1)).toBe('中森明菜'); expect([backs('Akina Nakamori', 'Akina'), backs('Kitaro', 'Kitaro'), backs('Lee So Ra', 'Sora'), backs(undefined, 'Sora'), backs('Naomi Aoki', 'Naoko Aoki')]).toEqual([true, true, false, false, false]);
     expect(otherName('Air', [al('Air'), al('Gilberto'), al('Gilberto')])).toBeUndefined(); expect(otherName('Nujabes', [al('Nujabes'), al('澤野弘之')])).toBeUndefined();
   });
   it('名字拼法不同、只写缩写的还是他自己，同姓的别人不是', () => {
@@ -40,7 +41,7 @@ describe('搜索里的歌手', () => {
   });
   it('汉字名字里的空格不算；用过的艺名认得出', () => {
     expect(alone(al('久石 譲'), '久石譲')).toBe(true); expect(raws('久石让', [al('久石 譲'), al('久石譲')])).toEqual(['久石 譲']);
-    const l = [al('王菲'), al('王靖雯'), al('王靖雯'), al('梁朝偉'), al('王菲, 張學友')]; expect(penNames('王菲', l)).toEqual(['王靖雯']); expect(alone(l[1], '王菲 = 王靖雯')).toBe(true); expect(penNames('Faye Wong', l)).toEqual([]);
+    const l = [al('王菲'), al('王靖雯'), al('王靖雯'), al('梁朝偉'), al('梁朝偉'), al('王菲, 張學友')]; expect(penNames('王菲', l)).toEqual(['王靖雯']); expect(alone(l[1], '王菲 = 王靖雯')).toBe(true); expect(penNames('Faye Wong', l)).toEqual([]); expect(penNames('坂本龍一', [al('滝沢洋一'), al('滝沢洋一')])).toEqual([]); expect(penNames('荒井由実', [al('松任谷由実'), al('松任谷由実')])).toEqual(['松任谷由実']);
   });
   it('打的是专辑名，给唱这张的人；不相干的不给', () => {
     expect(raws('modal soul', [al('Nujabes', 'Modal Soul'), al('Various', 'Modal Soul Classics')])).toEqual(['Nujabes']);

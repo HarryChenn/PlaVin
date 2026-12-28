@@ -31,17 +31,19 @@ export function singers(q: string, list: Album[], max = 4): Artist[] {
   // 热门的在前：只打 miles，先出 Miles Davis，再出就叫 Miles 的那位
   return out.sort((a, b) => l.indexOf(a.top) - l.indexOf(b.top));
 }
-/** 按 Jay Chou 找来的唱片里，没署这个名字的多半都署“周杰倫”：是同一个人换了一种文字写。list 是索引认作他的那些。只有一张时靠不住，least 给 1 的要自己再反过来查一遍 */
+/** 按 Jay Chou 找来的唱片里，没署这个名字的多半都署“周杰倫”：是同一个人换了一种文字写。list 是索引认作他的那些。只有一张、名字只有一个词的（Sora 和 이소라 是两个人）靠不住，least 给 1 才给出来，要再反过来查一遍，用 backs 核对 */
 export function otherName(who: string, list: Album[], least = 2): string | undefined {
   if (aka(who).length > 1) return; const at = new Map<string, { raw: string; n: number }>(); let rest = 0;
   for (const a of list) { if (isBy(a, who)) continue; rest++; const l = names(a), k = l.length === 1 && east(l[0]) !== east(who) && fold(l[0]); if (!k) continue; const o = at.get(k); if (o) o.n++; else at.set(k, { raw: l[0], n: 1 }); }
-  const top = [...at.values()].sort((a, b) => b.n - a.n)[0]; return top && top.n >= least && top.n >= rest / 2 ? top.raw : undefined;
+  const top = [...at.values()].sort((a, b) => b.n - a.n)[0]; return top && top.n >= least && top.n >= rest / 2 && (least < 2 || east(who) || who.trim().includes(' ')) ? top.raw : undefined;
 }
+/** 按另一个名字反过来查，查到的 back 是不是又指回 who。Akina 查到中森明菜，中森明菜查到 Akina Nakamori，也算 */
+export const backs = (back: string | undefined, who: string) => !!back && (isBy({ artist: back } as Album, who) || forms(who).some(w => !w.includes(' ') && !east(w) && forms(back).some(f => f.split(' ').includes(w))));
 /** 艺名：王菲早年署“王靖雯”。索引认作他、不止一次出现的另一个汉字名字。只拿来归类，不拿去找唱片，同名的可能是别人 */
 export function penNames(who: string, list: Album[]): string[] {
-  const han = (s: string) => /^\p{Script=Han}{2,4}$/u.test(bare(s)); if (!aka(who).some(han)) return []; const at = new Map<string, { raw: string; n: number }>();
+  const han = (s: string) => /^\p{Script=Han}{2,5}$/u.test(bare(s)); if (!aka(who).some(han)) return []; const at = new Map<string, { raw: string; n: number }>();
   for (const a of list) { const l = names(a), x = l[0]; if (l.length !== 1 || !han(x) || isBy(a, who)) continue; const o = at.get(bare(x)); if (o) o.n++; else at.set(bare(x), { raw: x, n: 1 }); }
-  return [...at.values()].filter(x => x.n > 1).map(x => x.raw);
+  return [...at.values()].filter(x => x.n > 1 && /* 改名多半留着姓，或者留着两个字；别的常是别人的唱片里有他 */ forms(who).some(w => han(w) && (w[0] === bare(x.raw)[0] || [...bare(x.raw)].filter(c => w.includes(c)).length > 1))).map(x => x.raw);
 }
 /** 只差拼法或缩写：Riuichi Sakamoto、Gushima N.。姓要一样，别的词开头的字母要对得上，Janet Jackson 不是 Michael Jackson */
 const spelt = (x: string, who: string) => { const w = who.split(' '), l = x.split(' '); return w.length > 1 && l.some(y => y.length > 2 && w.includes(y)) && l.every(y => w.includes(y) || w.some(z => !l.includes(z) && z[0] === y[0])); };

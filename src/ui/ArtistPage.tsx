@@ -2,7 +2,7 @@ import { Shuffle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { searchOnline } from '../catalog';
 import { type Entry, isBy, keep, loadAll, state, useAll } from '../catalog/all';
-import { alone, type Artist, mates, otherName, others, penNames } from '../catalog/artists';
+import { alone, type Artist, backs, mates, otherName, others, penNames } from '../catalog/artists';
 import { deepBy, deepMeta, hotter, labelRows, styleRows, stylesOf } from '../catalog/deep';
 import { artistOf, titleOf } from '../catalog/named';
 import { styleName } from '../catalog/styles';
@@ -26,7 +26,7 @@ export function ArtistPage({ who }: { who: string }) {
     if (memo.full) return; const id = ++run.current, on = () => id === run.current; setBusy(true); setBad(undefined); void loadAll(deepMeta());
     void (async () => {
       const ids = new Set<string>(), once = (l: Entry[]) => keep(l).filter(e => !ids.has(e.a.id) && ids.add(e.a.id)); let rows: Entry[] = [], lost: unknown;
-      try { const l = await Promise.all(aka(who).map(x => deepBy(x, y => { if (on() && y.length > memo.deep.length) { learn(keep(y)); draw(); } }))); rows = once(l.flat().sort(hotter)); if (!on()) return; learn(rows); draw(); const alt = otherName(who, rows.map(e => e.a), 1); if (alt) { const more = await deepBy(alt); if (!on()) return; const back = memo.alt ? '' : otherName(alt, more.map(e => e.a)); if (memo.alt || back && isBy({ artist: back } as Album, who)) { memo.alt = alt; memo.deep = rows = [...rows, ...once(more)].sort(hotter); draw(); } } } catch (e) { lost = e; }
+      try { const l = await Promise.all(aka(who).map(x => deepBy(x, y => { if (on() && y.length > memo.deep.length) { learn(keep(y)); draw(); } }))); rows = once(l.flat().sort(hotter)); if (!on()) return; learn(rows); draw(); const alt = otherName(who, rows.map(e => e.a), 1); if (alt) { const more = await deepBy(alt); if (!on()) return; const back = memo.alt ? '' : otherName(alt, more.map(e => e.a)); if (memo.alt || backs(back, who)) { memo.alt = alt; memo.deep = rows = [...rows, ...once(more)].sort(hotter); draw(); } } } catch (e) { lost = e; }
       // 他没出过黑胶的专辑，到网上再找；顺便配上封面
       try { await searchOnline(aka(who)[0], l => { if (!on()) return false; memo.more = l.filter(a => isBy(a, me())); draw(); return true; }, rows); } catch (e) { if (!rows.length) lost ??= e; }
       if (!on()) return; memo.full = !lost; setBad(lost); setBusy(false);
