@@ -32,13 +32,13 @@ The keyboard works too:
 | 1–9 | Play that song on this side |
 | S | Start or stop the platter |
 | F | Flip the record |
-| / | Start a search on the home page |
+| / | Start a search |
 
 ## What's in it
 
 **Records.** You can search 4.39 million albums released on vinyl, in 8.6 million pressings, from the [monthly Discogs data release](https://data.discogs.com/). Search by artist, album, song title, label, style (City Pop, Shoegaze) or the catalog number on the sleeve (SHVL 804). Chinese artists can also be found by pinyin. You can put a label and an artist together (blue note coltrane), and add a year or decade to a genre, style or label (jazz 1959, city pop 80s, blue note 1960). Add “soundtrack” or “ost” to a film, series or game (blade runner ost) to see its soundtrack records first. Type the barcode from the back cover to go straight to the pressing you own, or on a phone tap the icon next to the search box and scan it with the camera; the picture never leaves the device (1.03 million pressings have a barcode on file). Pasting a Discogs link into the search box works too. Search for an artist and they show up at the top. Their page lists everything they released on vinyl, split into albums, singles & EPs and collaborations, sortable by year, with the people they worked with and similar artists below.
 
-**Pressings.** Each album lists its pressings with year, country, label, catalog number, size, speed, color and sleeve. Colored, clear, marbled, splattered, picture, shaped and holographic discs are drawn from those notes, and on records cut from the inside out the needle starts at the inner edge and moves outward. Where the data says nothing, the page tells you instead of guessing.
+**Pressings.** Each album lists its pressings with year, country, label, catalog number, size, speed, color and sleeve. When there are many, you can look one up by catalog number, year, country or color. Colored, clear, marbled, splattered, picture, shaped and holographic discs are drawn from those notes, and on records cut from the inside out the needle starts at the inner edge and moves outward. Where the data says nothing, the page tells you instead of guessing.
 
 **Sound.** Each song uses the first of these that is available:
 

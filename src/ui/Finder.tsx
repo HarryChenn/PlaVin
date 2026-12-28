@@ -34,6 +34,8 @@ export function Finder({ close, home }: { close: () => void; /** 是从首页点
   const box = useRef<HTMLDialogElement>(null), field = useRef<HTMLInputElement>(null), [q, setQ] = useState(''), text = plainAsk(q), [got, setGot] = useState<Found>(), [spots, setSpots] = useState<{ of: string; label?: string; style?: string }>({ of: '' });
   // 要在点下去的那一刻聚焦，手机才会弹出键盘
   useLayoutEffect(() => { const d = box.current!; if (!d.open) d.showModal(); field.current?.focus(); }, []); useEffect(ready, []); useKeyboard();
+  // 底下的页面不跟着滚。滚动条占地方的机器上把那一条留着，页面不左右挪
+  useLayoutEffect(() => { const e = document.documentElement, wide = innerWidth > e.clientWidth; e.style.overflow = 'hidden'; if (wide) e.style.scrollbarGutter = 'stable'; return () => { e.style.overflow = e.style.scrollbarGutter = ''; }; }, []);
   // 手机上划回上一页：弹出来的也收掉
   useEffect(() => { addEventListener('hashchange', close); return () => removeEventListener('hashchange', close); }, []);
   useEffect(() => {
@@ -44,7 +46,7 @@ export function Finder({ close, home }: { close: () => void; /** 是从首页点
   // 接着往下打时，上一次搜到的先留着，免得一闪一闪
   const hit = text ? got : undefined, songs = hit?.songs.slice(0, 3) ?? [], /** 只有歌名对上：那些唱片就是这几首歌所在的，不重复列 */ tuned = !!hit && songs.length > 0 && hit.list.every(a => hit.songs.some(x => x.a.id === a.id)), list = hit && !tuned ? hit.list : [], era = text ? eraIn(text) : '', genre = useMemo(() => text ? kindsIn(text)[0] : undefined, [text]), at = spots.of === text ? spots : undefined;
   const stars = useMemo(() => hit && genre === undefined && !hit.nos.length ? (l => l.length ? l : voices(hit.of, hit.songs))(singers(hit.guess && hit.fix ? hit.fix.to : hit.of, hit.list)).slice(0, 2) : [], [hit, genre]), no = new Map(hit?.nos.map(x => [x.e.a.id, x])), none = !list.length && !songs.length && !stars.length, said = text ? saidOf(text, hit, none) : '';
-  const shut = () => box.current?.close(), /** y：回到首页时停在哪 */ leave = (y = home ? scrollY : 0) => { if (text) remember(text); place.y = y; place.song = place.label = ''; shut(); };
+  const shut = () => box.current?.close(), /** y：回到首页时停在哪；从别的页面点开的，不动它原来记的 */ leave = (y = home ? scrollY : place.y) => { if (text) remember(text); place.y = y; place.song = place.label = ''; shut(); };
   const go = () => { if (!q.trim()) return; const to = toHash({ tab: 'all', q, dec: '', kind: '' }); leave(0); location.hash = to; }, rows = () => [...box.current!.querySelectorAll<HTMLElement>('.found a, .found li > button:first-child')];
   return <dialog ref={box} className="finder" aria-label={L('搜索', 'Search')} onClose={e => { if (e.target === e.currentTarget) close(); }} onClick={e => { if (e.target === e.currentTarget) shut(); }}
     onKeyDown={e => {
