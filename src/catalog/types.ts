@@ -118,6 +118,13 @@ export interface Pressing {
   shots?: Shot[];
   /** 照片只拍了标芯，没有封套：装在纸袋里 */
   bare?: boolean;
+  /** 每一面真标芯的照片，认得准的才有 */
+  labels?: (string | undefined)[];
+  /** 真的厂牌纸袋的照片，正面和背面（没有背面的两面一样）。照片中间就是露出标芯的圆孔 */
+  bagUrl?: string;
+  bagBack?: string;
+  /** 备注里写明了有图片封套 */
+  pictured?: true;
   /** 描述里没有写明、由程序补上的字段 */
   assumed?: string[];
 }

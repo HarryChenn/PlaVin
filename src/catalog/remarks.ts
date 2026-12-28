@@ -35,6 +35,8 @@ export function remarksOf(notes = ''): Remarks {
   if (obi === 1 || obi === 2) r.obi = obi === 2; if (flat) delete r.fold; if (r.fold) delete r.bag; return r;
 }
 /** “Generic MCA sleeve”是厂牌的，“plain white sleeve”是素的 */
+/** 备注里写明这一版有图片封套 */
+export const picturedIn = (notes = '') => sentences(notes).some(x => { const s = x.replace(/^.*\bbut /i, ''); return /\b(picture|pic) (sleeve|cover)s?\b/i.test(s) && !ELSEWHERE.test(s) && !NOT.test(s); });
 function bagOf(m: RegExpExecArray): Bag {
   const mid = m[3].trim(), hue = (new RegExp(`\\b(${HUE})\\b`, 'i').exec(mid)?.[1] ?? m[1])?.toLowerCase().replace('gray', 'grey'), rest = mid.replace(new RegExp(`\\b(${HUE}|cardboard|paper|die[- ]?cut|disco|center|centre|hole|cd|lp|single)\\b`, 'gi'), '').trim();
   const kind = /company|stock|house/i.test(m[0]) || /[A-Z]/.test(rest) ? 'house' : /^die/i.test(m[2]) && !hue && !/plain|generic/i.test(mid) ? undefined : 'plain'; return { ...(kind ? { kind } : {}), ...(hue ? { hue } : {}), ...(/die[- ]?cut|\bcent(?:er|re)[- ]?holed?\b/i.test(m.input) ? { cut: true as const } : {}) };

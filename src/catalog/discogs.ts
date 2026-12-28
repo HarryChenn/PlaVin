@@ -4,7 +4,7 @@ import { centreOf } from './hole';
 import { discsIn } from './edition';
 import { guessSpeed, unsaid } from './speed';
 import type { Album, DiscSize, Plate, Pressing, Rpm, Side } from './types';
-import { obiIn, paced, type Remarks, remarksOf, sentences, turned } from './remarks';
+import { obiIn, paced, picturedIn, type Remarks, remarksOf, sentences, turned } from './remarks';
 import { getJson } from './musicbrainz';
 import { fold, genreName } from './all';
 import { splitSides } from './guess';
@@ -241,6 +241,6 @@ export function fitSides(sides: Side[], p: Pick<Pressing, 'size' | 'plates' | 'i
 function detail(b: Base, r: Release, p?: Pressing): Pressing {
   const f = r.formats?.filter(x => x.name === 'Vinyl') ?? []; if (f.length === 1) { const q = +f[0].qty, n = discsIn(q, [f[0].text, ...f[0].descriptions ?? []].join(','), r.tracklist.filter(t => t.type_ === 'track').map(t => t.position)); if (n !== q) r = { ...r, formats: r.formats!.map(x => x === f[0] ? { ...x, qty: String(n) } : x) }; }
   const { full, text, qty, discs, plates, parts } = readFormats(r.formats ?? []), x = full || !p ? crate(fromFormat(b, full, text, discs, plates), qty, parts) : p, say = remarksOf(r.notes), sides = fitSides(discogsSides(r.tracklist, qty), x), y = spun(wrapped(noted(paceOf(x, sides), r.notes), say), sides, say);
-  const out: Pressing = { ...sure(y.p), holo: findHolo(x, y.sides, r.notes), notes: withQty(qty, x.notes), sides: y.sides, title: r.title, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, shots: r.images?.flatMap(i => picOf(i.uri) && i.width > 0 && i.height > 0 ? [{ u: i.uri, t: i.uri150 || i.uri, w: i.width, h: i.height }] : []) }; return { ...out, ...facesOf(out) };
+  const out: Pressing = { ...sure(y.p), holo: findHolo(x, y.sides, r.notes), notes: withQty(qty, x.notes), sides: y.sides, title: r.title, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, shots: r.images?.flatMap(i => picOf(i.uri) && i.width > 0 && i.height > 0 ? [{ u: i.uri, t: i.uri150 || i.uri, w: i.width, h: i.height }] : []), pictured: picturedIn(r.notes) || undefined }; return { ...out, ...facesOf(out) };
 }
 export const fillDiscogs = async (p: Pressing): Promise<Pressing> => p.sides.length ? p : detail(p, await get<Release>(`/releases/${p.id}`), p);

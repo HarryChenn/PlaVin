@@ -29,7 +29,7 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
   if (p.packaging === 'box') return buildBox(a, p, fibre(), cover, back);
   const raw = house || p.packaging === 'paper', root = new THREE.Group(), w = raw ? bagSize(p).w : dimsOf(p).far * 2 + 0.13, h = w / 2, T = raw ? 0.006 : 0.01, /** 碟越多越厚 */ gap = Math.max(0.021, thickOf(p) + 0.009) + LEAF / 2 * (bagsOf(p.sides.length) - 1), die = raw && (house || a.plain) ? bagSize(p).r : 0;
   const obi = !raw && obiOf(p), tex = (draw: (g: CanvasRenderingContext2D) => void) => { const [c, g] = canvas(1400); draw(g); return canvasTex(c); };
-  const front = tex(g => house ? drawHouse(g, 1400, a, p, die / w) : cover ? g.drawImage(cover, 0, 0, 1400, 1400) : drawCover(g, 1400, a, false, obi ? OBI / w * 1000 : 0));
+  const front = tex(g => house ? (drawHouse(g, 1400, a, p, die / w), /* 贴真纸袋的照片时，折边露出来的是素纸 */ p.bagUrl && (g.strokeStyle = '#cdc3ae', g.lineWidth = 26, g.strokeRect(0, 0, 1400, 1400))) : cover ? g.drawImage(cover, 0, 0, 1400, 1400) : drawCover(g, 1400, a, false, obi ? OBI / w * 1000 : 0));
   const rear = house ? front : tex(g => back ? g.drawImage(back, 0, 0, 1400, 1400) : drawBack(g, 1400, a, p, cover, obi ? OBI * 0.7 / w * 1000 : 0));
   const skin = (map: THREE.Texture) => raw ? paper({ map, roughness: 0.88, bumpMap: fibre(), bumpScale: 2 }) : new THREE.MeshPhysicalMaterial({ map, roughness: 0.55, bumpMap: fibre(), bumpScale: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.32, specularIntensity: 0.7 });
   const bare = paper({ color: raw ? '#b99b6b' : '#dcd6c8', roughness: 0.95, bumpMap: fibre(), bumpScale: 2 }), rim = rimOf(w, [0.012, 0.012, 0.008, 0.008]);
@@ -66,7 +66,7 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
     e.position.x = -h + L / 2; b.rotation.y = Math.PI; for (const o of [f, b, e]) o.castShadow = o.receiveShadow = true; lid.add(f); root.add(b, e);
   }
   // 正面、背面各是哪一片：贴不进来的封面从这里挖空露出来
-  const bareSkin = () => pierce(new THREE.MeshPhysicalMaterial({ roughness: 0.55, bumpMap: fibre(), bumpScale: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.32, specularIntensity: 0.7 }), true), side = (g: THREE.Group, z: number): Side => ({ mesh: g.userData.face as THREE.Mesh, w, at: new THREE.Matrix4().makeTranslation(0, 0, z), skin: bareSkin });
+  const bareSkin = () => raw ? pierce(paper({ roughness: 0.88, bumpMap: fibre(), bumpScale: 2 })) : pierce(new THREE.MeshPhysicalMaterial({ roughness: 0.55, bumpMap: fibre(), bumpScale: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.32, specularIntensity: 0.7 }), true), side = (g: THREE.Group, z: number): Side => ({ mesh: g.userData.face as THREE.Mesh, w, at: new THREE.Matrix4().makeTranslation(0, 0, z), skin: bareSkin, /* 比真开的孔小一点，边上露出来的是唱片，不是照片里的 */ gap: die ? (die - 0.025) / w : undefined });
   root.userData = { w, die, flap, depth: depth + (flap ? 0.07 : 0.04), front: side(lead, flap ? 0.004 : gap + T / 2 + 0.011), rear: side(hind, gap + T / 2 + 0.011) }; return root;
 }
 

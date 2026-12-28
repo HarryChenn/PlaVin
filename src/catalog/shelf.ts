@@ -25,7 +25,7 @@ export const item = (a: Album, p: Pressing): ShelfItem => ({ src: a.source, id: 
 export const isSaved = (a: Album, p: Pressing) => readShelf('saved').some(x => same(x, a, p));
 export function toggleSaved(a: Album, p: Pressing): boolean { const l = readShelf('saved'), rest = l.filter(x => !same(x, a, p)), add = rest.length === l.length; write('saved', add ? [item(a, p), ...rest] : rest); return add; }
 /** 收藏里已经有这一版的，换上新读到的资料（封面可能换过）。真有变化才返回 true */
-export function renew(a: Album, p: Pressing): boolean { const l = readShelf('saved'), i = l.findIndex(x => same(x, a, p)); if (i < 0) return false; const n = { ...item(a, p), at: l[i].at }; return n.coverUrl !== l[i].coverUrl || !n.pressing.bare !== !l[i].pressing.bare ? write('saved', l.map((x, j) => j === i ? n : x)) : false; }
+export function renew(a: Album, p: Pressing): boolean { const l = readShelf('saved'), i = l.findIndex(x => same(x, a, p)); if (i < 0) return false; const n = { ...item(a, p), at: l[i].at }; return n.coverUrl !== l[i].coverUrl || !n.pressing.bare !== !l[i].pressing.bare || n.pressing.bagUrl !== l[i].pressing.bagUrl ? write('saved', l.map((x, j) => j === i ? n : x)) : false; }
 export function addRecent(a: Album, p: Pressing) { const n = item(a, p); write('recent', [n, ...readShelf('recent').filter(x => !sameAlbum(x, n))].slice(0, 24)); }
 
 // —— 把收藏带到别的设备、发给朋友：内容压缩后就写在链接里，不经过服务器 ——

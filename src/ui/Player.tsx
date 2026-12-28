@@ -137,10 +137,12 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
   useMedia(st, a, p, track ?? (s?.offer?.over || onDeck && s && !s.atRest ? side?.tracks[s.aim] : undefined), !!track, s);
   // 视角菜单：点一下画面就收起来
   useEffect(() => { const el = host.current; if (panel !== 'views' || !el) return; const f = () => setPanel(''); el.addEventListener('pointerdown', f); return () => el.removeEventListener('pointerdown', f); }, [panel]);
-  const view = s?.view ?? 'auto', /** 封套还在手里，又有照片可挑 */ faced = ready && T < 0.05 && !s?.auto && !!p?.shots?.length, toggle = (k: 'tracks' | 'table' | 'crate' | 'views' | 'faces') => setPanel(panel === k ? '' : k);
-  useEffect(() => { if (!faced) setPanel(v => v === 'faces' ? '' : v); }, [faced]);
+  const view = s?.view ?? 'auto', /** 封套还在手里，又有照片可挑 */ photo = ready && !s?.auto && !!p?.shots?.length, faced = photo && T < 0.05, /** 唱片拿出来了：换的是标芯。画胶没有标芯 */ tagged = photo && T >= 0.05 && !!side && p?.look.style !== 'picture', toggle = (k: 'tracks' | 'table' | 'crate' | 'views' | 'faces') => setPanel(panel === k ? '' : k);
+  useEffect(() => { setPanel(v => v === 'faces' ? '' : v); }, [faced, tagged]);
+  // 有实拍照片，标芯却是画的：头一回说一声能换
+  useEffect(() => { if (!st || !p || !tagged || T < 1 || panel || p.labels || (p.shots?.length ?? 0) < 3) return; try { if (localStorage.getItem('vinyl-tagged')) return; localStorage.setItem('vinyl-tagged', '1'); } catch { return; } st.say(L('这一版有实拍照片。点右上角的图片，可以把真标芯贴上去', 'This pressing has photos. Use the photos button above to put the real label on'), 6); }, [st, p, tagged, T >= 1, panel]);
   // 翻到背面，看到的是画出来的：说一声哪里能换
-  const hinted = useRef(false); useEffect(() => { if (!st || !s?.rear || !faced || panel || hinted.current || !p || p.backUrl || p.bare) return; hinted.current = true; st.say(L('照片里认不准哪张是封底，这面是照资料画的。点右上角的图片可以自己挑', 'No photo is clearly the back cover, so this side is drawn from the listing. Pick one with the photos button above'), 6); }, [st, s?.rear, faced, panel, p]);
+  const hinted = useRef(false); useEffect(() => { if (!st || !s?.rear || !faced || panel || hinted.current || !p || p.backUrl || p.bare || p.bagUrl) return; hinted.current = true; st.say(L('照片里认不准哪张是封底，这面是照资料画的。点右上角的图片可以自己挑', 'No photo is clearly the back cover, so this side is drawn from the listing. Pick one with the photos button above'), 6); }, [st, s?.rear, faced, panel, p]);
   // 画面上看得到的进展，念给用读屏的人
   const at = Math.floor(T + 0.001), up = side && L(`${side.name} 面`, `side ${side.name}`), say = !ready || !s ? '' : track ? L(`正在播放 ${side!.name}${s.spot.track + 1} ${songOf(track.title)}`, `Playing ${side!.name}${s.spot.track + 1}, ${songOf(track.title)}`) : onDeck ? L(`唱片在唱盘上，${up}朝上${s.motor ? '，唱盘在转' : ''}`, `The record is on the platter, ${up} up${s.motor ? ', spinning' : ''}`) : at === 2 ? L(`唱片拿出来了，${up}朝前`, `The record is out, ${up} facing you`) : at === 1 ? L('内袋拿出来了', 'The inner sleeve is out') : L('封套拿在手里', 'You are holding the sleeve');
   return <div role="main" className={['player', s?.dark && 'dark', panel && 'open', tubed && 'tubed', s?.staged && 'staged'].filter(Boolean).join(' ')} data-t={T.toFixed(2)} data-zone={s?.spot.zone} {...drop}><div className="gl" ref={host} />
@@ -149,7 +151,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
     <header role="group" aria-label={L('唱机页工具', 'Player tools')} className="top"><a className="ic" href={`#/album/${src}/${encodeURIComponent(id)}/${encodeURIComponent(p && a?.id === id ? p.id : pid)}`} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); leave(e.currentTarget.hash); }} aria-label={L('返回', 'Back')} title={L('返回', 'Back')}><ChevronLeft /></a>
       <div className="cluster">
         {s?.glow && <IconBtn label={L('开关灯', 'Lights')} on={s.dark} onClick={() => st!.toggleDark()}><Lightbulb /></IconBtn>}
-        {faced && <IconBtn label={L('封套的照片', 'Sleeve photos')} on={panel === 'faces'} onClick={() => toggle('faces')}><Images /></IconBtn>}
+        {(faced || tagged) && <IconBtn label={faced ? L('封套的照片', 'Sleeve photos') : L('标芯的照片', 'Label photos')} on={panel === 'faces'} onClick={() => toggle('faces')}><Images /></IconBtn>}
         <IconBtn label={L('换视角', 'Change view')} on={panel === 'views'} onClick={() => toggle('views')}><SwitchCamera /></IconBtn>
         <IconBtn label={L('换唱片', 'Records')} on={panel === 'crate'} onClick={() => toggle('crate')}><Library /></IconBtn>
         <IconBtn label={L('场景', 'Scene')} on={panel === 'table'} onClick={() => toggle('table')}><Armchair /></IconBtn>
@@ -157,7 +159,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
       </div></header>
     {err && <div className="sheet" role="alert"><p>{err}</p>{st && <button onClick={() => setAgain(n => n + 1)}><RotateCw />{L('再试一次', 'Try again')}</button>}</div>}
     {panel === 'views' && st && ready && <aside ref={box} className="panel views" aria-label={L('视角', 'View')}><ul>{VIEWS.map(([v, zh, en]) => <li key={v}><button aria-pressed={view === v} onClick={() => { st.setView(v); setPanel(''); }}><Glimpse st={st} v={v} />{L(zh, en)}</button></li>)}</ul></aside>}
-    {panel === 'faces' && faced && a && p && s && <Faces boxRef={box} a={p.title ? { ...a, title: p.title } : a} p={p} rear={s.rear} turn={r => st!.showFace(r)} mended={() => { st!.reface(); addRecent(a, p); renew(a, p); setKept(n => n + 1); }} trimmed={() => st!.recut()} close={() => setPanel('')} />}
+    {panel === 'faces' && (faced || tagged) && a && p && s && <Faces tag={faced ? undefined : s.sideIndex} boxRef={box} a={p.title ? { ...a, title: p.title } : a} p={p} rear={s.rear} turn={r => st!.showFace(r)} mended={() => { if (faced) st!.reface(); st!.relabel(); addRecent(a, p); renew(a, p); setKept(n => n + 1); }} trimmed={() => st!.recut()} close={() => setPanel('')} />}
     {panel === 'crate' && <aside ref={box} className={typing ? 'panel tall' : 'panel'} aria-label={L('换唱片', 'Records')}>
       <div className="head"><h2>{L('换一张', 'Pick another')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
       <Crate now={`${src}/${id}`} a={a} label={p?.label.split(', ')[0]} go={() => setPanel('')} seeking={setTyping} />
