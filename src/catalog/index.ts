@@ -24,11 +24,23 @@ export async function searchOnline(q: string, put: (l: Album[]) => boolean, know
   if (discogsToken.get()) return void await searchDiscogs(q, l => put(adopted(l))); let fill: ((l: Album[]) => void) | undefined, asked = false, last: Album[] = [];
   await searchMusicBrainz(q, (l, who, names) => { last = adopted(l); fill?.(last); if (who && !asked) { asked = true; const home = /^[A-W][A-Z]$/.test(who.country ?? '') ? who.country!.toLowerCase() : 'us'; void artistCovers(who.name, names ?? [], [...new Set([home, 'us'])]).then(f => { fill = f; f(last); put([...last]); }, () => {}); } return put(last); }, whole);
 }
+/** 同一个人的几种拼法：Tats、Tatsu、Tatsuro Yamashita。姓一样，名字一个是另一个的开头 */
+export const kin = (x: string, y: string) => { const [a, b] = [fold(x).split(' '), fold(y).split(' ')], [s, l] = a[0].length < b[0].length ? [a[0], b[0]] : [b[0], a[0]]; return a.length === 2 && b.length === 2 && a[1] === b[1] && s.length > 2 && s !== l && l.startsWith(s); };
+/** 问到过封面的艺人 */
+const met = new Map<string, { who: string; names: string[]; stores: string[] }>();
 /** 排在前面还没有备用封面的，按艺人归到一起去 Apple 问，一次搜索最多问三位；补上了返回 true */
 export async function spareCovers(l: Album[]): Promise<boolean> {
   const by = new Map<string, Album[]>(); for (const a of l) if (!a.spareUrl && a.source !== 'picks' && a.source !== 'archive' && !/^(various|群星)/i.test(a.artist)) { const k = tongues(a.artist)[0].split(/ \+ | feat(?:\.|uring)? | & |, /i)[0]; by.set(k, [...by.get(k) ?? [], a]); }
   const top = [...by].sort((x, y) => y[1].length - x[1].length).slice(0, 3); let got = false;
-  await Promise.all(top.map(async ([who, as]) => { const names = [who, ...tongues(as[0].artist)].map(fold).filter(Boolean); (await artistCovers(who, names, storesOf(as)))(as); if (as.some(a => !a.spareUrl)) (await artistCovers(who, names, storesOf(as), true))(as); got ||= as.some(a => a.spareUrl); }));
+  const lack = (as: Album[]) => as.some(a => !a.spareUrl), jobs = new Map<string, Promise<void>>();
+  const one = async (who: string, as: Album[]) => {
+    // 换一种拼法已经问过、正在问的，先用那边的答案，还缺的再按这个名字问
+    const long = top.map(x => x[0]).filter(x => x.length > who.length && kin(x, who)).sort((x, y) => y.length - x.length)[0]; if (long) await job(long)?.catch(() => {});
+    for (const m of met.values()) if (kin(m.who, who) && lack(as)) for (const full of [false, true]) (await artistCovers(m.who, m.names, m.stores, full))(as);
+    // 刚被说问得太勤，就别接着再问一遍，等下一轮
+    const t = performance.now(), names = [who, ...tongues(as[0].artist)].map(fold).filter(Boolean), stores = storesOf(as); for (const full of [false, true]) if (lack(as) && limited < t) (await artistCovers(who, names, stores, full))(as); if (limited < t) met.set(fold(who), { who, names, stores }); got ||= as.some(a => a.spareUrl);
+  }, job = (who: string): Promise<void> | undefined => { const as = by.get(who); let p = jobs.get(who); if (!p && as) jobs.set(who, p = one(who, as)); return p; };
+  await Promise.all(top.map(([who]) => job(who)));
   return got;
 }
 /** 列表里看得见、又没有封面的，排着队慢慢问：Apple 一分钟只让问二十来次，还要给试听留着。返回的函数用来退出排队 */
