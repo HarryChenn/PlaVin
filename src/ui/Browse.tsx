@@ -113,7 +113,8 @@ export function Browse({ at }: { /** 地址切开的各段 */ at: string[] }) {
     {all.bad && tab !== 'picks' && !aged && <p className="note bad" role="alert">{L('目录没有取到。', 'The catalog did not load.')}<button className="text" onClick={() => all.part ? loadMore() : void loadAll(deepMeta())}>{L('再试一次', 'Try again')}</button></p>}
     {text && net === 'busy' && <p className="note" role="status">{linkOf(text) ? L('正在找这一张…', 'Finding this release…') : L(`正在 ${tok ? 'Discogs' : 'MusicBrainz'} 里找更多…`, `Searching ${tok ? 'Discogs' : 'MusicBrainz'} for more…`)}</p>}
     {text && net && net !== 'busy' && <p className="note bad" role="alert">{net}<button className="text" onClick={() => void online()}>{L('再试一次', 'Try again')}</button></p>}
-    {text && !net && !list.length && <p className="note">{noBarcode(text) || L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.')}</p>}
+    {text && !list.length && order.length > 0 && <p className="note">{L(`搜到的 ${order.length} 张都被筛掉了。`, `The filters hide all ${order.length} records found.`)}<button className="text" onClick={() => { setForm(''); setDec(''); setN(STEP); }}>{L('全部列出', 'Show them')}</button></p>}
+    {text && !net && !order.length && <p className="note">{noBarcode(text) || L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.')}</p>}
     {n >= list.length && !waiting && !aged && <div className="fine foot"><p>{L('唱片资料来自 Discogs 每月公开的数据，按收藏人数排列；流派里，只属于这一类的往前排。封面来自 Cover Art Archive 和 Apple Music，30 秒试听来自 Apple Music，整首由 YouTube 播放。', 'Record data comes from the monthly Discogs data release, sorted by how many members own each album; within a genre, albums filed only under that genre come first. Covers from Cover Art Archive and Apple Music; 30-second previews from Apple Music; full songs from YouTube.')}</p><Token onChange={() => setTok(!!discogsToken.get())} /></div>}
   </main>;
 }
