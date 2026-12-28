@@ -123,6 +123,8 @@ export interface Pressing {
   /** 真的厂牌纸袋的照片，正面和背面（没有背面的两面一样）。照片中间就是露出标芯的圆孔 */
   bagUrl?: string;
   bagBack?: string;
+  /** 别处（Cover Art Archive）写明是这一版封底的图，见 back.ts */
+  knownBack?: string;
   /** 折门封套打开以后里面的照片，一张横跨左右两面 */
   gateUrl?: string;
   /** 备注里写明了有图片封套 */

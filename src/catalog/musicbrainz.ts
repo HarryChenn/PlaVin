@@ -5,7 +5,8 @@ import { caa, fold } from './all';
 import { standard } from './guess';
 import { tongues } from './words';
 
-const API = 'https://musicbrainz.org/ws/2', CAA = 'https://coverartarchive.org';
+export const MB = 'https://musicbrainz.org/ws/2';
+const API = MB, CAA = 'https://coverartarchive.org';
 /** 每家数据库排一条队，每秒不超过一次请求；MusicBrainz 忙的时候会随机回 502、503，隔一秒多再问就好。
  *  这种回答不带跨域标记，浏览器里看到的是“网络错误”，所以出错也要再问 */
 const queues = new Map<string, Promise<unknown>>();
