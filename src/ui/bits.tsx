@@ -12,6 +12,7 @@ import { queueCover, spareCover, wants } from '../catalog';
 import { discogsToken, dress } from '../catalog/discogs';
 import { note, patience } from '../pics';
 import { pending, quickCover } from '../catalog/quick';
+import { dropArt } from '../catalog/arts';
 
 /** 首页滚到了哪里：从专辑页退回来还在原处，点左上角的标志才回到顶上 */
 export const place = { y: 0, /** 上次在找什么：放大镜回到那里，标志回到干净的首页 */ find: '#/', /** 从歌曲点进专辑页的：是哪首 */ song: '', /** 从厂牌点进专辑页的：先看这一家出的那版 */ label: '', /** 在专辑页点了哪首：进唱机页后就放它 */ cue: undefined as { pid: string; side: number; track: number } | undefined };
@@ -45,7 +46,7 @@ function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
   }, [src, got, slow, a, size]);
   useEffect(() => { const c = ref.current; if (!c) return; const go = () => void paint(c, size, a, p, round); go(); void loadArtFont(a.title + a.artist + (p?.label ?? '')).then(go); }, [a, size, src, p]);
   if (hold) return <div className="cover" role="img" aria-label={alt} />;
-  return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => setBad(l => [...l, src])} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
+  return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => { dropArt(src); setBad(l => [...l, src]); }} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
 }
 export function DiscIcon({ p, a, size = 56, pair }: { p: Pressing; a: Album; size?: number; pair?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), look = p.look, pic = [look, ...p.looks ?? []].some(l => l.style === 'picture'), [face, setFace] = useState<HTMLImageElement>();

@@ -7,6 +7,7 @@ import { loadIds } from './quick';
 import { adopt, type Entry, fold, loadAll, peekRow, state } from './all';
 import { deepAlbum, deepRow } from './deep';
 import { albumFromApple, artistCovers, limited, storesOf } from './apple';
+import { artOf, keepArt } from './arts';
 import { blank, splitSides } from './guess';
 import { fillOld, oldRecords } from './old';
 import { readShelf } from './shelf';
@@ -30,15 +31,16 @@ export const kin = (x: string, y: string) => { const [a, b] = [fold(x).split(' '
 const met = new Map<string, { who: string; names: string[]; stores: string[] }>();
 /** 排在前面还没有备用封面的，按艺人归到一起去 Apple 问，一次搜索最多问三位；补上了返回 true */
 export async function spareCovers(l: Album[]): Promise<boolean> {
+  let got = false; for (const a of l) if (!a.spareUrl) { a.spareUrl = artOf('s' + a.id); got ||= !!a.spareUrl; }
   const by = new Map<string, Album[]>(); for (const a of l) if (!a.spareUrl && a.source !== 'picks' && a.source !== 'archive' && !/^(various|群星)/i.test(a.artist)) { const k = tongues(a.artist)[0].split(/ \+ | feat(?:\.|uring)? | & |, /i)[0]; by.set(k, [...by.get(k) ?? [], a]); }
-  const top = [...by].sort((x, y) => y[1].length - x[1].length).slice(0, 3); let got = false;
+  const top = [...by].sort((x, y) => y[1].length - x[1].length).slice(0, 3);
   const lack = (as: Album[]) => as.some(a => !a.spareUrl), jobs = new Map<string, Promise<void>>();
   const one = async (who: string, as: Album[]) => {
     // 换一种拼法已经问过、正在问的，先用那边的答案，还缺的再按这个名字问
     const long = top.map(x => x[0]).filter(x => x.length > who.length && kin(x, who)).sort((x, y) => y.length - x.length)[0]; if (long) await job(long)?.catch(() => {});
     for (const m of met.values()) if (kin(m.who, who) && lack(as)) for (const full of [false, true]) (await artistCovers(m.who, m.names, m.stores, full))(as);
     // 刚被说问得太勤，就别接着再问一遍，等下一轮
-    const t = performance.now(), names = [who, ...tongues(as[0].artist)].map(fold).filter(Boolean), stores = storesOf(as); for (const full of [false, true]) if (lack(as) && limited < t) (await artistCovers(who, names, stores, full))(as); if (limited < t) met.set(fold(who), { who, names, stores }); got ||= as.some(a => a.spareUrl);
+    const t = performance.now(), names = [who, ...tongues(as[0].artist)].map(fold).filter(Boolean), stores = storesOf(as); for (const full of [false, true]) if (lack(as) && limited < t) (await artistCovers(who, names, stores, full))(as); if (limited < t) met.set(fold(who), { who, names, stores }); for (const a of as) if (a.spareUrl) { got = true; keepArt('s' + a.id, a.spareUrl); }
   }, job = (who: string): Promise<void> | undefined => { const as = by.get(who); let p = jobs.get(who); if (!p && as) jobs.set(who, p = one(who, as)); return p; };
   await Promise.all(top.map(([who]) => job(who)));
   return got;
@@ -48,7 +50,7 @@ const queue = new Map<Album, () => void>(), mild = new WeakSet<Album>(), /** 已
 /** 连着 Discogs、手上只有封面库那张（常常没有，或者很慢）的，先去问 Discogs */
 export const wants = (a: Album) => !!discogsToken.get() && a.source === 'discogs' && !askedPic(a.id) && (!a.coverUrl || a.coverUrl.startsWith('https://coverartarchive.org/')) && performance.now() > shut;
 /** light：只问 Discogs，它没有就算了，先用手上那张 */
-export function queueCover(a: Album, done: () => void, light = false): () => void { queue.set(a, done); if (light) mild.add(a); else mild.delete(a); void ask(); return () => { queue.delete(a); }; }
+export function queueCover(a: Album, done: () => void, light = false): () => void { /* 上次问到过的，不用排队 */ if (!light && (a.spareUrl ??= artOf('s' + a.id))) { done(); return () => {}; } queue.set(a, done); if (light) mild.add(a); else mild.delete(a); void ask(); return () => { queue.delete(a); }; }
 async function ask() {
   if (asking) return; asking = true;
   while (queue.size) {
