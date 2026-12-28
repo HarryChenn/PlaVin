@@ -1,12 +1,13 @@
 import { beforeEach, expect, test } from 'vitest';
-import { backIn, facesOf, fair, labelsOnly, pickFace, planOf, quadOf, setQuad, shotKey, WHOLE } from '../src/catalog/faces';
+import { backIn, facesOf, fair, labelsOnly, pickFace, planOf, quadOf, setQuad, shotKey, spreadIn, spreads, WHOLE } from '../src/catalog/faces';
 import { obiOf, picturedIn } from '../src/catalog/remarks';
 import { bagged } from '../src/scene/house';
-import { through, toSquare } from '../src/scene/warp';
+import { halfOf, through, toSquare } from '../src/scene/warp';
 import type { Pressing, Shot } from '../src/catalog/types';
 const kept = new Map<string, string>(); beforeEach(() => { kept.clear(); (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }; });
 let n = 0; const shots = (...l: string[]): Shot[] => l.map(x => { const [w, h] = x.split('x').map(Number), u = `https://i.discogs.com/sig${n}/rs:fit/g:sm/q:90/h:${h}/w:${w}/czM6Ly9kaXNjb2dz/LWltYWdlcy9SLTM2/pic${n++}.jpeg`; return { u, t: u, w, h }; });
 const p = (l: Shot[], notes = 'LP, Album', x: Partial<Pressing> = {}) => ({ id: 'p1', year: '1980', country: 'UK', label: 'X', catno: '1', size: notes.includes('7"') ? 7 : 12, rpm: 33, look: { style: 'black', colors: ['#111'], opacity: 1, text: '' }, weight: 140, packaging: 'single', inner: 'white', notes, sides: [], shots: l, ...x }) as Pressing;
+const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 6));
 test('第二张不一定是封底：拍全了、大小又对得上才用', () => {
   const good = shots('597x600', '597x600', '600x571', '600x520'); expect(backIn(good)).toBe(good[1]); const sq = shots('600x600', '600x600', '600x600', '600x600'); expect(backIn(sq)).toBe(sq[1]);
   // ZARD 35 周年：第二张是摆在架子上的实拍
@@ -39,6 +40,16 @@ test('标芯自己挑：一面一张，记在封面封底后面；改回画的�
   pickFace('p1', 1, 0); pickFace('p1', 0, 0); expect(kept.get('vinyl-faces')).toBe('{"p":{},"q":{}}'); const four = p(l.slice(0, 4)); pickFace('p1', 0, '-'); expect(facesOf(four).labels).toEqual([undefined, l[3].u]);
   // 老单曲：挑后面的纸袋，中间还是开孔的；挑别的当封面，就没有孔；'-' 是画的纸袋
   const s = shots('600x600', '598x600', '596x600'), one = p(s, '7", 45 RPM, Single', { id: 'p2', year: '1972' }); pickFace('p2', 'front', '-'); expect(facesOf(one)).toEqual({ bare: true, labels: [s[0].u, s[1].u] }); pickFace('p2', 'front', shotKey(s[2].u)); expect(facesOf(one).bagUrl).toBe(s[2].u); expect(facesOf(one).coverUrl).toBeUndefined(); pickFace('p2', 'front', shotKey(s[0].u)); expect(facesOf(one).coverUrl).toBe(s[0].u); expect(facesOf(one).bagUrl).toBeUndefined();
+});
+test('折门里面的照片：排在第 2、3 张、宽是高两倍上下的才自动用；自己挑的另记一条', () => {
+  const l = shots('600x600', '597x600', '600x300', '600x600', '600x310'), g = p(l, 'LP, Album', { packaging: 'gatefold' }); expect(facesOf(g).gateUrl).toBe(l[2].u); expect(facesOf(p(l)).gateUrl).toBeUndefined();
+  for (const x of [['600x600', '600x300'], ['600x600', '600x600', '600x311']]) expect(spreadIn(shots(...x))).toBeTruthy(); for (const x of [['600x300', '600x600'], ['600x600', '600x600', '600x600', '600x300'], ['600x600', '600x400'], ['600x600', '600x200']]) expect(spreadIn(shots(...x))).toBeUndefined();
+  pickFace('p1', 'gate', '-'); expect(facesOf(g).gateUrl).toBeUndefined(); pickFace('p1', 'gate', shotKey(l[4].u)); expect(facesOf(g).gateUrl).toBe(l[4].u); expect(facesOf(g).coverUrl).toBe(l[0].u); pickFace('p1', 'front', '-'); pickFace('p1', 'gate', 0); expect(kept.get('vinyl-faces')).toBe('{"p":{"p1":["-"]},"q":{}}');
+  expect(spreads(p(shots('600x600', '600x450', '600x300', '600x100'), 'LP', { packaging: 'gatefold' })).map(s => s.w / s.h)).toEqual([600 / 450, 2]);
+});
+test('折页的照片从中缝分两半，斜着拍的按透视分', () => {
+  expect(halfOf(WHOLE, 0)).toEqual([0, 0, 0.5, 0, 0.5, 1, 0, 1]); expect(halfOf(WHOLE, 1)).toEqual([0.5, 0, 1, 0, 1, 1, 0.5, 1]);
+  const q = [0.1, 0.1, 0.9, 0.25, 0.9, 0.75, 0.1, 0.9], a = halfOf(q, 0), b = halfOf(q, 1); near(a.slice(0, 2), [0.1, 0.1]); near(b.slice(2, 6), [0.9, 0.25, 0.9, 0.75]); near(a.slice(2, 6), [...b.slice(0, 2), ...b.slice(6)]); /* 右边离得远，中缝在照片上偏右 */ expect(a[2]).toBeGreaterThan(0.55); near(through(toSquare(q), a[2], a[3]), [0.5, 0]);
 });
 test('备注里写明有图片封套', () => {
   for (const t of ['SP etched in the run-outs), issued with picture sleeve', 'Same label as [r4409393] but issued with Picture sleeve', 'Red picture sleeve. 4-prong push-out centre']) expect(picturedIn(t), t).toBe(true);

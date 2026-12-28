@@ -19,6 +19,10 @@ export function backIn(l: Shot[] = []): Shot | undefined {
 }
 
 const LONG = /\b(LP|EP|Album|Mini-Album|Compilation)\b/, SAID = /\b(company|generic|die[- ]?cut) (sleeve|cover)\b/i;
+/** 折门封套里面的照片：宽是高的两倍上下，又排在封面、封底后面头一张。看过 180 个折门的版本，81 个有这种宽幅的；排在第 2、3 张的 56 个里 55 个就是里面，再往后的多半是外面整幅、海报、条码，不猜 */
+export const spreadIn = (l: Shot[] = []): Shot | undefined => l.slice(1, 3).find(s => s.w / s.h > 1.85 && s.w / s.h < 2.2);
+/** 能当折页用的：横着拍的 */
+export const spreads = (p: Pressing): Shot[] => p.packaging === 'gatefold' ? (p.shots ?? []).filter(s => s.w / s.h > 1.25 && s.w / s.h < 3) : [];
 /**
  * 标芯从第几张起、厂牌纸袋是哪一张。标芯照片几乎都是贴着纸边裁的，先 A 面后 B 面。看过 350 个版本：
  * 只有两张的，是标芯；1990 年以前英语国家的七寸拍三张的，标芯在前、第三张是装它的纸袋（29 张里 25 张）；
@@ -35,11 +39,11 @@ export function planOf(p: Pressing): { tag?: number; bag?: number } {
 
 /** 照片的名字：地址里签名会变，最后这段不变 */
 export const shotKey = (u: string) => u.replace(/^.*\/w:\d+\//, '').replace(/\W/g, '').slice(-40);
-/** 数字是第几面的标芯 */
-export type Side = 'front' | 'rear' | number;
+/** 数字是第几面的标芯，gate 是折页里面 */
+export type Side = 'front' | 'rear' | 'gate' | number;
 /** 自己挑的：照片的名字；'-' 是不用照片（封底、标芯照资料画，封面换成纸袋）；'=' 是用这张专辑的封面 */
 type Mind = { /** 版本号 → [封面, 封底, A 面标芯, B 面标芯…]，0 是没挑过 */ p: Record<string, (string | 0)[]>; /** 照片 → 封套四个角在照片上的哪里（左上、右上、右下、左下，都是 0 到 1） */ q: Record<string, number[]> };
-const KEY = 'vinyl-faces', at = (s: Side) => s === 'front' ? 0 : s === 'rear' ? 1 : s + 2; let had: { raw: string; v: Mind } | undefined;
+const KEY = 'vinyl-faces', at = (s: Side) => s === 'front' || s === 'gate' ? 0 : s === 'rear' ? 1 : s + 2, /** 折页另记一条，跟在版本号后面 */ under = (pid: string, s: Side) => s === 'gate' ? pid + '~' : pid; let had: { raw: string; v: Mind } | undefined;
 const box = (x: unknown): Record<string, unknown> => x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : {};
 function read(): Mind {
   let raw = ''; try { raw = localStorage.getItem(KEY) ?? ''; if (had?.raw === raw) return had.v; const x = box(JSON.parse(raw || '{}')), word = (v: unknown) => typeof v === 'string' ? v : 0 as const;
@@ -48,8 +52,8 @@ function read(): Mind {
 }
 /** 存不下返回 false，这一次照样用 */
 const write = (v: Mind) => { let raw = had?.raw ?? '', ok = true; try { localStorage.setItem(KEY, JSON.stringify(v)); raw = JSON.stringify(v); } catch { ok = false; } had = { raw, v }; return ok; };
-export const pickOf = (pid: string, side: Side): string | 0 => read().p[pid]?.[at(side)] ?? 0;
-export function pickFace(pid: string, side: Side, v: string | 0) { const m = read(), l = [...m.p[pid] ?? []]; while (l.length <= at(side)) l.push(0); l[at(side)] = v; while (l.length && !l[l.length - 1]) l.pop(); const p = { ...m.p, [pid]: l }; if (!l.length) delete p[pid]; return write({ ...m, p }); }
+export const pickOf = (pid: string, side: Side): string | 0 => read().p[under(pid, side)]?.[at(side)] ?? 0;
+export function pickFace(id: string, side: Side, v: string | 0) { const pid = under(id, side), m = read(), l = [...m.p[pid] ?? []]; while (l.length <= at(side)) l.push(0); l[at(side)] = v; while (l.length && !l[l.length - 1]) l.pop(); const p = { ...m.p, [pid]: l }; if (!l.length) delete p[pid]; return write({ ...m, p }); }
 /** 四个角合不合理：都在照片里，按顺序围成一块鼓的四边形，不会小得看不清 */
 export function fair(q: number[]): boolean {
   if (q.length !== 8 || q.some(v => !(v >= 0 && v <= 1))) return false; let area = 0;
@@ -61,10 +65,11 @@ export const quadOf = (u: string): number[] | undefined => read().q[shotKey(u)];
 export function setQuad(u: string, q?: number[]) { const m = read(), k = shotKey(u), l = { ...m.q }; if (q && q.some((v, i) => v !== WHOLE[i])) l[k] = q.map(v => Math.round(v * 1e4) / 1e4); else delete l[k]; return write({ ...m, q: l }); }
 
 /** 这一版用哪张当封面、封底、标芯：自己挑过的听自己的，没挑过的按上面的规矩 */
-export function facesOf(p: Pressing): Pick<Pressing, 'coverUrl' | 'backUrl' | 'bare' | 'labels' | 'bagUrl' | 'bagBack'> {
+export function facesOf(p: Pressing): Pick<Pressing, 'coverUrl' | 'backUrl' | 'bare' | 'labels' | 'bagUrl' | 'bagBack' | 'gateUrl'> {
   const l = p.shots ?? [], find = (k: string | 0) => k ? l.find(s => shotKey(s.u) === k) : undefined, f = pickOf(p.id, 'front'), r = pickOf(p.id, 'rear'), { tag, bag } = planOf(p), first = tag === 0, mine = find(f), /** 挑的是装它的纸袋：中间照样开着孔 */ sack = !!mine && bag !== undefined && l.indexOf(mine) >= bag, bare = sack || f === '-' || !mine && f !== '=' && first;
   // 长宽差得多的多半带着背景，换成专辑的封面
   const front = sack ? undefined : mine ?? (bare || f === '=' || !l[0] || off(l[0]) > 0.1 ? undefined : l[0]), back = find(r) ?? (r === '-' || first && !front || /* 带侧标的常常先拍一张带着的、再拍一张拿掉的，都是正面：看过 78 张日版 LP，第二张是封底的只有 50 张 */ wearsObi(p) ? undefined : first ? undefined : backIn(l));
   const own = sack ? mine : f === '-' || !bare || bag === undefined ? undefined : l[bag], labels = Array.from({ length: Math.max(2, p.sides.length) }, (_, i) => { const k = pickOf(p.id, i); return k === '-' ? undefined : (find(k) ?? (tag === undefined || i > 1 ? undefined : l[tag + i]))?.u; });
-  return { coverUrl: front?.u, backUrl: back?.u, bare: bare || undefined, labels: labels.some(Boolean) ? labels : undefined, bagUrl: own?.u, bagBack: own && r !== '-' && !back && own === l[bag!] ? l[bag! + 1]?.u : undefined };
+  const fold = p.packaging === 'gatefold' ? pickOf(p.id, 'gate') : '-', gate = fold === '-' ? undefined : find(fold) ?? spreadIn(l);
+  return { coverUrl: front?.u, backUrl: back?.u, gateUrl: gate?.u, bare: bare || undefined, labels: labels.some(Boolean) ? labels : undefined, bagUrl: own?.u, bagBack: own && r !== '-' && !back && own === l[bag!] ? l[bag! + 1]?.u : undefined };
 }
