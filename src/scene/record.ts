@@ -8,6 +8,7 @@ import { drawSheen, drawVinyl, grooveProfile } from './art';
 import { gapsOf } from './hub';
 import { drawLabel, LIP, press } from './label';
 import { paperOf, vivid } from './paper';
+import { pierce, type Side as Face } from './pane';
 import { cropLabel } from './photo';
 
 export const HALF = 0.011;
@@ -83,7 +84,7 @@ export function buildRecord(a: Album, p: Pressing, discIndex: number, grooves: [
   const under = L.style === 'sides' ? canvasTex(drawVinyl(256, { ...L, colors: L.colors.slice(1) }, p.id)) : vinyl; under.channel = 1;
   const scr = scratchTexture(p.id); scr.channel = 1; const scratch = new THREE.MeshBasicMaterial({ map: scr, transparent: true, opacity: 0.11, depthWrite: false }), glows: THREE.MeshPhysicalMaterial[] = [], rims: THREE.MeshPhysicalMaterial[] = [], tinted = L.style !== 'black', tint = see ? tintMat(vinyl) : null;
   const shape = p.shape && outline(p.shape), n = discIndex * 2;
-  let slits = false, paint = 0;
+  let slits = false, paint = 0; const tags: (Face | undefined)[] = [];
   for (const k of [0, 1] as const) {
     const side = p.sides[n + k], face = new THREE.Group(), prof = grooveProfile(grooves[k], p.id + k), skin = k ? under : vinyl;
     const mat = new THREE.MeshPhysicalMaterial({ map: skin, roughness: tinted ? 1 : 0.8, specularIntensity: tinted ? 1 : 0.7, roughnessMap: data1D(prof.rough, prof.n), normalMap: data1D(prof.normal, prof.n), anisotropy: 0.92, anisotropyRotation: Math.PI / 2, ior: 1.54, clearcoat: tinted ? 0.25 : 0.1, clearcoatRoughness: 0.18, transparent: see, depthWrite: !see || k === 0, envMapIntensity: tinted ? 1.35 : 1.1 }); // 资料没写在哪一面时，立体图像放在这张碟的最后一面，激光花纹和镭射两面都有
@@ -106,6 +107,8 @@ export function buildRecord(a: Album, p: Pressing, discIndex: number, grooves: [
       // 刷在胶上的漆比纸亮；银、金的带点金属光
       if (!photo && paperOf(a, p).kind === 'mould') { m.roughness = 0.4; m.metalness = vivid(paperOf(a, p).bg) < 40 ? 0.55 : 0.15; paint = 1.5; }
       m.map = t; m.bumpMap = press(p); m.bumpScale = paint || 7; }
+    // 换成真标芯的照片时，纸面挖空，照片垫在后面
+    if (side && !pic) tags[k] = { mesh: lab, w: (D.label + LIP) * 2, at: new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, thick + 0.0012, 0), skin: () => pierce(new THREE.MeshStandardMaterial({ roughness: 0.78, bumpMap: press(p), bumpScale: 7 })) };
     lab.receiveShadow = true; lab.castShadow = true; lab.renderOrder = 3; const sm = new THREE.Mesh(polarRing(D.label, D.radius - 0.02, thick + 0.0008, thick + 0.0008, D.radius), scratch); sm.renderOrder = 4; face.add(ring, bead, lab, sm); if (k) face.rotation.z = Math.PI; root.add(face);
   }
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(hole, hole, thick * 2, 48, 1, true), new THREE.MeshStandardMaterial({ color: '#222', side: THREE.BackSide, ...EDGE })); root.add(wall);
@@ -113,7 +116,7 @@ export function buildRecord(a: Album, p: Pressing, discIndex: number, grooves: [
   if (slits) root.add(new THREE.Mesh(gapWalls(gapsOf(p), /* 比盘面矮一点，不从封套里透出来 */ thick * 0.8), new THREE.MeshStandardMaterial({ color: tinted ? L.colors[0] : '#161616', roughness: 0.5, side: THREE.DoubleSide, ...EDGE })));
   // 中心孔看得穿，点得着：点标芯正中也算点在唱片上（大孔的 45 转尤其）。法线朝外，正反两面都接得住
   const plug = new THREE.Mesh(new THREE.CylinderGeometry(hole * 1.02, hole * 1.02, thick * 2, 16), new THREE.MeshBasicMaterial({ visible: false })); plug.rotation.x = wall.rotation.x; root.add(plug);
-  Object.assign(root.userData, { glows, rims });
+  Object.assign(root.userData, { glows, rims, tags });
   if (see) root.userData.film = { map: vinyl, R: D.far, edge: shape && edgeMap(shape.rim) };
   root.userData.half = thick; return root;
 }

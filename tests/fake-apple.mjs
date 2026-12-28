@@ -49,7 +49,7 @@ async function fakeData(ctx, headers) {
     return r.fulfill({ headers, json: { 'release-count': 4, releases: [v(1, '1971', ''), v(2, '2015', 'red vinyl'), v(3, '2020', '180 gram, blue translucent vinyl'), { ...v(4, '1990', ''), media: [{ format: 'CD' }] }] } });
   });
   /** 版本号 → 国家、格式、每张照片的大小 */
-  const PHOTOS = { 777: ['Japan', ['LP', 'Album'], [[595, 600], [600, 600], [573, 600], [600, 600], [600, 295]]], 778: ['UK', ['7"', '45 RPM', 'Single'], [[600, 600], [600, 600]]], 779: ['US', ['LP', 'Album'], [[597, 600], [597, 600], [600, 571], [600, 520]]] };
+  const PHOTOS = { 777: ['Japan', ['LP', 'Album'], [[595, 600], [600, 600], [573, 600], [600, 600], [600, 295]]], 778: ['UK', ['7"', '45 RPM', 'Single'], [[600, 600], [600, 600]]], 780: ['UK', ['7"', '45 RPM', 'Single'], [[600, 600], [600, 600], [596, 600]]], 779: ['US', ['LP', 'Album'], [[597, 600], [597, 600], [600, 571], [600, 520]]] };
   // Discogs 的图不带跨站许可，和真的一样：能当图片看，读不了像素
   await ctx.route('https://i.discogs.com/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#2a7de1"/><circle cx="300" cy="300" r="180" fill="#ffd23f"/></svg>' }));
   await ctx.route('https://api.discogs.com/**', r => {

@@ -25,8 +25,10 @@ type CoverProps = { a: Album; size?: number; url?: string; seek?: boolean | 'slo
 const turn = new WeakMap<HTMLCanvasElement, object>();
 async function paint(c: HTMLCanvasElement, size: number, a: Album, p?: Pressing, round = false) {
   const me = {}; turn.set(c, me); c.width = c.height = size; const g = c.getContext('2d')!, bag = p && bagged(a, p, false); if (round) return drawFace(g, size, a); if (!bag) return drawCover(g, size, a); drawBagged(g, size, a, p); if (size < 500 || !p.sides[0]) return;
-  const m = await import('../scene/label').catch(() => undefined); if (m && turn.get(c) === me) drawBagged(g, size, a, p, m.drawLabel(a, p, p.sides[0]));
+  const u = p.labels?.[0], [m, real] = await Promise.all([import('../scene/label').catch(() => undefined), u ? tag(u) : undefined]); if (turn.get(c) === me && (real || m)) drawBagged(g, size, a, p, real ?? m!.drawLabel(a, p, p.sides[0]));
 }
+/** 真标芯的照片，裁成正方形。读不了像素，画出来看没问题 */
+const tag = (u: string) => new Promise<HTMLCanvasElement | undefined>(ok => { const i = new Image(); i.onerror = () => ok(undefined); i.onload = () => { const c = document.createElement('canvas'), { naturalWidth: w, naturalHeight: h } = i, k = Math.min(w, h), q = quadOf(u) ?? [(w - k) / 2 / w, (h - k) / 2 / h, (w + k) / 2 / w, 0, 0, (h + k) / 2 / h]; c.width = c.height = 600; c.getContext('2d')!.drawImage(i, q[0] * w, q[1] * h, (q[2] - q[0]) * w, (q[5] - q[1]) * h, 0, 0, 600, 600); ok(c); }; i.src = u; });
 export const Cover = (x: CoverProps) => x.a.source === 'archive' ? <Bag a={x.a} url={x.url} /> : <Art {...x} />;
 /** 老唱片没有封面，是一只中间开孔的牛皮纸套，孔里露出真标芯的照片 */
 function Bag({ a, url }: { a: Album; url?: string }) {
@@ -39,7 +41,7 @@ function Cut({ src, quad, alt, bad }: { src: string; quad: number[]; alt: string
   return <div className="cover cut-out" ref={ref}><img src={src} alt={alt} loading="lazy" onError={bad} style={{ transform: `scale(${k}) ${warpCss(quad, 600)}` }} /></div>;
 }
 function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
-  dress(a); const /** 写明装纸袋的、只拍了标芯的，不拿专辑的图当它的封套；长列表里认封面，还是用图 */ bag = !!p && seek !== 'slow' && (p.bare || bagged(a, p, false) === 'said'), [waited, setWaited] = useState<Album>(), /** 整屏的封面地址正在一起取，先空着 */ hold = !bag && !url && waited !== a && pending(a), ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = (bag ? [] : [url, a.coverUrl, a.spareUrl]).filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
+  dress(a); const /** 写明装纸袋的、只拍了标芯的，不拿专辑的图当它的封套；长列表里认封面，还是用图 */ bag = !!p && seek !== 'slow' && (p.bare || bagged(a, p, false) === 'said'), [waited, setWaited] = useState<Album>(), /** 整屏的封面地址正在一起取，先空着 */ hold = !bag && !url && waited !== a && pending(a), ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = (bag ? [p.bagUrl] : [url, a.coverUrl, a.spareUrl]).filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
   useEffect(() => { if (!hold) return; let on = true; const go = () => { if (on) setWaited(a); }, t = setTimeout(go, 2500); void quickCover(a).then(go); return () => { on = false; clearTimeout(t); }; }, [hold, a]);
   useEffect(() => {
     const bare = (!src || slow) && !a.spareUrl; if (hold || bag || !seek || !bare && !(seek === 'slow' && !url && wants(a))) return; let on = true, leave = () => {}; const done = () => { if (on) redraw(n => n + 1); }; if (seek !== 'slow') { leave = spareCover(a, done); return () => { on = false; leave(); }; }
@@ -52,7 +54,7 @@ function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
   }, [src, got, slow, a, size]);
   useEffect(() => { const c = ref.current; if (!c) return; const go = () => void paint(c, size, a, p, round); go(); void loadArtFont(a.title + a.artist + (p?.label ?? '')).then(go); }, [a, size, src, p]);
   if (hold) return <div className="cover" role="img" aria-label={alt} />; const quad = src && !round && quadOf(src); if (quad) return <Cut src={src} quad={quad} alt={alt} bad={() => setBad(l => [...l, src])} />;
-  return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => { dropArt(src); setBad(l => [...l, src]); }} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
+  return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!bag && !faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => { dropArt(src); setBad(l => [...l, src]); }} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
 }
 export function DiscIcon({ p, a, size = 56, pair }: { p: Pressing; a: Album; size?: number; pair?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), look = p.look, pic = [look, ...p.looks ?? []].some(l => l.style === 'picture'), [face, setFace] = useState<HTMLImageElement>();

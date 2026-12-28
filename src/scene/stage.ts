@@ -148,11 +148,11 @@ export class Stage {
   /** spare：版本自己的封面贴不上时改用的图，比如没有图片转发的静态托管 */
   async load(a: Album, p: Pressing, spare?: Promise<string | undefined>) {
     const id = ++this.loadId, swap = !!this.record; this.stopAuto(); if (swap) this.held = this.heldGoal = 0; this.album = a; this.pressing = p; this.T = this.Tgoal = 0; /* 新拿来的先在手里；正对着唱针、唱盘看的，镜头退回来 */ this.parked = false; this.laid = 0; if (this.view !== 'auto' && this.view !== 'room') this.setView('auto'); this.flip = this.flipGoal = 0; this.shift.set(0, 0); this.gate = this.gateGoal = 0; this.yaw = this.yawGoal = 0; this.discIndex = this.side = 0; this.cont = this.wish = false; this.told = ''; this.deck.ended = false; this.deck.groove = null; this.deck.motor = false; this.deck.armR = REST_R; this.deck.cueUp = true; this.deck.job = null; this.camInit = false; const fit = this.fit();
-    const own = frontOf(a, p), pane = aloof(own) ? own : undefined, tex = [own, ...a.plain || p.bare ? [] : [a.coverUrl, a.spareUrl]].find(u => u && !aloof(u)), more = a.plain || p.bare || tex === a.spareUrl || aloof(a.spareUrl) ? undefined : a.spareUrl;
+    const own = frontOf(a, p), pane = aloof(own) ? own : p.bagUrl, tex = [own, ...a.plain || p.bare ? [] : [a.coverUrl, a.spareUrl]].find(u => u && !aloof(u)), more = a.plain || p.bare || tex === a.spareUrl || aloof(a.spareUrl) ? undefined : a.spareUrl;
     const [art, rear] = await Promise.all([cover(tex, async () => more ?? (p.bare ? undefined : spare), pane ? 400 : undefined), cover(p.backUrl, async () => undefined, 0), this.staged, fit, pane && Promise.race([opens(pane), wait(2500)])]); if (id !== this.loadId || this.dead) return; this.cover = art.now; let back = rear.now; this.photos = []; const shots = Promise.all(p.sides.map(s => pic(s.label))), put = (l: (HTMLImageElement | undefined)[]) => { this.photos = l; }, soon = await Promise.race([shots, wait(2500)]); if (id !== this.loadId || this.dead) return; if (Array.isArray(soon)) put(soon); else void shots.then(l => { if (id === this.loadId && !this.dead && l.some(Boolean)) { put(l); this.makeRecord(); } });
     const tint = () => { if (!this.cover || a.palette) return; const [, g] = canvas(48); g.drawImage(this.cover, 0, 0, 48, 48); try { a.palette = paletteFrom(g.getImageData(0, 0, 48, 48).data); } catch { /* 跨域图片读不了像素 */ } }; tint();
     await loadArtFont([a.title, a.artist, p.label, p.catno, p.country, p.look.text, ...p.sides.flatMap(s => s.tracks.map(t => t.title + (t.head ?? '')))].join('')); if (id !== this.loadId || this.dead) return;
-    const wrap = this.rewrap = () => { const was = this.sleeve, own = frontOf(a, p), pane = aloof(own) ? own : undefined, s = this.sleeve = buildSleeve(a, p, p.bare ? undefined : this.cover, back, !!bagged(a, p, !!this.cover || !!pane)), put = (k: 'front' | 'rear', url?: string) => { const side = s.userData[k] as Side | undefined; this.panes.set(k, side && aloof(url) ? { ...side, url: url!, level: 2, tone: () => this.space?.tone(0, 5) ?? [1, 1, 1] } : undefined); }; put('front', pane); put('rear', p.backUrl); if (was) disposeTree(was); this.tag(s, 'sleeve'); this.scene.add(s); this.stain.on(s); };
+    const wrap = this.rewrap = () => { const was = this.sleeve, own = frontOf(a, p), pane = aloof(own) ? own : p.bagUrl, s = this.sleeve = buildSleeve(a, p, p.bare ? undefined : this.cover, back, !!p.bagUrl || !!bagged(a, p, !!this.cover || !!pane)), put = (k: 'front' | 'rear', url?: string) => { const side = s.userData[k] as Side | undefined; this.panes.set(k, side && aloof(url) ? { ...side, url: url!, level: 3, tone: () => this.space?.tone(0, 5) ?? [1, 1, 1] } : undefined); }; put('front', pane); put('rear', p.backUrl ?? p.bagBack ?? p.bagUrl); if (was) disposeTree(was); this.tag(s, 'sleeve'); this.scene.add(s); this.stain.on(s); };
     for (const o of this.bags) disposeTree(o); wrap();
     // 封面还在路上：先用自动画的开场，到了再换上
     const swapIn = (x: typeof art.soon, put: (i: HTMLImageElement) => void) => void x?.then(i => { if (!i || id !== this.loadId || this.dead) return; put(i); wrap(); this.makeRecord(); this.stir(); }); swapIn(art.soon, i => { this.cover = i; tint(); }); swapIn(rear.soon, i => { back = i; });
@@ -164,6 +164,8 @@ export class Stage {
     if (!this.sleeve) return; this.rewrap?.(); this.recut(); this.emit(); const a = this.album!, p = this.pressing!, id = this.loadId, u = frontOf(a, p); if (this.cover || !u || aloof(u)) return;
     void pic(u).then(i => { if (!i || id !== this.loadId || this.dead || frontOf(a, p) !== u) return; this.cover = i; this.rewrap?.(); this.stir(); });
   }
+  /** 换了当标芯的照片 */
+  relabel() { this.tags(); this.recut(); }
   /** 照片重新裁过 */
   recut() { this.panes.recut(); this.stir(); }
   /** 手里的封套翻到正面或背面 */
@@ -188,8 +190,10 @@ export class Stage {
     this.stir();
     if (this.record) disposeTree(this.record); const p = this.pressing!, a = this.album!;
     this.grooves = p.sides.map((_, i) => this.groove(i)); const g = (i: number) => this.grooves[i] ?? this.groove(i);
-    this.record = buildRecord(a, this.plate!, this.discIndex, [g(this.discIndex * 2), g(this.discIndex * 2 + 1)], this.cover, this.photos); this.tag(this.record, 'disc'); this.stain.on(this.record, true); this.scene.add(this.record);
+    this.record = buildRecord(a, this.plate!, this.discIndex, [g(this.discIndex * 2), g(this.discIndex * 2 + 1)], this.cover, this.photos); this.tag(this.record, 'disc'); this.stain.on(this.record, true); this.scene.add(this.record); this.tags();
   }
+  /** 这张碟两面的真标芯照片 */
+  private tags() { const l = this.record?.userData.tags as (Side | undefined)[] | undefined; for (const k of [0, 1]) { const t = l?.[k], u = this.pressing?.labels?.[this.discIndex * 2 + k]; this.panes.set('label' + k, t && aloof(u) ? { ...t, url: u!, level: 4, round: true, behind: ['front', 'rear'], tone: () => this.space?.tone(0, 5) ?? [1, 1, 1] } : undefined); } }
   private seat() {
     const p = this.pressing!, n = this.side, s = p.sides[n]; this.deck.ended = false; this.deck.groove = this.grooves[this.side] ?? null; this.deck.spin = p.spin;
     this.audio.loadSide(s ?? null, (i, d) => { s.tracks[i].audioDuration = d; if (p !== this.pressing) return; const g = this.grooves[n] = this.groove(n); if (this.T > 2.98 && n === this.side) this.deck.groove = g; });

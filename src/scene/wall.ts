@@ -28,8 +28,8 @@ export function spots(n: number, tall: boolean): [number, number][] {
 }
 
 const keyOf = (x: Pick<ShelfItem, 'src' | 'id' | 'pid'>) => `${homeOf(x.src)}/${x.id}/${x.pid}`;
-/** 这张用 Discogs 的封面，贴不进 3D；写明装厂牌纸袋的照旧画纸袋 */
-const inBag = (x: ShelfItem) => x.pressing.bare || bagged({ source: x.src }, x.pressing, false) === 'said', farOf = (x: ShelfItem) => inBag(x) ? undefined : [x.pressing.coverUrl, x.coverUrl].find(aloof);
+/** 这张用 Discogs 的封面，贴不进 3D；写明装厂牌纸袋的用真纸袋的照片，没有就照旧画纸袋 */
+const inBag = (x: ShelfItem) => x.pressing.bare || bagged({ source: x.src }, x.pressing, false) === 'said', farOf = (x: ShelfItem) => inBag(x) ? x.pressing.bagUrl : [x.pressing.coverUrl, x.coverUrl].find(aloof);
 /** 墙上的一格：封面正面的中心在哪里、朝哪边、多大 */
 export interface Berth { p: THREE.Vector3; q: THREE.Quaternion; w: number }
 type Paint = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number;
@@ -61,7 +61,7 @@ export class Wall {
     const show = async (s: CanvasImageSource) => { for (const k of [0.2, 0.3, 0.45, 0.65, 1]) { if (this.dead || !this.art.has(keyOf(x))) return; g.globalAlpha = k; g.drawImage(s, 0, 0, N, N); g.globalAlpha = 1; t.needsUpdate = true; this.done(); await new Promise(r => setTimeout(r, 50)); } };
     const square = (i: HTMLImageElement) => { const [q, h] = canvas(N), k = Math.min(i.naturalWidth, i.naturalHeight); h.drawImage(i, (i.naturalWidth - k) / 2, (i.naturalHeight - k) / 2, k, k, 0, 0, N, N); return q; };
     void (async () => {
-      const al = { ...x, source: x.src } as unknown as Album, bag = bagged(al, x.pressing, false), hang = async () => { await loadArtFont(x.title + x.artist + x.pressing.label); const [q, h] = canvas(N), s = x.pressing.sides[0]; if (bag) drawBagged(h, N, al, x.pressing, s && drawLabel(al, x.pressing, s)); else drawCover(h, N, x); return show(q); }; if (inBag(x)) return void hang(); /* 贴不进 3D 的图垫在画布后面，这里不用画 */ const far = farOf(x); if (far && await opens(far)) return;
+      const al = { ...x, source: x.src } as unknown as Album, bag = bagged(al, x.pressing, false), hang = async () => { await loadArtFont(x.title + x.artist + x.pressing.label); const [q, h] = canvas(N), s = x.pressing.sides[0]; if (bag) drawBagged(h, N, al, x.pressing, s && drawLabel(al, x.pressing, s)); else drawCover(h, N, x); return show(q); }; /* 贴不进 3D 的图垫在画布后面，这里不用画 */ const far = farOf(x); if (far && await opens(far)) return; if (inBag(x)) return void hang();
       const urls = [...new Set([x.pressing.coverUrl, x.coverUrl, x.spareUrl])].filter(u => !!u), got = await cover(urls[0], async () => urls[1], aloof(urls[0]) ? 3500 : undefined); let i = got.now ?? (got.soon || !urls[2] ? undefined : await pic(urls[2]));
       if (x.src === 'archive') { const bag = (i?: HTMLImageElement) => { const [q, h] = canvas(N); drawBag(h, N, i); return show(q); }; await bag(i); i = await got.soon; if (i) await bag(i); return; } if (i) return show(square(i));
       await hang(); i = await first([...got.soon ? [got.soon] : [], this.seek(x).then(pic, () => undefined)]); if (i) await show(square(i));
