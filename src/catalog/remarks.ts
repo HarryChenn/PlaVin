@@ -51,8 +51,10 @@ export function paced(sides: Side[], r: Remarks, both: boolean): Side[] {
 const cutOf = (text = '') => remarksOf(text.replace(/\binside[ -]out[ -](cut|grooves?)\b|\breverse[ -]playing\b/gi, 'reverse cut')).out;
 /** 格式里看得出的：写了侧标；试压片、私印的没有；日本的十二寸单曲，九十年代起几乎都没有 */
 export const obiIn = (f: string, year: string): boolean | undefined => /\b(?:no|without|w\/o|minus) obi\b/i.test(f) ? false : OBI.test(f) ? true : /\b(?:test pressing|unofficial release)\b/i.test(f) || !/\bLP\b/.test(f) && +year >= 1990 ? false : undefined;
-/** 要不要画侧标。没写明的：日本 1960 年以后的十二寸才画（整份数据里数过：这些有两三成特意写了“带侧标”，七寸和十寸不到百分之一） */
-export const obiOf = (p: Pressing): boolean => p.obi ?? (/日本|japan|^JP$/i.test(p.country) && p.size === 12 && !p.inch && !(+p.year < 1960 && p.year));
+/** 该不该有侧标。没写明的：日本 1960 年以后的十二寸才算有（整份数据里数过：这些有两三成特意写了“带侧标”，七寸和十寸不到百分之一） */
+export const wearsObi = (p: Pick<Pressing, 'obi' | 'country' | 'size' | 'inch' | 'year'>): boolean => p.obi ?? (/日本|japan|^JP$/i.test(p.country) && p.size === 12 && !p.inch && !(+p.year < 1960 && p.year));
+/** 要不要画侧标。封面用的是这一版自己的照片时不画：看过 48 张日版 LP，41 张的照片里已经带着真侧标 */
+export const obiOf = (p: Pressing): boolean => !(p.coverUrl && p.shots?.length) && wearsObi(p);
 /** 标出从里往外刻的面：写了面号的照写的；只写了曲目的，那一面的歌全在里头才算 */
 export function turned(sides: Side[], r: Remarks, text?: string): Side[] {
   const o = cutOf(text) ?? r.out; if (!o) return sides;
