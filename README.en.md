@@ -50,14 +50,19 @@ The keyboard works too:
 
 ![Eight saved records on the wall above a turntable, amplifier and speakers](docs/wall.jpg)
 
-**Scenes.** Four scenes, each with its own turntable modeled on a real one and worked by its own switches, knobs and tonearm. Daylight follows your local time, except in Late night, where it is always evening.
+**Scenes.** Seven scenes, each with its own turntable modeled on a real one and worked by its own switches, knobs and tonearm. Daylight follows your local time, except in Late night, where it is always evening.
 
 | Oak | Walnut | White | Late night |
 | :-: | :-: | :-: | :-: |
 | ![Oak](src/ui/rooms/oak.webp) | ![Walnut](src/ui/rooms/walnut.webp) | ![White](src/ui/rooms/white.webp) | ![Late night](src/ui/rooms/night.webp) |
 | Rega Planar 3 | Thorens TD 124 II with an SME 3009 arm | B&O Beogram 4000 | Technics SL-1210MK2 |
 
-They work the way the real ones do. The Planar 3 has its switch under the front left corner and changes speed by moving the belt, which happens for you when you change records. The TD 124 starts when you turn its knob to a speed. The Beogram cues and drops its own arm when you press ON. The SL-1210 has START·STOP. The TD 124 also plays 78s; in the other scenes a Victor V gramophone takes over for those.
+| Brick loft | Tatami | Pastel |
+| :-: | :-: | :-: |
+| ![Brick loft](src/ui/rooms/brick.webp) | ![Tatami](src/ui/rooms/tatami.webp) | ![Pastel](src/ui/rooms/pastel.webp) |
+| Garrard 301 | Linn Sondek LP12 with an Ittok arm | Pro-Ject Debut EVO 2 |
+
+They work the way the real ones do. The Planar 3 has its switch under the front left corner and changes speed by moving the belt, which happens for you when you change records. The TD 124 starts when you turn its knob to a speed. The Beogram cues and drops its own arm when you press ON. The SL-1210 has START·STOP. The Garrard 301 has its switch on the left and its speed selector on the right. The LP12 and the Debut EVO 2 have a single switch, and the speed is set for you to match the record. The TD 124 and the Garrard 301 also play 78s; in the other scenes a Victor V gramophone takes over for those.
 
 **Also.** The interface is in Chinese and English, fits phones, and can be installed as an app. There are no accounts: your shelf, history and added audio stay on your device. You can share your shelf as a link. If your collection is on Discogs, choose its exported CSV on the Collection page and the vinyl is matched pressing by pressing.
 
@@ -115,7 +120,7 @@ It is built with TypeScript, React, Three.js and Vite, with no backend and no da
 
 - Record data comes from the monthly Discogs data release (CC0) and [MusicBrainz](https://musicbrainz.org/).
 - Covers load from Apple, the [Cover Art Archive](https://coverartarchive.org/) and Discogs when you open a page. Previews come from Apple, and full songs play in YouTube's own player. The repository contains no recordings and no real covers.
-- The turntables were modeled from scratch using photos and published dimensions of the real ones, and the model names only say which one each is based on. Rega, Thorens, SME, Bang & Olufsen, Technics, Victor and other trademarks belong to their owners, who have no connection with this project. Badges are set in open-source typefaces (Besley and Jost), without the makers' logo artwork. The audio equipment and rooms are original designs. The record in the pictures here is fictional.
+- The turntables were modeled from scratch to the published dimensions of the real ones. The first four and the gramophone were checked against photos; the last three were built from written descriptions only, so some details may be off. The model names only say which one each is based on. Rega, Thorens, SME, Bang & Olufsen, Technics, Garrard, Linn, Pro-Ject, Victor and other trademarks belong to their owners, who have no connection with this project. Badges are set in open-source typefaces (Besley and Jost), without the makers' logo artwork. The audio equipment and rooms are original designs. The record in the pictures here is fictional.
 - Licenses for the fonts, libraries and pinyin data are in [licenses.txt](https://harrychenn.github.io/Vinyl_Player_Simulator/licenses.txt) on the site.
 - This project is not affiliated with Discogs, MusicBrainz, Apple, YouTube or the Internet Archive.
 - The repository has no open-source license yet. If you want to use the code elsewhere, please open an issue and ask first.

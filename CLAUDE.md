@@ -1,7 +1,7 @@
 # PlaVin（黑胶模拟器）
 - 进度与规划：`docs/ROADMAP.md`（先读它，做完一项就更新）。
 - 分支（用户 2026-12-28 要求）：`main` 就是线上的版本，合并进去就自动发布；改动都在功能分支上做（`feat/…`、`fix/…`，从 `main` 开出来），本机单测、构建、冒烟都过、推上去 Actions 也绿了，再 `git merge --no-ff` 到 `main` 推送，然后删掉功能分支。不直接在 `main` 上改。`data` 分支只放数据包。
-- `npm run dev` 开发；`npm test` 单元测试；`npm run build` 类型检查+构建；`npm run smoke` 浏览器冒烟（先 build，三十段，最多四段并行，截图写到 `$SMOKE_OUT`）；改了唱机或房间的造型要重跑 `node tests/thumbs.mjs`。
+- `npm run dev` 开发；`npm test` 单元测试；`npm run build` 类型检查+构建；`npm run smoke` 浏览器冒烟（先 build，三十二段，最多四段并行，截图写到 `$SMOKE_OUT`）；改了唱机或房间的造型要重跑 `node tests/thumbs.mjs`。
 - 与用户用中文沟通；界面中英双语，文案直白，不说空话。文案写成 `L('中文', 'English')`；数据里的中文在 `src/i18n.ts` 的词典里配英文。
 - 首页的“全部唱片”先列一份轻目录 `public/catalog/*.json`（按收藏人数排的七万多张，由 `tools/fetch-index.mjs` 生成，不手改；重跑以后再跑 `tools/region.mjs`，它按艺人是哪里人重新标“华语”“日本”，不靠 Discogs 的风格标签；接着 `tools/link-releases.mjs` 按各个版本补 MusicBrainz 编号，`tools/resplit.mjs` 把断错的“艺人 - 专辑名”重切）。流派里怎么排在 `src/catalog/words.ts` 的 kindFirst：只属于这一类的往前排。搜索、版本、曲目来自 Discogs 每月公开的整份数据（CC0，出过黑胶的 439 万张专辑、860 万个版本）：`tools/dump/get.sh` 下载 → `tools/dump/*.go` 提取切片 → `tools/pack-find.mjs` 做索引 → `tools/pack-songs.mjs` 做曲名索引 → `tools/pack-codes.mjs` 做唱片编号（SHVL 804）索引 → `tools/pack-labels.mjs` 做厂牌索引 → `go run tools/dump/*.go … styles` 取风格、`tools/pack-styles.mjs` 做风格索引 → `… barcodes` 取条码、`tools/pack-bars.mjs` 做条码索引 → `… remarks` 取备注、`tools/pack-notes.mjs` 把备注里写明而格式没写的（折门、侧标、纸袋、转速、胶色、从里往外刻，认法在 `src/catalog/remarks.ts`）收成补丁包，放在 `public/find/`（共 921 MB，不进代码分支；取来以后由 `tools/squeeze.py` 重压过，整个网站 945 MB，上限 1 GB）。打成的包切段放在 `data` 分支（只放数据），地址写在 `tools/find.json`，构建时 `tools/get-find.mjs` 取来。整首的 YouTube 视频也配在这份数据里（`tools/dump/videos.go`，改规则先过 `go test tools/dump/*.go`；只改这个就用 `tools/pack-videos.mjs` 打补丁包，不重推整包）。改了 `src/catalog/words.ts` 的切词规则要重新打包。Discogs 的接口都要 token；GitHub Actions 下不了 `data.discogs.com`（对方拒绝），别绕。
 - `src/catalog/speed.json`（没写转速时猜 33 还是 45 的系数）由 `tools/fit-speed.mjs` 从 `public/find` 算出，不手改；换了新一期数据可以重跑。
@@ -16,4 +16,4 @@
 - 这是模拟器，不加刷子、灰尘、针压、品相、调时间这类琐碎环节。
 - 用户 2026-12-25 要求：不要停，自己找要优化的地方循环着做；额度用完由“每 5 小时接着优化”这个定时任务叫醒。待办清单在 `docs/ROADMAP.md` 的“正在做”，做完就自己截图挑毛病、补新的。
 - 中文字体 `src/ui/sc.css`、`src/ui/sc-*.woff2` 由 `tools/font.py` 生成（`pip install fonttools brotli`），不手改；界面添了不少新字要重跑，`tests/font.test.ts` 会提醒。
-- 房间和唱机的模型用 Blender（`pip install bpy`）脚本生成：`tools/models/*.py` → `src/models/`，不手改产物。房间有四套（`src/scene/rooms.ts`，`THEME=` 选哪套），唱机是场景自带的（`deck`）：原木 Rega Planar 3、胡桃 Thorens TD 124 II + SME 3009、纯白 B&O Beogram 4000、深夜 Technics SL-1210MK2；放不了 78 转的场景换 Victor V 留声机。界面上只选场景，不提换唱机；造型和操作都对着实物来；烤好用 `sh tools/models/rooms.sh 目录` 搬进去。
+- 房间和唱机的模型用 Blender（`pip install bpy`）脚本生成：`tools/models/*.py` → `src/models/`，不手改产物。房间有七套（`src/scene/rooms.ts`，`THEME=` 选哪套），唱机是场景自带的（`deck`）：原木 Rega Planar 3、胡桃 Thorens TD 124 II + SME 3009、纯白 B&O Beogram 4000、深夜 Technics SL-1210MK2、红砖 Garrard 301、和室 Linn Sondek LP12、粉彩 Pro-Ject Debut EVO 2；放不了 78 转的场景换 Victor V 留声机。界面上只选场景，不提换唱机；造型和操作都对着实物来；烤好用 `sh tools/models/rooms.sh 目录 [房间…]` 搬进去。

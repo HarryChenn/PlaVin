@@ -127,7 +127,7 @@ export class Stage {
     this.spot.position.set(3.5, 7, -1.5); this.spot.target.position.set(0.6, 1, 0); s.add(k, this.hemi, this.fill, this.spot, this.spot.target, this.wall.root); this.mood(); this.reflect(true);
   }
   private key = new THREE.DirectionalLight(); private hemi = new THREE.HemisphereLight('#dfe9e4', '#9a8f84'); private fill = new THREE.DirectionalLight(); private spot = new THREE.SpotLight('#ffeedb', 0, 16, 0.55, 0.9, 1.7);
-  private hour = this.now(); private hourGoal = this.hour; private light: Light = daylight(this.hour); private lit = this.hour;
+  private hour = this.now(); private hourGoal = this.hour; private light: Light = daylight(this.hour); private lit = this.hour; private soft = false;
   private env = new THREE.Scene(); private pm?: THREE.PMREMGenerator; private envRT?: THREE.WebGLRenderTarget; private envHour = 0; private envAge = 0; private envBulb = 0;
   /** 反射环境：窗、天花板、灯，黑胶的高光全靠它。重画一次约等于画两帧，所以时间走出一小段、又隔了 10 帧以上才换；慢机器上自然换得更稀 */
   private reflect(now = false) {
@@ -283,8 +283,8 @@ export class Stage {
     const d = this.deck; if (this.spec.autoPlay && this.T >= 3 && d.groove && this.fits) { if (d.motor) { this.stopAuto(); this.cont = false; this.audio.click(); this.rig.press('start'); d.goHome(); return; } if (d.atRest) { this.cueTrack(0); return; } }
     this.toggleMotor();
   }
-  /** 没有转速键的：换上哪张，皮带就挪到哪一格 */
-  private shiftBelt() { const r = this.plate?.rpm; if (!this.spec.belt || !r || this.T < 2.98 || this.deck.speed === r || !this.fits) return; this.setSpeed(r); this.say(L(`皮带挪到 ${rpmText(r)} 转那一格了`, `Moved the belt to the ${rpmText(r)} step`)); }
+  /** 台面上没有转速键的：换上哪张，皮带就挪到哪一格，或者开关就拨到哪一档 */
+  private shiftBelt() { const r = this.plate?.rpm; if (!this.spec.belt || !r || this.T < 2.98 || this.deck.speed === r || !this.fits) return; this.setSpeed(r); this.say(this.spec.belt === 'pulley' ? L(`皮带挪到 ${rpmText(r)} 转那一格了`, `Moved the belt to the ${rpmText(r)} step`) : L(`转速拨到 ${rpmText(r)} 了`, `Speed set to ${rpmText(r)}`)); }
   setSpeed(s: Rpm) { if (!this.spec.speeds.includes(s)) { this.say(L(`这台唱机没有 ${rpmText(s)} 转`, `This turntable has no ${rpmText(s)} rpm`)); return; } this.unlock(); this.audio.click(); this.rig.press(`rpm${s}`); this.deck.speed = s; }
   toggleCue() { this.unlock(); if (!this.deck.setCue(!this.deck.cueUp)) this.say(L('唱臂还没到唱片上方', 'The arm is not over the record yet')); }
   park() { this.deck.park(); }
@@ -372,7 +372,9 @@ export class Stage {
     if (this.held < 1) return '';
     this.aim(e); const h = this.ray.intersectObjects([...this.rig.hits, this.hifi.knob, this.sleeve, ...this.bags, this.record].filter((o): o is THREE.Group => !!o), true), ids = h.map(x => x.object.userData.hit as string), T = this.T;
     // 唱臂的抓取区在唱片前面时优先
-    const id = ids[0] === 'disc' && ids.includes('arm') && T > 2.9 ? 'arm' : ids[0] ?? '';
+    let id = ids[0] === 'disc' && ids.includes('arm') && T > 2.9 ? 'arm' : ids[0] ?? '';
+    // 停着的唱头悬在键上面：只擦着抓取区的边、没点在唱头上，就算按下面的键
+    if (ids[0] === 'arm') { const k = ids.find(n => /^(start|rpm|cue)/.test(n)), p = h[0].object.worldToLocal(h[0].point.clone()); if (k && (Math.abs(p.z) > 0.15 || p.x > 0.25)) id = k; }
     if (T < 0.05 && this.gate > 0.5 && (id === 'sleeve' || id === 'inner')) return 'gate';
     // 套装里另一张露出来的边：还没拿出来时，抓哪张就抽哪张；封套靠墙以后点一下就换
     if (id.startsWith('mate')) return T < 0.05 ? this.gate > 0.5 ? 'gate' : id : T > 0.9 ? id : '';
@@ -584,7 +586,7 @@ export class Stage {
   }
   private handAt = new THREE.Vector3(1.5, 4.5, 10); private warm = new THREE.Color('#ffdcb8');
   private mood() {
-    if (this.hour !== this.lit) { this.light = daylight(this.hour); this.lit = this.hour; }
+    const sheer = !!this.place.sheer; if (this.hour !== this.lit || sheer !== this.soft) { this.light = daylight(this.hour); this.lit = this.hour; this.soft = sheer; /* 糊着纸的窗没有一格格的窗影 */ if (sheer) this.light.pane = 0; }
     const d = Math.max(this.dark, this.dim), l = this.light, on = 1 - d * 0.965; this.key.color.copy(l.key); this.key.intensity = l.keyI * on; this.key.position.copy(l.dir).multiplyScalar(11.6); this.hemi.color.copy(l.sky); this.hemi.intensity = l.skyI * on + d * l.lamp * 0.07; this.fill.color.copy(l.fill); this.fill.intensity = l.fillI * on; this.fill.position.copy(l.fillAt);
     // 深夜那间没有月光：四周是灯照在木头上的暖色，桌后的灯带给唱机和音箱勾一道边
     if (this.place.night) { this.hemi.color.set('#d9a981'); this.hemi.intensity = 0.8 * on; this.fill.color.set('#ffb070'); this.fill.intensity = 0.7 * on; this.fill.position.set(0.4, 1, -9); }

@@ -5,8 +5,8 @@ import type { Look } from './room';
 type Box = [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
 export interface RoomSpec {
   id: string; name: string; /** 这套桌面上摆的唱机 */ deck: string;
-  /** 永远是晚上 */ night?: boolean; /** 灯比别的房间亮几倍：深色的墙和桌子吃光 */ gain?: number;
-  /** 桌上的音响：外壳怎么做。功放每套都有（音量在它上面调），音箱可以不放 */ hifi: { shell: 'walnut' | 'white' | 'black'; speakers: boolean };
+  /** 永远是晚上 */ night?: boolean; /** 窗上糊着纸：光是匀的，没有一格格的太阳 */ sheer?: boolean; /** 灯比别的房间亮几倍：深色的墙和桌子吃光 */ gain?: number; /** 白天的天光亮几倍 */ bright?: number;
+  /** 桌上的音响：外壳怎么做、换成什么颜色。功放每套都有（音量在它上面调），音箱可以不放 */ hifi: { shell: 'walnut' | 'white' | 'black'; speakers: boolean; tint?: string };
   /** 材质，写在基本那套（`room.ts` 的 LOOKS）上面 */ looks: Record<string, Partial<Look>>;
   /** 墙上搁唱片的木托、画框 */ ledge: Look; /** 还没有收藏时墙上挂的画 */ picture?: string;
   /** 纱帘、玻璃灯的颜色 */ curtain: string;
@@ -31,6 +31,18 @@ export const ROOMS: RoomSpec[] = [
   {
     id: 'night', name: '深夜', deck: 'direct', night: true, gain: 4, hifi: { shell: 'black', speakers: true }, ledge: { map: 'oak', color: '#6b584c', rough: 0.5 }, curtain: '#4a3a31', desk: [-8.3, -6.6, -3.1, 9, 0, 2.9], lantern: 1.9, tall: [], shelf: [0, 1, 2, 3, 4].map(i => [bay(i), 3.1, -2.6, 2.62]),
     looks: { wall: { color: '#3d3733', map: 'plaster' }, slat: { map: 'oak', color: '#6b584c', rough: 0.6 }, trim: { color: '#2d2a28' }, ceil: { color: '#3b3734' }, oak: { color: '#55483f', rough: 0.4, grain: 0.35 }, inside: { color: '#463b34' }, floor: { color: '#4a3626', rough: 0.42 }, cloth: { map: 'wool', color: '#74381f', rough: 0.5 }, linen: { color: '#a08a6c' }, wool: { color: '#5c3f33' }, white: { color: '#c9c2b6' }, clay: { color: '#5a4a3e' }, art: { map: 'halves' } },
+  },
+  {
+    id: 'brick', name: '红砖', deck: 'garrard', gain: 1.5, bright: 1.3, hifi: { shell: 'black', speakers: true }, ledge: { color: '#232427', rough: 0.45 }, curtain: '#e9dcc2', desk: [-8.3, -4.45, -3.1, 9, 0, 2.9], lantern: 2.2, tall: [PLANT, [-6.3, 0, -3, -4.4, 3.4, -1.4]], shelf: [0, 1, 2, 3, 4].map(i => [bay(i), 3.1, -2.6, 2.62]),
+    looks: { wall: { color: '#e0d9d2', map: 'brick', rough: 0.9 }, trim: { color: '#2b2a28' }, ceil: { color: '#d8d3c9' }, oak: { map: 'walnut', color: '#f0d3b4', rough: 0.5 }, floor: { map: 'concrete', color: '#96938d', rough: 0.5, grain: 0 }, cloth: { map: 'wool', color: '#a05a2c', rough: 0.5 }, linen: { color: '#59636c' }, wool: { color: '#cdbfaa' }, leaf: { color: '#5b7f50' } },
+  },
+  {
+    id: 'tatami', name: '和室', deck: 'sondek', sheer: true, bright: 1.2, hifi: { shell: 'walnut', speakers: true }, ledge: { map: 'oak', color: '#efd6b4', rough: 0.5, grain: 0.5 }, picture: 'enso', curtain: '#f1ead9', desk: [-8.3, -6.6, -3.1, 9, 0, 2.9], lantern: 2.5, tall: [[-7.4, 0, -3, -3.6, 4.7, -1.3]], shelf: [0, 4].map(i => [bay(i), 3.1, -2.6, 2.62]),
+    looks: { wall: { color: '#ddd2ba', map: 'plaster' }, trim: { color: '#7a5a3e', rough: 0.55 }, ceil: { color: '#e9dfca' }, oak: { color: '#f3d9b5', rough: 0.52, grain: 0.5 }, inside: { color: '#d6b78f' }, floor: { map: 'tatami', color: '#eeeade', rough: 0.8, grain: 0.2 }, cloth: { color: '#3f5a7d' }, linen: { color: '#46503f' }, leaf: { color: '#b4532f' }, art: { map: 'enso' } },
+  },
+  {
+    id: 'pastel', name: '粉彩', deck: 'evo', hifi: { shell: 'white', speakers: true, tint: '#dcc3a4' }, ledge: { color: '#efe7da', rough: 0.45 }, curtain: '#f6ece0', desk: DESK, lantern: 1.9, tall: [PLANT, [-6.4, 0, -2.9, -4.3, 4.4, -1.6]], shelf: [0, 1].map(i => [bay(i), 3.1, -2.5, 2.62]),
+    looks: { wall: { color: '#e3cfc5', map: 'plaster' }, band: { color: '#c2907e' }, trim: { color: '#f1e9de' }, ceil: { color: '#f4ede3' }, oak: { map: undefined, color: '#93ab97', rough: 0.42, grain: 0 }, inside: { map: undefined, color: '#e5dacb', rough: 0.6 }, floor: { map: 'terrazzo', color: '#f1ece4', rough: 0.34, grain: 0 }, cloth: { color: '#dba63f' }, linen: { color: '#ecd3c6' }, wool: { color: '#e4e8e6' }, art: { map: 'halves' }, leaf: { color: '#5b8455' }, white: { color: '#d8cfc3' } },
   },
 ];
 const KEY = 'vinyl-room';

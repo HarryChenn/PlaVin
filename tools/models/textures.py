@@ -1,5 +1,5 @@
 """房间和唱机用的贴图，全部用噪声算出来，不用现成图片。用法：python textures.py 输出目录"""
-import sys, os
+import sys, os, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import gaussian_filter, map_coordinates
@@ -45,7 +45,7 @@ def staves(h, w, seed, cols, widths, archs, rings, pores=1.0, gap=.72, bend=1.0,
         b = board(y1 - y0, w, seed + 40 * (i + 1), *cols, rings=rings * widths[i], arch=archs[i], pores=pores, bend=bend, core=core); b = np.roll(b, int(R.random() * w), 1); b = b * (.95 + .10 * R.random()) * (1 + (R.random() - .5) * np.array([.02, 0, -.05])); b[0] *= gap; b[-1] *= (1 + gap) / 2; a[y0:y1] = b
     return a
 
-which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'tiger', 'cloth', 'wool', 'felt', 'rug', 'leaf', 'art', 'halves', 'plaster', 'concrete', 'brush']
+which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'tiger', 'cloth', 'wool', 'felt', 'rug', 'leaf', 'art', 'halves', 'plaster', 'concrete', 'brush', 'brick', 'tatami', 'terrazzo', 'hammer', 'enso']
 if 'oak' in which: save('oak', staves(1024, 2048, 11, ('#dccbb0', '#cbb594', '#957757'), [13, 17, 12], [0, .26, 0], 1.5, pores=.62, gap=.86), 88)
 if 'walnut' in which: save('walnut', staves(1024, 2048, 47, ('#8d6246', '#5f3d29', '#2a1912'), [1], [.085], 50, pores=.8, gap=1, bend=.3, core=.03), 88)
 if 'tiger' in which:
@@ -131,6 +131,38 @@ if 'plaster' in which:
 if 'concrete' in which:
     # 磨平的水泥：大块云纹、细砂、零星小气孔
     N = 1024; c = noise(N, N, 60, 80, 55) * .6 + noise(N, N, 18, 24, 56) * .4; v = .88 + .035 * c + .012 * noise(N, N, 5, 5, 57) + .016 * noise(N, N, .7, .7, 58); v = v - .22 * smooth(noise(N, N, 1.6, 1.6, 59), 3.1, 3.7); save('concrete', np.repeat(v[..., None], 3, 2) * np.array([1, .995, .985]), 76)
+if 'brick' in which:
+    # 清水红砖墙：一顺一错，灰缝凹下去。每块砖的深浅、缺角、烧花都不一样；光从左上来，砖沿有一丝亮、一丝影
+    W, H, NX, NY = 1792, 1280, 8, 16; bw, bh = W / NX, H / NY; y, x = np.mgrid[0:H, 0:W].astype(float); R = rs(91); wob = noise(H, W, 5, 7, 92) * .9 + noise(H, W, 1.4, 1.6, 93) * .55
+    row = np.floor(y / bh).astype(int); xx = (x + (row % 2) * bw / 2) % W; col = np.floor(xx / bw).astype(int); id_ = row * NX + col; n = NX * NY; pick = lambda a: a[id_]
+    fx, fy = xx % bw, y % bh; jx, jy = R.normal(0, 1.1, n), R.normal(0, 1.0, n); ex = np.minimum(fx - 5.2 - pick(jx), bw - 5.2 + pick(jx) - fx); ey = np.minimum(fy - 5.0 - pick(jy), bh - 5.0 + pick(jy) - fy)
+    q = 5.5; d = np.where((ex < q) & (ey < q), q - np.hypot(np.clip(q - ex, 0, None), np.clip(q - ey, 0, None)), np.minimum(ex, ey)) + wob * 1.5; on = smooth(d, -.6, 1.6)
+    base = np.array([hexc(c) for c in ('#a4583f', '#9a4f39', '#b0664a', '#8c4736', '#a65f49', '#7c4034', '#b57355', '#94503f')]); c = base[R.integers(0, len(base), n)] * R.uniform(.88, 1.10, n)[:, None]; brick = c[id_]
+    cloud = noise(H, W, 14, 26, 94) * .055 + noise(H, W, 3, 4, 95) * .05 + noise(H, W, .8, .8, 96) * .045; brick = brick * (1 + cloud[..., None]); burnt = smooth(noise(H, W, 20, 40, 97) + R.normal(0, .7, n)[id_], 1.5, 2.6); brick = mix(brick, hexc('#4e322b'), burnt * .55); lime = smooth(noise(H, W, 9, 13, 98), 1.7, 2.9); brick = mix(brick, hexc('#d9c4b2'), lime * .34); pit = smooth(noise(H, W, 1.1, 1.3, 99), 2.3, 3.1); brick = brick * (1 - .42 * pit[..., None])
+    mortar = hexc('#b7aa9a') * (1 + (noise(H, W, 1, 1, 100) * .06 + noise(H, W, 10, 14, 101) * .05))[..., None]; a = mix(mortar * .82, brick, on); hgt = gaussian_filter(on, 1.6, mode='wrap'); gy, gx = np.gradient(hgt); a = a * (1 + np.clip((gy * 1.5 + gx * .8), -.34, .22))[..., None]; shade = gaussian_filter(np.roll(on, 3, 0), 2.4, mode='wrap') * (1 - on); a = a * (1 - .22 * shade[..., None]); g = a.mean(-1, keepdims=True); save('brick', (g + (a - g) * .68) * np.array([.96, .98, 1.0]), 70)
+if 'tatami' in which:
+    # 灯心草席：草茎顺着长边走，棉线每隔一指宽压一道，压着的地方一鼓一凹
+    H, W = 768, 768; y, x = np.mgrid[0:H, 0:W].astype(float); n, m = 96, 18; R = rs(111); f = y / H * n; k = np.floor(f).astype(int) % n; r = f % 1 - .5; g = x / W * m; t = (g + .5 * (k % 2)) % 1
+    body = np.sqrt(np.clip(1 - (r * 1.95) ** 2, 0, 1)); puff = .80 + .20 * np.sin(np.pi * t) ** .6; tone = R.normal(0, .045, n)[k] + noise(H, W, .7, 90, 112) * .035 + noise(H, W, 60, 80, 113) * .02 + noise(H, W, .8, 5, 114) * .02
+    v = (.60 + .40 * body) * puff * (1 + tone); hue = np.clip(.5 + R.normal(0, .5, n)[k] * .5 + noise(H, W, 30, 60, 115) * .16, 0, 1); save('tatami', mix(np.broadcast_to(hexc('#d9cf9c'), (H, W, 3)), hexc('#cdb985'), hue) * v[..., None] * 1.06, 72)
+if 'terrazzo' in which:
+    # 水磨石：白水泥里大大小小的石子，磨平了，边是碎的
+    from scipy.spatial import cKDTree
+    N = 1280; R = rs(121); y, x = np.mgrid[0:N, 0:N].astype(float); w = np.stack([noise(N, N, 6, 6, 122) * 3.2 + noise(N, N, 1.6, 1.6, 123) * .9, noise(N, N, 6, 6, 124) * 3.2 + noise(N, N, 1.6, 1.6, 125) * .9], -1); a = np.broadcast_to(hexc('#efe8de'), (N, N, 3)) * (1 + (noise(N, N, 40, 50, 126) * .012 + noise(N, N, .8, .8, 127) * .018))[..., None]
+    chips = [hexc(c) for c in ('#d98f72', '#8fa58d', '#e0b565', '#5d6b6a', '#c9b9a6', '#b8604a', '#fbf7ef', '#a7b7b9')]
+    for i, (cnt, lo, hi, share) in enumerate(((190, .30, .47, .62), (900, .26, .46, .50), (4200, .24, .44, .42))):
+        p = R.uniform(0, N, (cnt, 2)); T = cKDTree(p, boxsize=N); q = (np.stack([y, x], -1) + w * (1 if i < 2 else .5)) % N; d, k = T.query(q.reshape(-1, 2), k=2, workers=-1); d = d.reshape(N, N, 2); k = k[:, 0].reshape(N, N); gap = d[..., 1] - d[..., 0]; keep = R.random(cnt) < share; cell = N / math.sqrt(cnt); inn = smooth(gap - R.uniform(lo, hi, cnt)[k] * cell * .55, -.6, 1.4) * keep[k]; col = np.array([chips[j] for j in R.choice(len(chips), cnt, p=[.17, .16, .13, .10, .16, .09, .10, .09])]) * R.uniform(.9, 1.08, cnt)[:, None]
+        c = col[k] * (1 + noise(N, N, 3, 9, 130 + i) * .045 + noise(N, N, .8, .8, 133 + i) * .02)[..., None]; a = mix(a, c, inn); a = a * (1 - .10 * (np.exp(-((gap - R.uniform(lo, hi, cnt)[k] * cell * .55) / 1.4) ** 2) * keep[k])[..., None])
+    g = a.mean(-1, keepdims=True); save('terrazzo', g + (a - g) * .80, 76)
+if 'hammer' in which:
+    # 锤纹漆：漆面收缩成一粒粒圆鼓包，中间高、边上一圈细沟。只当凹凸用
+    from scipy.spatial import cKDTree
+    N, K = 512, 30; R = rs(141); g_ = np.stack(np.meshgrid(np.arange(K), np.arange(K), indexing='ij'), -1).reshape(-1, 2) + .5; p = ((g_ + R.normal(0, .27, g_.shape)) * N / K) % N; y, x = np.mgrid[0:N, 0:N].astype(float); d, _ = cKDTree(p, boxsize=N).query(np.stack([y, x], -1).reshape(-1, 2), k=2); d = d.reshape(N, N, 2); v = smooth(d[..., 1] - d[..., 0], 0, 9.5); v = gaussian_filter(v, 1.1, mode='wrap') * .8 + .1; save('hammer', np.repeat(v[..., None], 3, 2), 72)
+if 'enso' in which:
+    # 墙上的画，原创：一笔墨圈，唱片一样转一圈，收笔处飞白
+    W, H = 1024, 720; y, x = np.mgrid[0:H, 0:W].astype(float); cx, cy, r0 = 512, 366, 214; ang = np.arctan2(y - cy, x - cx); rad = np.hypot(x - cx, y - cy); start = 2.15; t = ((ang - start) % (2 * np.pi)) / (2 * np.pi); R = rs(151)
+    rr = r0 + 13 * np.sin(t * 5.3 + .4) - 24 * t; half = 40 * np.clip(t / .03, 0, 1) ** .45 * (1 - .46 * t) * (1 - .22 * np.sin(t * 9)) ; u = (rad - rr) / half; hair = np.interp((u + 1) * 60, np.arange(122), gaussian_filter(R.standard_normal(122), .8)) ; dry = smooth(t, .42, .97); streak = smooth(hair + noise(H, W, 9, 9, 152) * .35, -1.25 + 2.5 * dry, -.75 + 2.7 * dry); edge = 1 - smooth(np.abs(u) + noise(H, W, 2.2, 2.2, 153) * .025, .93, 1.02); ink = edge * streak * (1 - smooth(t, .975, .995)) * (.90 + .06 * noise(H, W, 16, 16, 154))
+    paper = np.broadcast_to(hexc('#ece3d0'), (H, W, 3)) * (1 + noise(H, W, .8, .8, 155) * .014 + noise(H, W, 1, 14, 156) * .013 + noise(H, W, 40, 60, 157) * .012)[..., None]; a = mix(paper, hexc('#1d1b1a'), np.clip(ink, 0, 1)); d = (np.abs(x - 760) < 19) & (np.abs(y - 566) < 19); d2 = (np.hypot(x - 760, y - 566) < 9.5); a[d & ~d2] = hexc('#a63a28') * .98; save('enso', a, 82)
 if 'spines' in which:
     # 唱片柜里的书脊：64 条，名字都是编的
     from PIL import ImageFont

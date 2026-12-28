@@ -1,10 +1,10 @@
 import { fold, isBy } from './all';
 import type { Album } from './types';
-import { credits, nobody, tongues } from './words';
+import { aka, credits, nobody } from './words';
 
 /** 一位歌手或一个乐队：raw 是资料里的原样，拿去找他的全部唱片；top 是最热门的一张；n 是眼下看到他的几张 */
 export interface Artist { raw: string; top: Album; n: number }
-const bare = (s: string) => fold(s).replace(/^the /, ''), forms = (raw: string) => [...new Set([raw, ...tongues(raw)].map(bare))].filter(Boolean);
+const bare = (s: string) => fold(s).replace(/^the /, ''), forms = (raw: string) => [...new Set([raw, ...aka(raw)].map(bare))].filter(Boolean);
 /** 署名里的一个个名字；“群星”“佚名”不算人 */
 const names = (a: Album) => credits(a.artist).filter((x, i) => i % 2 === 0 && !nobody(x)).map(x => x.trim());
 
@@ -24,12 +24,26 @@ export function singers(q: string, list: Album[], max = 4): Artist[] {
   // 热门的在前：只打 miles，先出 Miles Davis，再出就叫 Miles 的那位
   return out.sort((a, b) => l.indexOf(a.top) - l.indexOf(b.top));
 }
-/** 是不是只有他一个人署名 */
-export const alone = (a: Album, who: string) => { const f = forms(who); return forms(a.artist).some(x => f.includes(x)); };
+const east = (s: string) => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(s);
+/** 按 Jay Chou 找来的唱片里，没署这个名字的多半都署“周杰倫”：是同一个人换了一种文字写。list 是索引认作他的那些 */
+export function otherName(who: string, list: Album[]): string | undefined {
+  if (aka(who).length > 1) return; const at = new Map<string, { raw: string; n: number }>(); let rest = 0;
+  for (const a of list) { if (isBy(a, who)) continue; rest++; const l = names(a), k = l.length === 1 && east(l[0]) !== east(who) && fold(l[0]); if (!k) continue; const o = at.get(k); if (o) o.n++; else at.set(k, { raw: l[0], n: 1 }); }
+  const top = [...at.values()].sort((a, b) => b.n - a.n)[0]; return top && top.n > 1 && top.n >= rest / 2 ? top.raw : undefined;
+}
+/** 两份都按热门排的名单并成一份：短的里面多出来的，跟在它前面那张后面 */
+export function weave<T>(a: T[], b: T[]): T[] {
+  const [long, short] = a.length < b.length ? [b, a] : [a, b], out = [...long], had = new Set(long); let at = 0;
+  for (const x of short) { if (had.has(x)) at = out.indexOf(x) + 1; else out.splice(at++, 0, x); } return out;
+}
+/** 只差拼法或缩写：Riuichi Sakamoto、Gushima N.。姓要一样，别的词开头的字母要对得上，Janet Jackson 不是 Michael Jackson */
+const spelt = (x: string, who: string) => { const w = who.split(' '), l = x.split(' '); return w.length > 1 && l.some(y => y.length > 2 && w.includes(y)) && l.every(y => w.includes(y) || w.some(z => !l.includes(z) && z[0] === y[0])); };
+/** 是不是只有他一个人署名。a 得是已经认作他的唱片 */
+export const alone = (a: Album, who: string) => { const f = forms(who), l = names(a); return forms(a.artist).some(x => f.includes(x)) || l.length === 1 && forms(l[0]).some(x => f.some(y => spelt(x, y))); };
 /** 和他一起署名的人，合作得多的、热门的在前 */
 export function mates(who: string, list: Album[], max = 8): Artist[] {
   const me = new Set(forms(who)), at = new Map<string, Artist>();
-  for (const a of list) { if (alone(a, who)) continue; const l = names(a).flatMap(x => { const y = x.split(/\s*[,&、]\s+/); return y.length > 1 && y.some(z => me.has(bare(z))) ? y : [x]; }).filter(x => !nobody(x) && !forms(x).some(f => me.has(f)) && !isBy({ artist: x } as Album, who)); for (const x of l) { const k = forms(x)[0], o = at.get(k); if (o) o.n++; else at.set(k, { raw: x, top: a, n: 1 }); } }
+  for (const a of list) { if (alone(a, who)) continue; const l = names(a).flatMap(x => { const y = x.split(/\s*[,&、]\s+/); return y.length > 1 && y.some(z => me.has(bare(z))) ? y : [x]; }).filter(x => !nobody(x) && !forms(x).some(f => me.has(f) || [...me].some(y => spelt(f, y))) && !isBy({ artist: x } as Album, who)); for (const x of l) { const k = forms(x)[0], o = at.get(k); if (o) o.n++; else at.set(k, { raw: x, top: a, n: 1 }); } }
   return [...at.values()].map((x, i) => ({ x, i })).sort((p, q) => q.x.n - p.x.n || p.i - q.i).slice(0, max).map(p => p.x);
 }
 /** 一串唱片里出现的不同歌手，给“同样风格的歌手”用 */

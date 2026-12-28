@@ -11,10 +11,10 @@ export interface Meter { l: number; r: number; kick: number }
 export interface Hifi { root: THREE.Group; /** 立着会挡视线的：两只音箱，有的桌面不放 */ tall: THREE.Object3D[]; ready: Promise<void>; /** 功放的音量旋钮 */ knob: THREE.Object3D; light(k: number): void; update(m: Meter, volume: number, dt: number): void }
 
 /** 三种外壳：胡桃木、白漆、黑。跟着房间走 */
-function looks(shell: 'walnut' | 'white' | 'black'): Record<string, Look> {
+function looks(shell: 'walnut' | 'white' | 'black', tint?: string): Record<string, Look> {
   const wood = shell === 'walnut', white = shell === 'white', black = shell === 'black';
   return {
-    shell: wood ? { map: tile('walnut'), color: '#d8d0cc', roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.3 } : white ? { color: '#cbcac5', roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.1 } : { color: '#2b2b2d', roughness: 0.5 }, baffle: { color: white ? '#c3c2bd' : '#17181a', roughness: 0.55 },
+    shell: wood ? { map: tile('walnut'), color: '#d8d0cc', roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.3 } : white ? { color: tint ?? '#cbcac5', roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.1 } : { color: '#2b2b2d', roughness: 0.5 }, baffle: { color: white ? '#c3c2bd' : '#17181a', roughness: 0.55 },
     rim: { color: white ? '#d5d7d7' : '#8d9192', metalness: 1, roughness: 0.34, brush: true }, rubber: { color: '#151516', roughness: 0.62 }, dark: { color: '#141516', roughness: 0.6 }, black: { color: '#17181a', metalness: 0.35, roughness: 0.36 }, paper: { color: '#2c2d2f', roughness: 0.85 }, cap: { color: '#232426', roughness: 0.5 }, guide: { color: white ? '#dcdbd7' : '#1f2022', roughness: 0.42 },
     dome: { color: '#34373a', roughness: 0.38, metalness: 0.5 }, steel: { color: '#e4e6e6', metalness: 1, roughness: 0.12 }, brass: { color: '#c9a052', metalness: 1, roughness: 0.24 }, ink: { color: black ? '#d6cfbf' : '#26241f', roughness: 0.6 }, inkb: { color: white ? '#3a3a38' : '#a9a69c', roughness: 0.6 }, inkl: { color: '#e4ded0', roughness: 0.6 }, red: { color: '#b5322a', roughness: 0.4 }, white: { color: '#efefeb', roughness: 0.3 },
     face: black ? { color: '#26272a', metalness: 0.8, roughness: 0.42, brush: true } : white ? { color: '#cbcac5', roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.1 } : { color: '#d3cfc4', metalness: 0.85, roughness: 0.36, brush: true }, knob: { color: black ? '#3a3b3e' : white ? '#e2e4e4' : '#dcd9d0', metalness: 1, roughness: 0.28, brush: true }, led: { color: '#300', emissive: '#ff7a3a', emissiveIntensity: 2.4 },
@@ -23,7 +23,7 @@ function looks(shell: 'walnut' | 'white' | 'black'): Record<string, Look> {
 
 /** 功放和一对书架箱。形体来自 `src/models/hifi.glb`（`tools/models/hifi.py`）。换唱机不动它 */
 export function buildHifi(room: RoomSpec): Hifi {
-  const { shell, speakers } = room.hifi;
+  const { shell, speakers, tint } = room.hifi;
   const root = new THREE.Group(), MY = 0.52, place = (x: number, z: number, turn: number, w: number, d: number) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn; root.add(g); g.add(contactShadow(w, d, 0.5)); g.updateMatrixWorld(true); return g; };
   // 都摆正：音箱在桌子两头、离唱机一样远；功放往里收一点，默认机位里旋钮不会躲到左下角的播放键后面
   const boxes = speakers ? [place(-7.1, -1.85, 0, 2.7, 2.9), place(7.8, -1.85, 0, 2.7, 2.9)] : [], amp = place(-3.95, -0.35, 0, 3.8, 3.1), cones = boxes.map(b => { const c = new THREE.Group(); b.add(c); return c; });
@@ -48,7 +48,7 @@ export function buildHifi(room: RoomSpec): Hifi {
 
   bundle(wires, root);
 
-  const mats = surface(looks(shell)); let metal: THREE.MeshPhysicalMaterial[] = [];
+  const mats = surface(looks(shell, tint)); let metal: THREE.MeshPhysicalMaterial[] = [];
   const ready = model('hifi').then(({ scene, ao }) => {
     for (const o of [...scene.children]) {
       const n = o.name.replace('~', ''); if (n === 'amp') { mats.dress(o, '', ao); amp.add(o); }
