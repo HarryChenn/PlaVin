@@ -1,4 +1,4 @@
-import { fold, isBy } from './all';
+import { fold, isBy, titled } from './all';
 import type { Album } from './types';
 import { aka, credits, east, nobody, tightHan } from './words';
 
@@ -23,13 +23,17 @@ export function singers(q: string, list: Album[], max = 4): Artist[] {
   for (const a of l.slice(0, 80)) { if (mine(a)) continue; for (const x of names(a)) if (has(x) && !out.some(o => forms(o.raw).some(f => forms(x).some(g => g === f || g.startsWith(f + ' ') && /[,&/+、]/.test(x) || /* 带乐队的同一位：The New Miles Davis Quintet */ f.includes(' ') && ` ${g} `.includes(` ${f} `))))) add(x, a); }
   // 有整个词对上的，就不要只对上开头几个字母的
   if (out.some(x => has(x.raw) > 1)) out.splice(0, out.length, ...out.filter(x => has(x.raw) > 1));
-  // 打的是专辑名、外号、别的写法：头一张就叫这个名字，或者前面大半都是同一位的
-  if (!out.length && l.length) { const x = names(l[0])[0], head = l.slice(0, 12); if (x && (bare(l[0].title) === k || head.length > 3 && head.filter(a => his(a, x)).length > head.length * 0.6)) add(x, l[0]); }
+  // 打的是专辑名：头一张就叫这个名字，唱它的人也要有，哪怕另有人就叫这个名字
+  if (l.length && titled(l[0].title) === titled(q) && !mine(l[0])) { const x = names(l[0])[0]; if (x) { if (out.length >= max) out.pop(); add(x, l[0]); } }
+  // 打的是外号、别的写法：前面大半都是同一位的
+  if (!out.length && l.length) { const x = names(l[0])[0], head = l.slice(0, 12); if (x && head.length > 3 && head.filter(a => his(a, x)).length > head.length * 0.6) add(x, l[0]); }
   // 有的唱片只写着他另一种文字的名字：两个名字一起带到他的页面去
   for (const x of out) { if (aka(x.raw).length > 1 || l.every(a => !his(a, x.raw) || isBy(a, x.raw))) continue; const other = l.flatMap(names).flatMap(y => aka(y).length > 1 ? aka(y) : []).find(y => east(y) !== east(x.raw) && kin(x.raw).has(bare(y))); if (other) x.raw = `${x.raw} = ${other}`; }
   for (const a of l) { const x = mine(a); if (x) x.n++; }
+  // 只署了姓的（Karajan）和写全名的是一位，唱片多的那边留下；Kiss 不会让给 French Kiss
+  const last = (x: Artist) => !fold(x.raw).includes(' ') && out.some(y => y !== x && y.n > x.n && !/[,&/+、]| and /i.test(y.raw) && fold(y.raw).endsWith(' ' + fold(x.raw)));
   // 热门的在前：只打 miles，先出 Miles Davis，再出就叫 Miles 的那位
-  return out.sort((a, b) => l.indexOf(a.top) - l.indexOf(b.top));
+  return out.filter(x => !last(x)).sort((a, b) => l.indexOf(a.top) - l.indexOf(b.top));
 }
 /** 按 Jay Chou 找来的唱片里，没署这个名字的多半都署“周杰倫”：是同一个人换了一种文字写。list 是索引认作他的那些。只有一张、名字只有一个词的（Sora 和 이소라 是两个人）靠不住，least 给 1 才给出来，要再反过来查一遍，用 backs 核对 */
 export function otherName(who: string, list: Album[], least = 2): string | undefined {

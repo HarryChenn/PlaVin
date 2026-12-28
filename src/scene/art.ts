@@ -215,13 +215,14 @@ export function drawDiscIcon(S: number, p: Pressing, a?: Album, cover?: HTMLImag
 /** 沿半径的一维法线 + 粗糙度（透明通道是声槽疏密；外缘略微隆起），竖向为半径（0 = 标芯边缘，1 = 外缘） */
 export function grooveProfile(map: GrooveMap, seed: string): { normal: Uint8Array; rough: Uint8Array; n: number } {
   const n = 4096, normal = new Uint8Array(n * 4), rough = new Uint8Array(n * 4), { label, radius, locked } = map.dims, R = rng(seed), N = noise(seed);
+  const last = Math.min(...map.bands.map(b => Math.min(b.r0, b.r1)));
   for (let i = 0; i < n; i++) {
     const r = label + (i + 0.5) / n * (radius - label), inBand = map.bands.some(b => r <= Math.max(b.r0, b.r1) && r >= Math.min(b.r0, b.r1)), wide = !inBand && !!map.bands.length && r > locked && r < map.dims.outer;
     // 响度起伏在实物上是肉眼可见的深浅环纹
     const loud = N(r * 34, 3), fine = Math.sin(i * 1.45) * (0.35 + loud * 0.5) + (R() - 0.5) * 0.3;
     const lip = (r - map.dims.outer) / (radius - map.dims.outer), ny = inBand ? fine * 0.55 : wide ? (Math.sin(i * 0.16) > 0.9 ? 0.5 : 0) : lip > 0 && lip < 0.45 ? -0.2 * Math.sin(lip / 0.45 * Math.PI) : 0;
     normal[i * 4] = 128; normal[i * 4 + 1] = 128 + ny * 127; normal[i * 4 + 2] = Math.sqrt(1 - ny * ny) * 127 + 128; normal[i * 4 + 3] = 255;
-    const ro = inBand ? 0.24 + loud * 0.26 : 0.1; rough[i * 4] = rough[i * 4 + 1] = rough[i * 4 + 2] = ro * 255; rough[i * 4 + 3] = (inBand ? 0.5 + loud * 0.5 : wide ? 0.15 : 0) * 255;
+    /* 曲间只有一两毫米宽，太光滑了远看会碎成虚线 */ const gap = wide && r > last, ro = inBand ? 0.24 + loud * 0.26 : gap ? 0.18 : 0.1; rough[i * 4] = rough[i * 4 + 1] = rough[i * 4 + 2] = ro * 255; rough[i * 4 + 3] = (inBand ? 0.5 + loud * 0.5 : gap ? 0.36 : wide ? 0.15 : 0) * 255;
   }
   return { normal, rough, n };
 }

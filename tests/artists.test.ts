@@ -9,6 +9,10 @@ describe('搜索里的歌手', () => {
     const l = [al('Nujabes / Fat Jon', 'Departure'), al('Nujabes'), al('Nujabes, L-Universe'), al('Nujabes Feat. Shing02')];
     expect(raws('nujabes', l)).toEqual(['Nujabes']); expect(singers('nujabes', l)[0].n).toBe(4);
   });
+  it('打的是专辑名：唱它的人在前，哪怕有人就叫这个名字', () => { expect(raws('love supreme', [al('John Coltrane', 'A Love Supreme'), al('Love Supreme')])).toEqual(['John Coltrane', 'Love Supreme']); expect(raws('low', [al('David Bowie', 'Low'), al('Low')])).toEqual(['David Bowie', 'Low']); });
+  it('只署姓的和写全名的只列一位', () => {
+    const l = [al('Herbert von Karajan'), al('Karajan'), al('Herbert von Karajan')]; expect(raws('karajan', l)).toEqual(['Herbert von Karajan']); expect(raws('kiss', [al('Kiss'), al('Kiss'), al('French Kiss')])).toEqual(['Kiss', 'French Kiss']);
+  });
   it('The 可以不打，只打一部分名字也列出来', () => {
     expect(raws('beatles', [al('The Beatles')])).toEqual(['The Beatles']);
     expect(raws('prince', [al('Prince'), al('Prince And The Revolution'), al('Prince Buster')])).toEqual(['Prince', 'Prince Buster']);
