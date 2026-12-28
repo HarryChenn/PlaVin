@@ -8,6 +8,8 @@ import { BACK, bundle, plug, WIRE } from './wires';
 
 /** 毛毡：纤维只有几毫米长，比别的贴图铺得密 */
 const nap = () => { const t = tile('felt'); t.repeat.set(3, 3); return t; };
+/** 锤纹漆的鼓包 */
+const hammer = () => { const t = tile('hammer', false); t.repeat.set(3.6, 3.6); return t; };
 /** 唱头偏多少；直线唱臂：滑车那条线离主轴多远 */
 const BETA = 0.37, RAIL = -1.5;
 const ARM_Y = 0.2;
@@ -36,9 +38,10 @@ export function buildTurntable(spec: TurntableSpec): TurntableRig {
   // 四向板：上抬、下落、往里、往外；停止键和开始键是同一条板的两头
   if (cue && linear) { const [, , w, d] = at.cue!; for (const [n, x, z, a, b] of [['cueup', 0, -0.3, 1, 0.4], ['cuedown', 0, 0.3, 1, 0.4], ['cuein', -0.32, 0, 0.36, 0.2], ['cueout', 0.32, 0, 0.36, 0.2]] as const) { zone(n, cue, box(w * a, 0.24, d * b), x * w, 0.05, z * d); const o = new THREE.Object3D(); o.position.set(x * w, 0.03, z * d); cue.add(o); controls[n] = o; } }
   if (at.off) key('off', at.off);
+  if (at.dial) part('dial', root, at.dial[0], DECK, at.dial[1]);
   const tower = at.power ? key('power', at.power, 0.28, 0.12) : undefined;
   // 留声机：侧面的摇柄也能开
-  const crank = kind === 'lever' ? part('crank', root, 0, 0.86, 0.2) : undefined; if (crank) zone('start', crank, box(0.7, 0.95, 0.34), 2.2, -0.3, 0);
+  const crank = spec.id === 'horn' ? part('crank', root, 0, 0.86, 0.2) : undefined; if (crank) zone('start', crank, box(0.7, 0.95, 0.34), 2.2, -0.3, 0);
 
   // 唱臂：swing 绕立柱转（或顺着导轨走），arm 还会抬
   const armTop = Y0 + HALF + ARM_Y, swing = linear ? part('yoke', root, 2, armTop, RAIL) : part('yoke', root, PX, armTop, PZ), arm = part('arm', swing), nx = ARM_LEN - 0.52 * Math.cos(BETA), nz = -0.52 * Math.sin(BETA);
@@ -67,20 +70,20 @@ export function buildTurntable(spec: TurntableSpec): TurntableRig {
     plug(w, k, new THREE.Vector3(1.27, y, z - 0.03), BACK, fall(1.27, 1.27), 0.03, k.black); for (const i of [0, 1]) { const x = 1.67 + i * 0.17; plug(w, k, new THREE.Vector3(x, y, z - 0.075), BACK, fall(x, x - i * 0.1), 0.022, i ? k.red : k.white); } bundle(w, root);
   }
 
-  const mats = surface(looks(spec)), glowing: Record<string, THREE.MeshPhysicalMaterial[]> = {}, live = /^(start|rpm\d+|cue|vol|arm|yoke)$/;
+  const mats = surface(looks(spec)), glowing: Record<string, THREE.MeshPhysicalMaterial[]> = {}, live = /^(start|rpm\d+|dial|cue|vol|arm|yoke)$/;
   const ready = model(`tt-${spec.id}`).then(({ scene, ao }) => {
     for (const o of [...scene.children]) {
-      const name = o.name.replace('~', ''), to = parts[name]; if (!to) continue; const id = name === 'yoke' ? 'arm' : name; o.userData.name = name;
+      const name = o.name.replace('~', ''), to = parts[name]; if (!to) continue; const id = name === 'yoke' ? 'arm' : name === 'dial' ? 'rpm33' : name; o.userData.name = name;
       // 模型按唱机整体的坐标做；自己会转的部件，原点在转轴上
       if (to !== swing && to !== arm) o.position.sub(to.position); to.add(o);
       const own = live.test(name) ? id : ''; const got = mats.dress(o, own, ao); if (own) (glowing[own] ??= []).push(...got);
     }
   });
   void ready.then(() => { rev++; }, () => {});
-  const pressed: Record<string, number> = {}; let rev = 0, held = '', turn = 0, spin = 0, knob = 0, wind = 0, was = false;
+  const pressed: Record<string, number> = {}; let rev = 0, held = '', turn = 0, step = 0, spin = 0, knob = 0, wind = 0, was = false;
   return {
-    root, ready, get parts() { return (rev + (cue ? cue.rotation.x + cue.position.y * 8 : 0) + start.position.y * 8 + start.rotation.y + start.rotation.x + (tower?.rotation.y ?? 0) + (crank?.rotation.x ?? 0)) || 0; }, platter, stylus, hits, controls, armPlaneY: armTop,
-    light(id, k) { for (const m of glowing[linear ? id.startsWith('cue') ? 'cue' : id === 'off' ? 'start' : id === 'rpm45' ? 'rpm33' : id : id] ?? []) if (!/^lamp/.test(m.name)) { m.emissive.set('#ffffff'); m.emissiveIntensity = k; } },
+    root, ready, get parts() { return (rev + (cue ? cue.rotation.x + cue.position.y * 8 : 0) + start.position.y * 8 + start.rotation.y + start.rotation.x + (tower?.rotation.y ?? 0) + (parts.dial?.rotation.y ?? 0) + (crank?.rotation.x ?? 0)) || 0; }, platter, stylus, hits, controls, armPlaneY: armTop,
+    light(id, k) { for (const m of glowing[linear ? id.startsWith('cue') ? 'cue' : id === 'off' ? 'start' : id === 'rpm45' ? 'rpm33' : id : at.dial && id.startsWith('rpm') ? 'rpm33' : id] ?? []) if (!/^lamp/.test(m.name)) { m.emissive.set('#ffffff'); m.emissiveIntensity = k; } },
     press(id) { pressed[id] = 1; }, hold(id) { if (held) pressed[held] = 1; held = id; },
     radiusFromPoint(p) { if (linear) return Math.min(2.04, Math.max(0.52, p.x)); const a = Math.atan2(p.z - PZ, p.x - PX); let t = BASE - a; if (t < -Math.PI) t += Math.PI * 2; const th = Math.min(armAngle(2.04), Math.max(armAngle(0.52), t)); return Math.sqrt(2.15 ** 2 + ARM_LEN ** 2 - 2 * 2.15 * ARM_LEN * Math.cos(th)); },
     update(d, power, ad, ride = 0, dt = 0) {
@@ -90,10 +93,11 @@ export function buildTurntable(spec: TurntableSpec): TurntableRig {
       const dip = (id: string) => { const v = held === id ? 1 : pressed[id] ?? 0; if (v > 0) pressed[id] = Math.max(0, v - dt * 5); const t = Math.min(1, v * 1.6); return t * t * (3 - 2 * t); };
       const glide = (k: number) => dt ? 1 - Math.exp(-dt * k) : 1; spin += ((d.motor ? 1 : 0) - spin) * glide(14);
       const tip = (g: THREE.Group, front: string, back: string) => { const t = 0.024 * (dip(front) - dip(back)); g.rotation.x = t; g.position.y = DECK - 0.24 * t; };
-      if (linear) tip(start, 'start', 'off'); else if (kind === 'push') start.position.y = DECK - 0.02 * dip('start') - (d.motor ? 0.006 : 0); else if (kind === 'rock') start.rotation.x = 0.13 * (2 * spin - 1); else if (kind === 'lever') start.rotation.y = 0.32 * (spin - 1);
+      if (linear) tip(start, 'start', 'off'); else if (kind === 'push') start.position.y = DECK - 0.02 * dip('start') - (d.motor ? 0.006 : 0); else if (kind === 'rock') start.rotation.x = 0.13 * (2 * spin - 1); else if (kind === 'lever') start.rotation.y = (spec.throw ?? 0.32) * (spin - 1) * (spec.throw ? -1 : 1);
       else { /* 从 OFF 往左是 33、往右是 45 */ const to = d.motor ? d.speed === 78 ? 3 : d.speed === 45 ? 1 : -1 : 0; knob += (to - knob) * glide(12); start.rotation.y = knob * Math.PI / 6; }
       if (linear) tip(keys[0], 'rpm33', 'rpm45'); else keys.forEach((g, i) => { const r = spec.speeds[i]; g.position.y = DECK - 0.012 * dip(`rpm${r}`) - (kind !== 'turn' && d.speed === r ? 0.009 : 0); });
       if (cue && linear) { cue.position.y = DECK - 0.008 * dip('cue'); cue.rotation.x = 0.014 * (dip('cuedown') - dip('cueup')); cue.rotation.z = 0.014 * (dip('cuein') - dip('cueout')); } else if (cue) cue.rotation.x += ((d.cueUp ? -0.35 : 0.12) - cue.rotation.x) * glide(16);
+      if (at.dial) { step += (spec.speeds.indexOf(d.speed) - step) * glide(12); parts.dial.rotation.y = -at.dial[2] * step; }
       adaptor.visible = ad; if (tower) { turn += ((power ? 0 : 0.7) - turn) * glide(14); tower.rotation.y = turn; }
       // 留声机：开的时候摇柄转两圈上弦
       if (d.motor && !was) wind = Math.PI * 4; was = d.motor; if (crank && wind > 0) { const q = Math.min(wind, dt * 9); wind -= q; crank.rotation.x -= q; }
@@ -106,7 +110,8 @@ function looks({ id, top }: TurntableSpec): Record<string, Look> {
   const wire = (c: string): Look => ({ color: c, roughness: 0.5 }), lamp = (c: string, on: string): Look => ({ color: c, emissive: on, emissiveIntensity: 0, roughness: 0.3 }), horn = id === 'horn', night = id === 'direct', led = night ? '#ff4326' : '#ffb24a';
   return {
     // 白漆底座；直驱那台是喷砂的深灰铝壳
-    body: night ? { color: '#4d5663', metalness: 0.3, roughness: 0.46 } : { color: '#d6d5d0', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 }, enamel: { color: '#cbccc6', roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.16 },
+    body: night ? { color: '#4d5663', metalness: 0.3, roughness: 0.46 } : id === 'evo' ? /* 哑光金黄 */ { color: '#bd8820', roughness: 0.5, clearcoat: 0.12, clearcoatRoughness: 0.5 } : { color: '#d6d5d0', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 }, enamel: id === 'garrard' ? { color: '#8f9794', metalness: 0.45, roughness: 0.36, clearcoat: 0.4, clearcoatRoughness: 0.2, bumpMap: hammer(), bumpScale: 0.7 } : { color: '#cbccc6', roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.16 },
+    ...id === 'garrard' && { slate: { map: tile('concrete'), color: '#43423f', roughness: 0.7 } }, carbon: { color: '#26282b', metalness: 0.35, roughness: 0.34, clearcoat: 0.8, clearcoatRoughness: 0.14 },
     alu: { color: '#cdd0d0', metalness: 1, roughness: 0.27, brush: true }, satin: { color: night ? '#a9abad' : '#c6c9c9', metalness: 1, roughness: 0.31, brush: true }, steel: { color: '#e4e6e6', metalness: 1, roughness: 0.1 }, gun: { color: '#8b8d90', metalness: 1, roughness: 0.2 }, brass: { color: horn ? '#bd985a' : '#c9a052', metalness: 1, roughness: horn ? 0.22 : 0.24 }, gold: { color: '#dcb866', metalness: 1, roughness: 0.22 },
     black: { color: '#1b1c1e', metalness: 0.2, roughness: 0.42 }, dark: { color: '#1c1d1f', roughness: 0.5 }, rubber: { color: '#171717', roughness: 0.88 }, wood: { map: tile(horn ? 'tiger' : 'walnut'), color: horn ? '#c3a48c' : id === 'radial' ? new THREE.Color(1.75, 1.45, 1.05) : '#ffffff', roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.28 },
     seam: { color: '#2a1509', roughness: 0.5 }, felt: { color: horn ? '#2c6a55' : '#4a4b4c', roughness: 1, map: nap() }, glass: { color: '#cfe8df', roughness: 0.04, transparent: true, opacity: 0.38, clearcoat: 1, clearcoatRoughness: 0.02, slab: [top - 0.14, 0.12] }, leather: { color: '#4a2c1c', roughness: 0.7 },

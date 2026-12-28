@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix, Quaternion
 
 P = lambda x, y, z: Vector((x, -z, y))
 """每张贴图铺多大（世界单位）：u 顺着木纹、v 横着"""
-SIZE = {'oak': (10, 5), 'floor': (15.2, 15.2), 'walnut': (9, 4.5), 'tiger': (6, 3), 'cloth': (2.6, 2.6), 'wool': (2.2, 2.2), 'brush': (3, 3), 'plaster': (14, 14)}
+SIZE = {'oak': (10, 5), 'floor': (15.2, 15.2), 'walnut': (9, 4.5), 'tiger': (6, 3), 'cloth': (2.6, 2.6), 'wool': (2.2, 2.2), 'brush': (3, 3), 'plaster': (14, 14), 'brick': (18, 12), 'tatami': (2.4, 1.6), 'terrazzo': (7.6, 7.6), 'slate': (7, 7)}
 AXES = {'x': 0, 'y': 1, 'z': 2}
 bag = []          # 做好的物体
 

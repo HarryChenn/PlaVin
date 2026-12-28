@@ -50,14 +50,19 @@
 
 ![墙上挂着八张收藏的唱片，下面是唱机、功放和音箱](docs/wall.jpg)
 
-**场景。** 四个场景，每个自带一台唱机，照真实的型号做，用它自己的开关、旋钮和唱臂操作。白天黑夜跟着你当地的时间走，“深夜”那套一直是晚上。
+**场景。** 七个场景，每个自带一台唱机，照真实的型号做，用它自己的开关、旋钮和唱臂操作。白天黑夜跟着你当地的时间走，“深夜”那套一直是晚上。
 
 | 原木 | 胡桃 | 纯白 | 深夜 |
 | :-: | :-: | :-: | :-: |
 | ![原木](src/ui/rooms/oak.webp) | ![胡桃](src/ui/rooms/walnut.webp) | ![纯白](src/ui/rooms/white.webp) | ![深夜](src/ui/rooms/night.webp) |
 | Rega Planar 3 | Thorens TD 124 II，配 SME 3009 唱臂 | B&O Beogram 4000 | Technics SL-1210MK2 |
 
-操作也照实物来：Planar 3 的开关在底座左前角下面，换转速要挪皮带，换唱片时会自动挪好；TD 124 用旋钮换挡，拧到哪一档就开始转；Beogram 按一下 ON 就自己起臂、落针；SL-1210 按 START·STOP。78 转的老唱片，TD 124 自己能放，其他场景会换成一台 Victor V 留声机。
+| 红砖 | 和室 | 粉彩 |
+| :-: | :-: | :-: |
+| ![红砖](src/ui/rooms/brick.webp) | ![和室](src/ui/rooms/tatami.webp) | ![粉彩](src/ui/rooms/pastel.webp) |
+| Garrard 301 | Linn Sondek LP12，配 Ittok 唱臂 | Pro-Ject Debut EVO 2 |
+
+操作也照实物来：Planar 3 的开关在底座左前角下面，换转速要挪皮带，换唱片时会自动挪好；TD 124 用旋钮换挡，拧到哪一档就开始转；Beogram 按一下 ON 就自己起臂、落针；SL-1210 按 START·STOP；Garrard 301 左边是开关，右边拨转速；LP12 和 Debut EVO 2 只有一个开关，转速按唱片自动拨好。78 转的老唱片，TD 124 和 Garrard 301 自己能放，其他场景会换成一台 Victor V 留声机。
 
 **其他。** 界面有中文和英文，也适配手机，可以当应用装到桌面。收藏、播放记录和你加的音频只存在自己的设备上，没有账号；收藏能生成一条链接发给别人；在 Discogs 上有收藏的，把它导出的 CSV 选进收藏页，黑胶会一张张对上版本搬过来。
 
@@ -115,7 +120,7 @@ token 是可选的，由用的人自己在页面里填，只存在他的浏览�
 
 - 唱片资料来自 Discogs 每月公开的数据（CC0）和 [MusicBrainz](https://musicbrainz.org/)。
 - 封面在打开时向 Apple、[Cover Art Archive](https://coverartarchive.org/) 和 Discogs 取，试听来自 Apple，整首由 YouTube 自己的播放器播放。仓库里没有录音，也没有真实封面。
-- 唱机照着实物的照片和公开尺寸重新建模，型号名只用来说明做的是哪一台。Rega、Thorens、SME、Bang & Olufsen、Technics、Victor 等商标归各自的所有者，本项目和它们没有关系。铭牌用开源字体（Besley、Jost）排字，没有用厂家的标志图形。音响和房间是原创。本页图里的唱片是虚构的。
+- 唱机按实物的公开尺寸重新建模，前四台和留声机对照过照片，后三台只按文字资料做，细节可能有出入；型号名只用来说明做的是哪一台。Rega、Thorens、SME、Bang & Olufsen、Technics、Garrard、Linn、Pro-Ject、Victor 等商标归各自的所有者，本项目和它们没有关系。铭牌用开源字体（Besley、Jost）排字，没有用厂家的标志图形。音响和房间是原创。本页图里的唱片是虚构的。
 - 字体、程序库和拼音数据的许可写在网站的 [licenses.txt](https://harrychenn.github.io/Vinyl_Player_Simulator/licenses.txt)。
 - 本项目和 Discogs、MusicBrainz、Apple、YouTube、Internet Archive 都没有从属关系。
 - 仓库目前没有附开源许可证。想把代码用在别处，请先开 issue 问一声。
