@@ -56,6 +56,14 @@ export function ritualPose(i: RitualInput): RitualPose {
   return { sleeve, inner, disc, gate: i.gate };
 }
 
+/** 要看唱机时先把手里的放到一边：封套连着里面的靠墙；已经抽出来的装回内袋，靠在封套旁边。k 是放下了几成 */
+export function putDown(i: RitualInput, q: RitualPose, k: number): RitualPose {
+  if (k <= 0) return q; const end = ritualPose({ ...i, T: 3, gate: 0, yaw: 0, pitch: 0, shift: undefined }), e = ease(k), back = q.sleeve.q.clone().invert(), home = end.sleeve;
+  const within: Pose = { p: q.inner.p.clone().sub(q.sleeve.p).applyQuaternion(back).applyQuaternion(home.q).add(home.p), q: home.q.clone().multiply(back).multiply(q.inner.q) }, inner = blend(within, end.inner, seg(i.T, 0.1, 0.9));
+  const disc: Pose = { p: inner.p, q: inner.q.clone().multiply(rot(X, Math.PI / 2)).multiply(rot(Z, i.flip)) }, go = (a: Pose, b: Pose) => { const r = blend(a, b, e); r.p.y += Math.sin(e * Math.PI) * 0.9 * Math.min(1, a.p.distanceTo(b.p) / 4); return r; };
+  return { ...q, sleeve: go(q.sleeve, home), inner: go(q.inner, inner), disc: go(q.disc, disc) };
+}
+
 /** 套装里一张碟占多厚；封套里最多画四张内袋，盒子里十四张 */
 export const LEAF = 0.038, MAX_BAGS = 4, MAX_BOX = 14;
 export const bagsOf = (sides: number, box = false) => Math.min(box ? MAX_BOX : MAX_BAGS, Math.max(1, Math.ceil(sides / 2)));
