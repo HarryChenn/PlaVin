@@ -1,6 +1,6 @@
 import type { Album, Bag as Said, Pressing } from '../catalog/types';
 import { remarksOf } from '../catalog/remarks';
-import { codeOf } from '../catalog/country';
+import { codeOf, ENGLISH } from '../catalog/country';
 import { rng } from '../rng';
 import { dimsOf } from '../audio/groove';
 import { canvas, type Ctx, drawDiscIcon, fit, FONT, lum } from './art';
@@ -8,11 +8,10 @@ import { deep, hottest, inkOn, mix, pale, paperOf, vivid, yearOf } from './paper
 
 /** 厂牌自己的开窗纸袋：以前单曲多半没有图片封套，一家厂牌的都装同一种袋子，中间开个圆窗露出标芯。
  *  图案是自己画的，按年代换，同一家厂牌同一时期用同一种；不仿哪一家的样子 */
-const ENGLISH = new Set(['GB', 'US', 'CA', 'IE', 'AU', 'NZ', 'ZA', 'JM']);
 /** 这一版是不是装在这种袋子里。78 转单张都是；资料写明的（Company Sleeve、Die-Cut Sleeve）也是，除非有这一版自己的照片；pic：手上有这张专辑的封面图；
  *  没写又没有图的，1979 年以前英语国家出的七寸单曲按这种画：那时配图片封套的主要是欧洲大陆和日本 */
 export function bagged(a: Pick<Album, 'source'>, p: Pressing, pic: boolean): '' | 'said' | 'likely' {
-  const t = p.notes ?? ''; if (p.coverUrl || a.source === 'archive' || p.packaging === 'box' || p.packaging === 'gatefold' || p.shape) return ''; if (p.bag && bagOf(p)) return 'said'; if (p.sides.length > 2) return '';
+  const t = p.notes ?? ''; if (p.coverUrl || a.source === 'archive' || p.packaging === 'box' || p.packaging === 'gatefold' || p.shape) return ''; if (p.bag && bagOf(p)) return 'said'; if (p.bare) return bagOf(p) ? 'said' : 'likely'; if (p.sides.length > 2) return '';
   if (p.packaging === 'paper') return 'said'; if (p.rpm === 78 || /\b(picture|poster|laminated|printed|screen\w*|hand[- ]?\w*|fold[\w-]*|flip[- ]?back) ?(sleeve|cover|bag|jacket)|\bPS\b/i.test(t)) return '';
   if (bagOf(p)) return 'said';
   return !pic && p.size === 7 && !/\bEP\b|album|compilation|flexi/i.test(t) && yearOf(p) < 1979 && ENGLISH.has(codeOf(p.country) ?? '') ? 'likely' : '';

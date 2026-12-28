@@ -71,6 +71,7 @@ export interface Plate { size: DiscSize; rpm: Rpm; mixed?: Rpm[]; inch?: string;
 
 export interface Pressing {
   id: string;
+  /** 这一版自己的名字 */
   title?: string;
   year: string;
   country: string;
@@ -113,9 +114,16 @@ export interface Pressing {
   borrowed?: 'MusicBrainz' | 'Apple Music' | 'none' | 'missed';
   coverUrl?: string;
   backUrl?: string;
+  /** 这一版在 Discogs 上的全部照片；封面、封底从里面挑，见 faces.ts */
+  shots?: Shot[];
+  /** 照片只拍了标芯，没有封套：装在纸袋里 */
+  bare?: boolean;
   /** 描述里没有写明、由程序补上的字段 */
   assumed?: string[];
 }
+
+/** 一张照片：大图、小图、长宽 */
+export interface Shot { u: string; t: string; w: number; h: number }
 
 export interface Album {
   id: string;

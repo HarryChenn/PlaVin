@@ -114,17 +114,17 @@ function sidesList(g: Ctx, p: Pressing, x: number, y: number, w: number, room: n
 const imprint = (p: Pressing) => [p.label, p.catno, p.year, p.country].filter(Boolean).join('   ');
 function barcode(g: Ctx, p: Pressing, x = 740, y = 850) { if (!p.barcode) return; g.fillStyle = '#fff'; g.fillRect(x, y, 200, 92); g.fillStyle = '#111'; const R = rng(p.barcode); let q = x + 14; while (q < x + 184) { const w = 1.5 + R() * 4; g.fillRect(q, y + 10, w, 62); q += w + 1.5 + R() * 4; } g.textAlign = 'left'; g.font = `500 13px ${FONT}`; g.fillText(p.barcode, x + 14, y + 88); }
 
-/** 没有封底图时画的封底：曲目、厂牌和编号都来自资料，配图取自封面。坐标系 1000×1000 */
-export function drawBack(g: Ctx, size: number, a: Album, p: Pressing, cover?: CanvasImageSource) {
+/** 没有封底图时画的封底：曲目、厂牌和编号都来自资料，配图取自封面。坐标系 1000×1000；off 是右边被侧标盖住多宽，字都让开 */
+export function drawBack(g: Ctx, size: number, a: Album, p: Pressing, cover?: CanvasImageSource, off = 0) {
   const pal = paletteOf(a), bg = pal[0], ink = inkOn(bg, pal), R = rng(a.title + 'back'), [d, l] = pairOf(pal), many = p.sides.length > 4 || Math.max(...p.sides.map(s => linesOf(s.tracks).length), 0) > 9, kind = !cover || many ? 0 : 1 + Math.floor(R() * 3);
-  g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = bg; g.fillRect(0, 0, 1000, 1000); const pic = (x: number, y: number, w: number, h: number, zoom: number) => { const c = duotone(cover!, zoom, d, l, w, h); if (c) g.drawImage(c, x, y, w, h); }, foot = () => { g.fillStyle = ink; g.textAlign = 'left'; g.font = `600 20px ${FONT}`; g.fillText(imprint(p), 60, 936); barcode(g, p); };
+  g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = bg; g.fillRect(0, 0, 1000, 1000); const pic = (x: number, y: number, w: number, h: number, zoom: number) => { const c = duotone(cover!, zoom, d, l, w, h); if (c) g.drawImage(c, x, y, w, h); }, foot = () => { g.fillStyle = ink; g.textAlign = 'left'; g.font = `600 20px ${FONT}`; fit(g, imprint(p), 660 - off, 20, 600); g.fillText(imprint(p), 60, 936); barcode(g, p, 740 - off); }, W = 880 - off;
   if (kind === 1) { // 上半幅配图
-    const four = p.sides.length > 2, u = four ? 400 : 470; pic(0, 0, 1000, u, 1.5); g.fillStyle = ink; g.fillText(brief(g, printed(a.title), 580, 46, 800), 60, u + 68); g.textAlign = 'right'; g.fillText(brief(g, printedBy(a.artist), 280, 28, 500), 940, u + 68); g.textAlign = 'left'; g.fillRect(60, u + 88, 880, 2); sidesList(g, p, 60, u + 132, 880, 740 - u, 2, ink); foot();
+    const four = p.sides.length > 2, u = four ? 400 : 470; pic(0, 0, 1000, u, 1.5); g.fillStyle = ink; g.fillText(brief(g, printed(a.title), 580 - off, 46, 800), 60, u + 68); g.textAlign = 'right'; g.fillText(brief(g, printedBy(a.artist), 280, 28, 500), 940 - off, u + 68); g.textAlign = 'left'; g.fillRect(60, u + 88, W, 2); sidesList(g, p, 60, u + 132, W, 740 - u, 2, ink); foot();
   } else if (kind === 2) { // 右边一条配图
-    pic(600, 0, 400, 1000, 1.8); g.fillStyle = ink; g.fillText(brief(g, printed(a.title), 480, 64, 800), 60, 116); g.fillText(brief(g, printedBy(a.artist), 480, 30, 500), 60, 160); sidesList(g, p, 60, 250, 480, 610, 1, ink); g.fillStyle = ink; fit(g, imprint(p), 480, 20, 600); g.fillText(imprint(p), 60, 936); barcode(g, p, 770, 878);
+    pic(600, 0, 400, 1000, 1.8); g.fillStyle = ink; g.fillText(brief(g, printed(a.title), 480, 64, 800), 60, 116); g.fillText(brief(g, printedBy(a.artist), 480, 30, 500), 60, 160); sidesList(g, p, 60, 250, 480, 610, 1, ink); g.fillStyle = ink; fit(g, imprint(p), 480, 20, 600); g.fillText(imprint(p), 60, 936); barcode(g, p, 770 - off, 878);
   } else if (kind === 3) { // 中间一小幅，四周留白
-    const four = p.sides.length > 2, u = four ? 260 : 340; pic(500 - u / 2, 80, u, u, 1.04); g.fillStyle = ink; g.textAlign = 'center'; g.fillText(brief(g, printed(a.title), 820, 50, 800), 500, u + 156); g.fillText(brief(g, printedBy(a.artist), 700, 28, 500), 500, u + 196); g.textAlign = 'left'; sidesList(g, p, 130, u + 262, 740, 610 - u, 2, ink); foot();
-  } else { g.fillStyle = ink; g.fillText(brief(g, printed(a.title), 880, 64, 800), 60, 110); g.fillText(brief(g, printedBy(a.artist), 880, 34, 500), 60, 156); g.fillRect(60, 186, 880, 3); sidesList(g, p, 60, 246, 880, 590, p.sides.length > 6 ? 3 : 2, ink); foot(); }
+    const four = p.sides.length > 2, u = four ? 260 : 340; const mid = 500 - off / 2; pic(mid - u / 2, 80, u, u, 1.04); g.fillStyle = ink; g.textAlign = 'center'; g.fillText(brief(g, printed(a.title), 820 - off, 50, 800), mid, u + 156); g.fillText(brief(g, printedBy(a.artist), 700, 28, 500), mid, u + 196); g.textAlign = 'left'; sidesList(g, p, 130 - off / 2, u + 262, 740, 610 - u, 2, ink); foot();
+  } else { g.fillStyle = ink; g.fillText(brief(g, printed(a.title), W, 64, 800), 60, 110); g.fillText(brief(g, printedBy(a.artist), W, 34, 500), 60, 156); g.fillRect(60, 186, W, 3); sidesList(g, p, 60, 246, W, 590, p.sides.length > 6 ? 3 : 2, ink); foot(); }
   g.restore();
 }
 /** 折页打开后的里面：左页铺配图，右页曲目 */

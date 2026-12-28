@@ -23,7 +23,7 @@ export function opens(u: string): Promise<boolean> { let p = shown.get(u); if (!
 export const first = (l: Promise<Pic>[]) => new Promise<Pic>(ok => { let n = l.length; if (!n) ok(undefined); for (const p of l) void p.then(i => { if (i || !--n) ok(i); }, () => { if (!--n) ok(undefined); }); });
 const LATE = Symbol(), late = (ms: number) => new Promise<typeof LATE>(ok => setTimeout(() => ok(LATE), ms));
 /** 唱机上用的那张封面：这一版自己的，没有就用专辑的 */
-export const frontOf = (a: Album, p: Pressing) => p.coverUrl ?? (a.plain ? undefined : a.coverUrl?.replace('600x600bb', '1200x1200bb'));
+export const frontOf = (a: Album, p: Pressing) => p.coverUrl ?? (a.plain || p.bare ? undefined : a.coverUrl?.replace('600x600bb', '1200x1200bb'));
 /** 先等第一选择；过了时限或打不开，再叫备用的一起等 more 毫秒。now 是手上能用的，soon 是还在路上的 */
 export async function cover(u: string | undefined, spare: () => Promise<string | undefined>, more = u ? 1500 : 3500): Promise<{ now?: HTMLImageElement; soon?: Promise<Pic> }> {
   const main = pic(u), a = u ? await Promise.race([main, late(patience(u) - (performance.now() - (since.get(u) ?? 0)))]) : undefined; if (a && a !== LATE) return { now: a }; if (a === LATE) note(u!, false);
