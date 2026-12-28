@@ -1,5 +1,6 @@
 import { hubOf } from './tag';
 import { discsIn } from './edition';
+import { guessSpeed, unsaid } from './speed';
 import type { Album, Plate, Pressing, Side } from './types';
 import { obiIn, paced, type Remarks, remarksOf, sentences, turned } from './remarks';
 import { getJson } from './musicbrainz';
@@ -158,6 +159,13 @@ export function noted(p: Pressing, notes = ''): Pressing {
 export const wrapped = (q: Pressing, r: Remarks): Pressing => { const p = r.obi === undefined || q.obi ? q : { ...q, obi: r.obi }; return p.packaging !== 'single' ? p : r.fold ? { ...p, packaging: 'gatefold' } : r.bag ? { ...p, bag: r.bag } : p; };
 /** 一面 33、一面 45 的，备注写明是哪一面就照它 */
 function spun(p: Pressing, sides: Side[], r: Remarks): { p: Pressing; sides: Side[] } { sides = turned(sides, r, p.notes); const l = paced(sides, r, !!p.mixed || !!p.plates?.some(x => x.mixed)); return l === sides || p.mixed || p.plates ? { p, sides: l } : { p: { ...p, mixed: [...new Set(l.flatMap(s => s.rpm ?? []))] }, sides: l }; }
+/** 转速是猜的：七寸的中孔跟着转速走 */
+export function respin(p: Pressing, rpm: 33 | 45): Pressing {
+  const { largeHole: _, ...q } = p, hub = hubOf(p.notes ?? ''), big = p.size === 7 && !p.inch && !p.shape && (hub ? hub === 'wide' : rpm === 45 && BIG_HOLE.test(p.country)); return { ...q, rpm, ...(big ? { largeHole: true } : {}), assumed: [...new Set([...p.assumed ?? [], '转速'])] };
+}
+/** 备注说明了两面各是几转的，就不算没写 */
+const sure = (p: Pressing): Pressing => p.mixed && p.assumed?.includes('转速') ? { ...p, assumed: p.assumed.filter(x => x !== '转速') } : p;
+const paceOf = (p: Pressing, sides: Side[]) => unsaid(p) ? respin(p, guessSpeed(p, sides)) : p;
 /** 盘面图案：格式文字说有什么，备注说在哪一面；有整面空白又写了 Etched 的，是蚀刻 */
 export function findHolo(p: Pressing, sides: Side[], notes = ''): Pressing['holo'] {
   const blank = sides.findIndex(s => !s.tracks.length), f = parseHolo(p.notes ?? '', blank >= 0), n = f?.kind === 'foil' || f?.kind === 'etched' ? undefined : holoNotes(notes); if (!f && !n) return undefined;
@@ -178,7 +186,7 @@ export function fromDump(v: string[], list: string[][] = []): Pressing {
     if (same && groups.length > 1 && !groups.includes(undefined)) { const each = groups.map(g => ts.filter((_, i) => pair[i] === g)); if (groups.length > discs) sides = each.map((tracks, i) => ({ name: nameOf(i), tracks })); else { sides = each.flatMap(l => splitSides(l, 1)).map((x, i) => ({ ...x, name: nameOf(i) })); guessed = true; } if (sides.length % 2) sides.push({ name: nameOf(sides.length), tracks: [] }); }
     else if (cut.length || ts.length === 2) { const c = [0, ...(cut.length ? cut : [1]), ts.length]; sides = c.slice(1).map((e, i) => ({ name: nameOf(i), tracks: ts.slice(c[i], e) })); if (sides.length % 2) sides.push({ name: nameOf(sides.length), tracks: [] }); } else if (ts.length > 2) { sides = splitSides(ts, discs); guessed = true; }
   }
-  const r = remarksOf(notes), x = spun(wrapped(noted(p, notes), r), fitSides(sides, p), r); return { ...x.p, holo: findHolo(p, x.sides, notes), sides: x.sides, ...(guessed ? { assumed: [...x.p.assumed ?? [], '分面'] } : {}) };
+  const r = remarksOf(notes), x = spun(wrapped(noted(paceOf(p, sides), notes), r), fitSides(sides, p), r); return { ...sure(x.p), holo: findHolo(p, x.sides, notes), sides: x.sides, ...(guessed ? { assumed: [...x.p.assumed ?? [], '分面'] } : {}) };
 }
 /** 俄文、希腊文的 А、В 和拉丁字母长得一样 */
 const latin = (s: string) => s.replace(/^[АΑ]/, 'A').replace(/^[ВΒБ]/, 'B').replace(/^[СΓ]/, 'C').replace(/^[ДΔ]/, 'D');
@@ -195,7 +203,7 @@ export function fitSides(sides: Side[], p: Pick<Pressing, 'size' | 'plates' | 'i
 /** 版本详情 → 规格、曲目、封面 */
 function detail(b: Base, r: Release, p?: Pressing): Pressing {
   const f = r.formats?.filter(x => x.name === 'Vinyl') ?? []; if (f.length === 1) { const q = +f[0].qty, n = discsIn(q, [f[0].text, ...f[0].descriptions ?? []].join(','), r.tracklist.filter(t => t.type_ === 'track').map(t => t.position)); if (n !== q) r = { ...r, formats: r.formats!.map(x => x === f[0] ? { ...x, qty: String(n) } : x) }; }
-  const { full, text, qty, discs, plates, parts } = readFormats(r.formats ?? []), x = full || !p ? crate(fromFormat(b, full, text, discs, plates), qty, parts) : p, say = remarksOf(r.notes), y = spun(wrapped(noted(x, r.notes), say), fitSides(discogsSides(r.tracklist, qty), x), say);
-  return { ...y.p, holo: findHolo(x, y.sides, r.notes), notes: withQty(qty, x.notes), sides: y.sides, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, coverUrl: r.images?.[0]?.uri, backUrl: r.images?.[1]?.uri };
+  const { full, text, qty, discs, plates, parts } = readFormats(r.formats ?? []), x = full || !p ? crate(fromFormat(b, full, text, discs, plates), qty, parts) : p, say = remarksOf(r.notes), sides = fitSides(discogsSides(r.tracklist, qty), x), y = spun(wrapped(noted(paceOf(x, sides), r.notes), say), sides, say);
+  return { ...sure(y.p), holo: findHolo(x, y.sides, r.notes), notes: withQty(qty, x.notes), sides: y.sides, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, coverUrl: r.images?.[0]?.uri, backUrl: r.images?.[1]?.uri };
 }
 export const fillDiscogs = async (p: Pressing): Promise<Pressing> => p.sides.length ? p : detail(p, await get<Release>(`/releases/${p.id}`), p);
