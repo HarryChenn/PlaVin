@@ -1,13 +1,12 @@
 import { titleOf } from '../catalog/named';
 import type React from 'react';
-import { Heart, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Album, Packaging, Pressing, VinylStyle } from '../catalog/types';
 import type { ShelfItem } from '../catalog/shelf';
 import { DIMS, dimsOf } from '../audio/groove';
 import { bagged, bagOf, bagSize, bareOf, drawBagged } from '../scene/house';
 import { drawCover, drawDiscIcon, drawFace, drawDiscPair, kraftSheet, loadArtFont } from '../scene/art';
-import { getLang, L, setLang, tr } from '../i18n';
+import { L, tr } from '../i18n';
 import { queueCover, spareCover, wants } from '../catalog';
 import { discogsToken, dress } from '../catalog/discogs';
 import { note, patience } from '../pics';
@@ -15,7 +14,7 @@ import { pending, quickCover } from '../catalog/quick';
 import { dropArt } from '../catalog/arts';
 
 /** 首页滚到了哪里：从专辑页退回来还在原处，点左上角的标志才回到顶上 */
-export const place = { y: 0, /** 上次在找什么：放大镜回到那里，标志回到干净的首页 */ find: '#/', /** 从歌曲点进专辑页的：是哪首 */ song: '', /** 从厂牌点进专辑页的：先看这一家出的那版 */ label: '', /** 在专辑页点了哪首：进唱机页后就放它 */ cue: undefined as { pid: string; side: number; track: number } | undefined };
+export const place = { y: 0, /** 从歌曲点进专辑页的：是哪首 */ song: '', /** 从厂牌点进专辑页的：先看这一家出的那版 */ label: '', /** 在专辑页点了哪首：进唱机页后就放它 */ cue: undefined as { pid: string; side: number; track: number } | undefined };
 /** 已经显示出来的封面：画胶的盘面就是这张图 */
 const faces = new WeakMap<Album, HTMLImageElement>(), waiting = new Set<(a: Album) => void>();
 /** seek：封面库里没有图时去 Apple 找一张；slow 用在长列表里，看得见的才排队慢慢问 */
@@ -80,11 +79,6 @@ export function IconBtn({ label, on, children, ...x }: { label: string; on?: boo
 export function Sleeve({ a, p, out = 0, size = 480, seek }: { a: Album; p?: Pressing; out?: number; size?: number; seek?: boolean | 'slow' }) {
   return <div className="sleeve" style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<Cover a={a} size={size} url={a.source === 'archive' ? p?.sides[0]?.label : p?.coverUrl} seek={seek} p={p} /></div>;
 }
-export function Nav({ on }: { on?: 'find' | 'shelf' }) {
-  const zh = getLang() === 'zh', find = L('找唱片', 'Find records'), shelf = L('收藏', 'Collection');
-  return <nav className="nav"><a className="mark" href="#/" onClick={() => { place.y = 0; if (on === 'find') scrollTo(0, 0); }} aria-label="PlaVin"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#111" /><circle cx="16" cy="16" r="11.5" fill="none" stroke="#fff" strokeOpacity=".22" /><circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" strokeOpacity=".22" /><circle cx="16" cy="16" r="5" fill="#fff" /><circle cx="16" cy="16" r="1.2" fill="#111" /></svg><b>PlaVin</b></a>
-    <div><a className="ic" href={place.find} onClick={e => { const i = on === 'find' && document.querySelector<HTMLInputElement>('input[type=search]'); if (i) { e.preventDefault(); scrollTo(0, 0); i.select(); } }} aria-label={find} title={find} aria-current={on === 'find' ? 'page' : undefined}><Search /></a><a className="ic" href="#/shelf" aria-label={shelf} title={shelf} aria-current={on === 'shelf' ? 'page' : undefined}><Heart /></a><button className="ic lang" lang={zh ? 'en' : 'zh-CN'} aria-label={zh ? 'EN, switch to English' : '中，切换到中文'} onClick={() => setLang(zh ? 'en' : 'zh')}>{zh ? 'EN' : '中'}</button></div></nav>;
-}
 /** Discogs 的 token 是可选的：不填也能找、能放，填了版本更全、有胶色 */
 export function Token({ onChange }: { onChange: () => void }) {
   const [open, setOpen] = useState(false), [v, setV] = useState(''), has = !!discogsToken.get(), save = (t: string) => { discogsToken.set(t); setV(''); setOpen(false); onChange(); };
@@ -95,3 +89,5 @@ export function Token({ onChange }: { onChange: () => void }) {
 /** 房间和唱机还没搬好时挡在前面的幕布 */
 /** 等模型时转着的小唱片，外面一圈是搬到了几成 */
 export const Moving = ({ done, part = 0 }: { done?: boolean; part?: number }) => <div className={done ? 'moving done' : 'moving'} aria-hidden={done}><div><i /><svg viewBox="0 0 92 92" aria-hidden><circle cx="46" cy="46" r="44" stroke="#ddd5c7" /><circle cx="46" cy="46" r="44" pathLength="1" stroke="#2b2824" strokeDasharray="1" style={{ strokeDashoffset: 1 - part }} /></svg></div><p>{L('正在搬唱机…', 'Setting up the turntable…')}</p></div>;
+/** 手机键盘盖住多高，列表底下就多留多高（样式里的 --kb） */
+export const useKeyboard = () => useEffect(() => { const v = window.visualViewport, e = document.documentElement.style; if (!v) return; const f = () => e.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - v.height - v.offsetTop))}px`); f(); v.addEventListener('resize', f); v.addEventListener('scroll', f); return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f); e.removeProperty('--kb'); }; }, []);

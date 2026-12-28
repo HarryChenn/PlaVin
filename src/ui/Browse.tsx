@@ -2,7 +2,7 @@ import { artistOf, songOf, titleOf } from '../catalog/named';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { searchOnline, spareCovers } from '../catalog';
 import { plainAsk } from '../catalog/plain';
-import { discogsQuery, type Entry, fold, freshen, GENRES, isBy, keep, loadAll, loadMore, state, useAll } from '../catalog/all';
+import { discogsQuery, type Entry, fold, freshen, isBy, keep, loadAll, loadMore, state, useAll } from '../catalog/all';
 import { loadCovers } from '../catalog/apple';
 import { type Coded, deepBy, deepMeta, findCodes, findDeep, findLabel, findMade, findStyle, type Label, type Made, styleHits, stylesIn, type Song } from '../catalog/deep';
 import { discogsToken, listCovers } from '../catalog/discogs';
@@ -19,19 +19,20 @@ import { styleName } from '../catalog/styles';
 import { kindFirst, split } from '../catalog/words';
 import { useTitle } from './media';
 import { getLang, L, tr, useLang } from '../i18n';
-import { Disc3, History, LayoutGrid, Music2, Search, Shuffle, X } from 'lucide-react';
-import { Cover, errText, IconBtn, Nav, place, Sleeve, Token } from './bits';
+import { Disc3, LayoutGrid, Music2, Shuffle } from 'lucide-react';
+import { Cover, errText, IconBtn, place, Sleeve, Token } from './bits';
+import { Nav } from './Nav';
 import { ScanBtn } from './Scan';
 import { read, settle } from './trail';
 import { type Artist, singers, voices } from '../catalog/artists';
-import { asks, forget, remember, ways } from './asks';
+import { remember } from './asks';
+import { anyAsked, Asked } from './Finder';
 import { WhoCard } from './Who';
-import { byYear, DECADES, eraIn, eraName, fromHash, inDecade, listAt, type Tab, toHash } from './where';
+import { byYear, DECADES, eraIn, eraName, fromHash, inDecade, kindName, listAt, type Tab, toHash } from './where';
 
 /** 分类：全部、精选、能放整首的老唱片，其余是流派在 GENRES 里的位置 */
 const TABS: Tab[] = ['all', 'picks', 'old', 15, 16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 /** 分类栏里用短一点的名字，一行放得下 */
-const SHORT: Partial<Record<number, [string, string]>> = { 15: ['华语', 'Chinese'], 16: ['日本', 'Japanese'], 4: ['灵魂乐', 'Soul'], 7: ['民谣', 'Folk'], 11: ['影视', 'Screen'] };
 const STEP = 48, both = (l: Artist[], more: Artist[], by: Album[]) => more.length ? [...more, ...l.filter(x => more.every(y => y.raw !== x.raw))].slice(0, 4).sort((a, b) => by.indexOf(a.top) - by.indexOf(b.top)) : l;
 const asked = new Set<string>(), short = (n: number) => new Intl.NumberFormat(getLang() === 'zh' ? 'zh-CN' : 'en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 /** 看完一张退回来，还是原来的列表 */
@@ -44,7 +45,7 @@ export function Browse({ at }: { /** 地址切开的各段 */ at: string[] }) {
   useLayoutEffect(() => { if (place.y) scrollTo(0, place.y); }, []); const leave = () => { place.y = scrollY; if (text) remember(text); place.song = place.label = ''; note(); };
   const text = plainAsk(q), /** 打的是一整类：爵士、摇滚 70年代 */ genres = useMemo(() => text ? kindsIn(text) : [], [text]), genre: number | undefined = genres[0], aged = !text && tab === 'old', field = useRef<HTMLInputElement>(null), seen = useRef(at), /** 页面上这些对应的是哪个地址 */ stands = useRef(at.join('/')), pen = useRef(0);
   // 在看什么就写进地址；地址变了（点了标志、前进后退、改了网址）就照地址来
-  const note = () => { const h = toHash({ tab, q, dec, kind }); place.find = h; if (location.hash !== h && (location.hash || h !== '#/')) settle(h); stands.current = read().join('/'); };
+  const note = () => { const h = toHash({ tab, q, dec, kind }); if (location.hash !== h && (location.hash || h !== '#/')) settle(h); stands.current = read().join('/'); };
   // 等的时候浏览器已经退到、转到别的页，页面还没跟上：别把那一页的地址盖掉
   useEffect(() => { pen.current = window.setTimeout(() => { if (read().join('/') === stands.current) note(); }, 400); return () => clearTimeout(pen.current); }, [text, tab, dec, kind]);
   useEffect(() => { if (seen.current === at) return; seen.current = at; /* 去了别处才收起来；自己把搜的字写进地址的不算 */ if (stands.current !== at.join('/')) setPast(false); stands.current = at.join('/'); clearTimeout(pen.current); const w = fromHash(at); setQ(w.q); setTab(w.tab); setDec(w.dec); setKind(w.kind); setN(STEP); }, [at]);
@@ -98,11 +99,11 @@ export function Browse({ at }: { /** 地址切开的各段 */ at: string[] }) {
   const ask = (x: string) => { setDec(''); setForm(''); setBy(''); setQ(x); setTab('all'); setN(STEP); field.current?.blur(); };
   // 从眼下这一类里抽；名单按收藏人数排，越靠前越容易抽到
   const lucky = () => { const a = list[Math.floor(list.length * Math.random() ** (list.length > 500 ? 2.2 : 1))]; leave(); location.hash = `#/album/${a.source}/${encodeURIComponent(a.id)}`; };
-  const name = (t: Tab) => t === 'all' ? L('全部', 'All') : t === 'picks' ? L('精选', 'Picks') : t === 'old' ? L('整首', 'Full songs') : SHORT[t] ? L(...SHORT[t]) : tr(GENRES[t]), count = list.length.toLocaleString(getLang() === 'zh' ? 'zh-CN' : 'en'), waiting = aged ? !old.length && !lost : !all.done && tab !== 'picks', whole = !text && tab === 'all' && !dec && total > list.length; useTitle(text || (tab === 'all' ? '' : name(tab))); const /** 搜的字里写着年代：厂牌、风格直接翻到那十年 */ era = text ? eraIn(text) : '', /** 一张都还没有，也还没找完 */ seeking = !!text && !found && fin !== text && (text.length > 1 || /[^\x00-\x7f]/.test(text));
+  const name = (t: Tab) => t === 'all' ? L('全部', 'All') : t === 'picks' ? L('精选', 'Picks') : t === 'old' ? L('整首', 'Full songs') : kindName(t), count = list.length.toLocaleString(getLang() === 'zh' ? 'zh-CN' : 'en'), waiting = aged ? !old.length && !lost : !all.done && tab !== 'picks', whole = !text && tab === 'all' && !dec && total > list.length; useTitle(text || (tab === 'all' ? '' : name(tab))); const /** 搜的字里写着年代：厂牌、风格直接翻到那十年 */ era = text ? eraIn(text) : '', /** 一张都还没有，也还没找完 */ seeking = !!text && !found && fin !== text && (text.length > 1 || /[^\x00-\x7f]/.test(text));
   return <main><Nav on="find" /><h1 className="sr">{L('找唱片', 'Find records')}</h1>
     <form className="search" role="search" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); if (text) remember(text); void online(); }}>
       <div className="typed"><input ref={field} type="search" value={q} onFocus={() => { ready(); setPast(true); }} onClick={() => { if (performance.now() - wiped.current > 400) setPast(true); }} onBlur={() => setPast(false)} onKeyDown={e => { if (e.key === 'Escape') setPast(false); }} onChange={e => { /* 刚清空：多半要去看下面的分类，别拿最近搜过的挡住 */ if (!e.target.value) { wiped.current = performance.now(); setPast(false); } if (!text) setDec(''); setForm(''); setBy(''); setQ(e.target.value); setTab('all'); setN(STEP); }} placeholder={innerWidth < 640 ? L('唱片、艺人或歌名', 'Album, artist or song') : L('唱片、艺人、歌名、编号或条码', 'Album, artist, song or barcode')} aria-label={L('搜索唱片、艺人、歌曲、唱片编号或条码', 'Search albums, artists, songs, catalog numbers or barcodes')} />{!q && <ScanBtn onFound={c => { setDec(''); setQ(c); setTab('all'); setN(STEP); }} />}
-        {past && !q && asks().length + ways(getLang() === 'zh').length > 0 && <div className="past" onPointerDown={e => e.preventDefault()}>{asks().length > 0 && <><h2>{L('最近搜过', 'Recent searches')}</h2><ul>{asks().map(x => <li key={x}><button type="button" onClick={() => ask(x)}><History />{x}</button><button type="button" className="ic" aria-label={L(`不再列出 ${x}`, `Remove ${x}`)} onClick={() => { forget(x); again(n => n + 1); }}><X /></button></li>)}</ul></>}{ways(getLang() === 'zh').length > 0 && <><h2>{L('可以这样搜', 'Ways to search')}</h2><ul>{ways(getLang() === 'zh').map(([x, what]) => <li key={x}><button type="button" onClick={() => ask(x)}><Search />{x}<small>{what}</small></button></li>)}</ul></>}</div>}</div>
+        {past && !q && anyAsked() && <div className="past" onPointerDown={e => e.preventDefault()}><Asked ask={ask} changed={() => again(n => n + 1)} /></div>}</div>
       <div className="tabs" role="tablist" aria-label={L('分类', 'Categories')} onKeyDown={e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, l = [...e.currentTarget.children] as HTMLElement[], i = l.indexOf(document.activeElement as HTMLElement); if (d && i >= 0) { e.preventDefault(); l[(i + d + l.length) % l.length].focus(); } }}>{TABS.map(t => <button type="button" role="tab" key={t} tabIndex={tab === t ? 0 : -1} aria-selected={!text && tab === t} onClick={() => { setTab(t); setQ(''); setN(STEP); }}>{name(t)}</button>)}</div>
       {!text && typeof tab === 'number' && <nav className="kinds" aria-label={L('风格', 'Styles')}>{sorts.tab === tab && sorts.l.map(s => <a key={s} href={`#/style/${encodeURIComponent(s)}`} onClick={leave}>{styleName(s)}</a>)}</nav>}
     </form>
