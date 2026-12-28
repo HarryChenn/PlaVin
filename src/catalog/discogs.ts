@@ -1,7 +1,7 @@
-import { hubOf } from './tag';
+import { centreOf } from './hole';
 import { discsIn } from './edition';
 import { guessSpeed, unsaid } from './speed';
-import type { Album, Plate, Pressing, Side } from './types';
+import type { Album, DiscSize, Plate, Pressing, Rpm, Side } from './types';
 import { obiIn, paced, type Remarks, remarksOf, sentences, turned } from './remarks';
 import { getJson } from './musicbrainz';
 import { fold, genreName } from './all';
@@ -65,7 +65,7 @@ type Base = Pick<Pressing, 'id' | 'title' | 'year' | 'country' | 'label' | 'catn
 export function fromFormat(b: Base, f: string, detail?: string, discs?: string[], cuts?: Cut[]): Pressing {
   const obi = obiIn(f, b.year);
   const big = cuts?.reduce((m, x) => inchOf(x) > inchOf(m) ? x : m), size = big?.size ?? parseSize(f), inch = big ? big.inch : parseInch(f), w = parseWeight(f), old = /shellac/i.test(f), shape = parseShape(f), holo = parseHolo(f), pic = /\bpicture disc\b/i.test(f), said = colorWords(detail ?? f), words = pic && !/pic/i.test(said) ? [said, 'Picture Disc'].filter(Boolean).join(', ') : said, look = parseVinylLook(words), spin = old ? parseSpin(f) : parseCrawl(f), mixed = old ? undefined : big ? big.mixed : parseMixed(f), rpm = old && (spin || /\b78\b/.test(f) || !/\b(33|45)\b[^,]*RPM/i.test(f)) ? 78 : big?.rpm ?? parseRpm(f, size), told = discs?.map(colorWords), /* 分开登记、只有这一张没写颜色的，是黑胶 */ each = told?.some(Boolean) ? told.map(x => x || 'Black') : told, looks = each && new Set(each).size > 1 && each.every(Boolean) ? each.map(parseVinylLook) : undefined;
-  const heft = (z: number, i?: string) => w ?? (i && parseFloat(i) < 10 ? Math.round((old ? 90 : 40) * (parseFloat(i) / 7) ** 2) : old ? 200 : z === 7 ? 40 : 140), hub = hubOf(f), /* 写明了的照写的；没写的，美国、加拿大、日本的 45 转是大孔 */ wide = (z: number, r: number, inch?: string) => z === 7 && !inch && (hub ? hub === 'wide' : r === 45 && BIG_HOLE.test(b.country));
+  const heft = (z: number, i?: string) => w ?? (i && parseFloat(i) < 10 ? Math.round((old ? 90 : 40) * (parseFloat(i) / 7) ** 2) : old ? 200 : z === 7 ? 40 : 140), wide = (size: DiscSize, rpm: Rpm, inch?: string) => centreOf({ ...b, size, rpm, inch, notes: f }) === 'wide';
   return { ...b, ...(/^not on label\b/i.test(b.label) ? { label: '', indie: /self[- ]?released/i.test(b.label) ? 'self' as const : 'none' as const } : {}), size, rpm, ...(mixed ? { mixed } : {}), ...(spin ? { spin } : {}), weight: heft(size, inch), ...(cuts ? { plates: cuts.map(x => ({ size: x.size, rpm: x.rpm, ...(x.mixed ? { mixed: x.mixed } : {}), weight: x.size === 7 && !x.inch && !old ? 40 : heft(x.size, x.inch), ...(x.inch ? { inch: x.inch } : {}), ...(x.shape ? { shape: x.shape } : {}), ...(wide(x.size, x.rpm, x.inch) && !x.shape ? { largeHole: true } : {}) })) } : {}), look: looks ? { ...looks[0], text: look.text } : words ? look : { ...look, text: old ? 'Shellac' : 'Black' }, ...(looks ? { looks } : {}), packaging: old ? 'paper' : parsePackaging(f), inner: old ? 'kraft' : 'white', ...(wide(size, rpm, inch) && !shape ? { largeHole: true } : {}), inch, ...(shape && shape !== 'unknown' ? { shape } : {}), holo, ...(obi === undefined ? {} : { obi }), notes: f, sides: [], assumed: [shape === 'unknown' ? '外形' : '', old || words ? !looks && look.loose || '' : '胶色', w || old || size === 7 ? '' : '克重'].filter(Boolean) };
 }
 /** 从格式文字里留下真正说胶色和工艺的几段 */
@@ -75,8 +75,6 @@ const DISC = /\b(vinyls?|marbled?|\w*splatter(ed)?|swirl|smoke|translucent|trans
 /** 印在唱片上的那层墨：“Orange w/ Black Ink”，胶还是橙的 */
 const PRINTED = /\s*(?:\bw\/|\/w\b|\bwith\b)\s*(?:[\w-]+\s){0,3}(?:ink|silk[ -]?screen\w*|screen[ -]?print\w*)\b.*$/i;
 const discOnly = (x: string) => { const y = x.replace(/[[(]([^\])]*)[\])]/g, (m, k: string) => DISC.test(k) ? ` ${k} ` : NOT_DISC.test(k) ? ' ' : m).replace(/\b(?:(?:numbered|japanese|mini map) )*obi(?: strip)?\b/gi, ' ').replace(/(?:\b[\w-]+ )?\b(?:labels?|\w*sleeves?|\w*covers?(?: \d+)?|jackets?|borders?|artwork|inserts?|posters?|booklets?|slipcase)\b/gi, ' ').replace(/^[\s/&+•|-]+|(?:[\s/&+•|-]|\b(?:w|with|in|on|and))+$/gi, '').replace(/ +/g, ' ').trim(); return DISC.test(y) && !NOT_DISC.test(y) && !/\b(screen|painted|ink)\b/i.test(y) ? y : x; };
-/** 这些地方的 7 寸 45 转通常是大孔 */
-const BIG_HOLE = /^(US|USA.*|Canada|Japan)$/;
 const NOT_COLOR = /^(?!\d+ ?x.*\b(?:vinyls?|marbled?|splatter|swirl)\b)(LP|EP|Album|Single|Reissue|Remastered|Repress|Stereo|Mono|Gatefold|(Deluxe|Limited|Special) Edition|Test Pressing|White Label|Promo|Mispress|Compilation|Numbered|\d+(\.\d+)?\s*(g|gr|grams?)|\d+\s*["×x].*)$/i;
 /** 说的是标芯、封套、贴纸或压片厂，里面的颜色不是胶色 */
 const NOT_DISC = /\b(labels?|\w*sleeves?|\w*covers?|jackets?|stickers?|obi|inserts?|inners?|logos?|text|print(ed|ing)?|fonts?|lettering|poster|booklet|pressing plant|pressed (at|by)|GmbH|Records Press\w*|rim|boxed|back|borders?|titles?|artwork|stereo|mono|letters|barcode|frame|number|injection|top bar|award|seal|boxes|liner notes|foil|slipcase|spine|360 sound|\d-?eye|deep groove)\b/i;
@@ -161,7 +159,7 @@ export const wrapped = (q: Pressing, r: Remarks): Pressing => { const p = r.obi 
 function spun(p: Pressing, sides: Side[], r: Remarks): { p: Pressing; sides: Side[] } { sides = turned(sides, r, p.notes); const l = paced(sides, r, !!p.mixed || !!p.plates?.some(x => x.mixed)); return l === sides || p.mixed || p.plates ? { p, sides: l } : { p: { ...p, mixed: [...new Set(l.flatMap(s => s.rpm ?? []))] }, sides: l }; }
 /** 转速是猜的：七寸的中孔跟着转速走 */
 export function respin(p: Pressing, rpm: 33 | 45): Pressing {
-  const { largeHole: _, ...q } = p, hub = hubOf(p.notes ?? ''), big = p.size === 7 && !p.inch && !p.shape && (hub ? hub === 'wide' : rpm === 45 && BIG_HOLE.test(p.country)); return { ...q, rpm, ...(big ? { largeHole: true } : {}), assumed: [...new Set([...p.assumed ?? [], '转速'])] };
+  const { largeHole: _, ...q } = p, big = centreOf({ ...p, rpm }) === 'wide'; return { ...q, rpm, ...(big ? { largeHole: true } : {}), assumed: [...new Set([...p.assumed ?? [], '转速'])] };
 }
 /** 备注说明了两面各是几转的，就不算没写 */
 const sure = (p: Pressing): Pressing => p.mixed && p.assumed?.includes('转速') ? { ...p, assumed: p.assumed.filter(x => x !== '转速') } : p;
