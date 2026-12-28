@@ -62,6 +62,14 @@ const NAMED = [
   [new RegExp(`^(?!.*${ANY_HUE})(.*)\\bt[iy]e[- ]?dyed?\\b`), `$1${SPECTRUM} swirl`], [/\bt[iy]e[- ]?dyed?\b/, 'swirl'],
   [new RegExp(`^(.*?)\\b(?:rainbow|kaleidoscope)\\b(?!.*${ANY_HUE})(.*)$`), (_: string, a: string, b: string) => /splat|spatter|speck|splash/.test(b) ? `${new RegExp(ANY_HUE).test(a) ? a : 'clear '}, ${SPECTRUM}${b}` : `${a}, ${SPECTRUM} swirl${b}`], [new RegExp(`^(?!.*${ANY_HUE})(.*)\\bcamo(?:uflaged?)?\\b`), '$1olive / brown marble'],
 ] as [RegExp, string][];
+/** 不透明的金、银、铜色胶都是掺云母粉压的；芥末黄、土黄用的是同一个色值，但不带光 */
+const NOBLE: [RegExp, string][] = [[/\bgold(?:en)?\b/, '#c39a35'], [/\b(?:silver|platinum)\b/, '#a9adb0'], [/\bbronze\b/, '#8c6a3a'], [/\bcopper\b/, '#b0683c'], [/\bgunmetal\b/, '#3a3d41']];
+const METAL = /\bmetall?ic\b/, PEARL = /pearl(?:y|i[sz]ed|escent)|\bpearl\b|ir?ridi?[ei]scent|iridiscent|shimmer|opalescent/, GLITTER = /glitter|sparkl/;
+function sheenOf(t: string, colors: string[], clear: boolean): VinylLook['sheen'] {
+  const own = (l: string[]) => [...new Set(l)].filter(c => c !== CLEAR && colors.includes(c)), said = (r: RegExp) => own(parts(t).filter(x => r.test(`${x.body} ${x.note}`)).flatMap(x => findColors(`${x.body} (${x.note})`)));
+  const pearl = said(PEARL), metal = own([...said(METAL), ...clear ? [] : NOBLE.filter(([r]) => r.test(t)).map(x => x[1])]), l = pearl.length ? pearl : metal; if (!l.length) return;
+  return { kind: pearl.length ? 'pearl' : 'metal', colors: [...l, .../* 同色深浅的那一半也带光 */ l.map(shade).filter(c => colors.includes(c))] };
+}
 /** 写明是好几种颜色，没写哪几种 */
 const MANY = ['#1c9aa0', '#e2701b', '#5d2c88'];
 /** 只写了是彩胶，没写什么颜色。最常见的彩胶是红的，按它画，页面上写明资料没有 */
@@ -72,6 +80,7 @@ const HUES = 'red|blue|green|yellow|pink|purple|orange|gr[ea]y|brown|teal|turquo
 export function parseVinylLook(raw: string | undefined): VinylLook {
   const text = (raw ?? '').trim(), t = NAMED.reduce((s, [r, to]) => s.replace(r, to), text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')).replace(/colour/g, 'color').replace(BACKWARD, '$2 $1 ').replace(/ +/g, ' ').trim(), body = t.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ');
   const over = SPOTS.test(body) ? WINGS.exec(t) ?? OVER.exec(t) : null; if (over) { const under = parseVinylLook(over[1]), drops = findColors(over[2]).filter(c => !under.colors.includes(c) || under.colors.length > 1); if (drops.length && !['black', 'solid', 'clear', 'translucent', 'splatter'].includes(under.style)) return { ...under, drops, text }; }
+  const dust = /^(.*[a-z\])]),?\s*(?:\band|&|\bwith|\bw\/|\bw)\s+((?:\w+ ){0,3}?)(?:glitter|shimmer|sparkle)/.exec(t); if (dust) { const c = findColors(dust[2]); return { ...parseVinylLook(dust[1]), glitter: c.length ? c : ['#d8dadb'], text }; }
   const colors = findColors(t), has = (re: RegExp) => re.test(t), said = (re: RegExp) => re.test(body), two = colors.length > 1;
   const seeThrough = has(/\btrans[. -]+(?:red|blue|green|yellow|orange|pink|purple|gold|brown|gr[ea]y|black|clear)\b|trans(lus?c|ulent|par[ea]nt|lucid)|\bclear\b|crystal|black ice|ultraclear/);
   let style: VinylStyle, loose: VinylLook['loose'];
@@ -117,7 +126,7 @@ export function parseVinylLook(raw: string | undefined): VinylLook {
   }
   const opacity = style === 'clear' ? (cs[0] === CLEAR ? 0.18 : 0.36) : style === 'translucent' ? 0.74 : style === 'smoke' ? 0.72
     : seeThrough ? 0.7 : 1;
-  return { style, colors: cs, opacity, text: text || 'Black', ...(loose ? { loose } : {}) };
+  const sheen = sheenOf(t, cs, !!seeThrough), flakes = GLITTER.test(t); return { style, colors: cs, opacity, text: text || 'Black', ...(loose ? { loose } : {}), ...(sheen ? { sheen } : {}), ...(flakes ? { glitter: [cs.find(c => c !== CLEAR && c !== BLACK) ? '#f3ead0' : '#d8dadb'] } : {}) };
 }
 
 export function parseSize(s: string): DiscSize {

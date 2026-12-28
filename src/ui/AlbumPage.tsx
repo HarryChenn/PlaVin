@@ -44,7 +44,7 @@ function Maker({ name }: { name: string }) {
 const perSide = (p: Pressing, side: string, unit: string) => [...new Set(p.sides.map(s => s.rpm))].flatMap(r => r ? [`${p.sides.filter(s => s.rpm === r).map(s => s.name).join(L('、', ', '))} ${side} ${rpmText(r)} ${unit}`] : []).join(L('，', '; '));
 const bonus = (p: Pressing) => [...new Set(p.plates?.filter(d => (d.inch ?? d.size) !== (p.inch ?? p.size) || d.shape).map(d => `${d.shape ? L(...SHAPE[d.shape]) + ' ' : ''}${d.inch ?? d.size}″`))];
 const speeds = (p: Pressing) => [...new Set([...p.mixed ?? [p.spin ?? p.rpm], ...p.plates?.flatMap(d => d.mixed ?? d.rpm) ?? []])].sort((a, b) => a - b).map(rpmText).join(' / ');
-const alike = (p: Pressing) => [p.look.style, p.look.colors, p.look.drops, p.inch ?? p.size, p.plates?.map(d => [d.inch ?? d.size, d.shape]), p.shape, p.holo?.kind, p.looks?.map(l => [l.style, l.colors])].join('|');
+const alike = (p: Pressing) => [p.look.style, p.look.colors, p.look.drops, p.look.sheen?.kind, p.look.glitter, p.inch ?? p.size, p.plates?.map(d => [d.inch ?? d.size, d.shape]), p.shape, p.holo?.kind, p.looks?.map(l => [l.style, l.colors])].join('|');
 const many = (n: number) => L(`${n} 个版本`, `${n} ${n === 1 ? 'pressing' : 'pressings'}`), MORE = 12;
 const HOLO: Record<Holo['kind'], [string, string]> = { hologram: ['全息图像', 'Hologram'], laser: ['激光刻纹', 'Laser etching'], foil: ['镭射膜', 'Holographic foil'], etched: ['蚀刻', 'Etching'] };
 /** 盘面上有什么、在哪一面；图案不是照原唱片画的，要说明 */

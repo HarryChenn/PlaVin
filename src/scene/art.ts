@@ -137,6 +137,21 @@ function noise(seed: string) {
   return (x: number, y: number) => v(x, y) * 0.5 + v(x * 2.1 + 9, y * 2.1) * 0.27 + v(x * 4.3, y * 4.3 + 5) * 0.15 + v(x * 8.9, y * 8.9) * 0.08;
 }
 
+/** 掺在胶里的云母粉：压片时胶从中间往外流，粉顺着流向排开，留下一缕缕亮纹 */
+const near = (l: number[][], r: number, g: number, b: number) => { let d = 1e9; for (const q of l) d = Math.min(d, Math.abs(q[0] - r) + Math.abs(q[1] - g) + Math.abs(q[2] - b)); return Math.min(1, Math.max(0, (130 - d) / 70)); };
+const streaks = (seed: string) => { const N = noise(seed + 'mica'); return (x: number, y: number) => { const r = Math.hypot(x, y), a = Math.atan2(y, x) + (N(x * 1.1 + 4, y * 1.1) - 0.5) * 1.7 + r * 0.5, u = Math.cos(a), v = Math.sin(a), f = N(u * 9 + r * 0.8, v * 9 - r * 0.6) * 0.5 + N(u * 34 + r * 1.6, v * 34 + 7 - r * 1.2) * 0.5, t = Math.min(1, Math.max(0, (f - 0.36) / 0.3)); return { wide: N(x * 1.6 + u * 0.4, y * 1.6 + 3), line: t * t * (3 - 2 * t) }; }; };
+function flow(g: Ctx, S: number, seed: string, sheen: NonNullable<VinylLook['sheen']>) {
+  const n = Math.min(S, 640), [c, q] = canvas(n); q.drawImage(g.canvas, 0, 0, n, n); const im = q.getImageData(0, 0, n, n), d = im.data, l = sheen.colors.map(rgb), f = streaks(seed), soft = sheen.kind === 'pearl' ? 0.7 : 1;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4, k = near(l, d[i], d[i + 1], d[i + 2]) * soft; if (!k) { d[i + 3] = 0; continue; } const s = f(x / n * 2 - 1, y / n * 2 - 1), m = 1 + k * (0.19 * (s.wide - 0.5) + 0.1 * (s.line - 0.5)), a = k * 12 * s.line; for (let j = 0; j < 3; j++) d[i + j] = d[i + j] * m + a * (0.55 + d[i + j] / 420); }
+  q.putImageData(im, 0, 0); g.drawImage(c, 0, 0, S, S);
+}
+function glitter(g: Ctx, S: number, seed: string, hues: string[]) { const R = rng(seed + 'glitter'); for (let i = 0; i < 6400; i++) { const a = R() * 7, r = Math.sqrt(R()) * S / 2, z = S * (0.0007 + R() ** 4 * 0.0026), c = rgb(hues[i % hues.length]), k = 0.7 + R() * 0.8; g.fillStyle = `rgba(${c.map(v => Math.min(255, v * k) | 0)},${0.5 + R() * 0.5})`; g.fillRect(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r, z * 2, z * (1 + R())); } }
+/** 哪里是金属、珠光、闪粉：蓝色通道，给材质的 metalnessMap 用 */
+export function drawSheen(skin: HTMLCanvasElement, look: VinylLook, seed: string): HTMLCanvasElement {
+  const n = 384, [c, q] = canvas(n); q.fillStyle = '#000'; q.fillRect(0, 0, n, n); if (look.sheen) { q.drawImage(skin, 0, 0, n, n); const im = q.getImageData(0, 0, n, n), d = im.data, l = look.sheen.colors.map(rgb), f = streaks(seed), top = look.sheen.kind === 'pearl' ? 0.35 : 1; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4, k = near(l, d[i], d[i + 1], d[i + 2]), s = f(x / n * 2 - 1, y / n * 2 - 1); d[i] = d[i + 1] = d[i + 2] = 255 * k * top * (0.78 + 0.22 * s.line); d[i + 3] = 255; } q.putImageData(im, 0, 0); }
+  if (look.glitter) { q.globalCompositeOperation = 'lighter'; glitter(q, n, seed, ['#7a7a7a']); } return c;
+}
+
 /** 胶体颜色（平面俯视图，alpha 即不透明度） */
 export function drawVinyl(S: number, look: VinylLook, seed: string, a?: Album, cover?: CanvasImageSource): HTMLCanvasElement {
   const [c, g] = canvas(S), h = S / 2, R = rng(seed + look.text), C = look.colors, c0 = C[0], c1 = C[1] ?? C[0], c2 = C[2] ?? c1;
@@ -171,7 +186,7 @@ export function drawVinyl(S: number, look: VinylLook, seed: string, a?: Album, c
     }
     case 'picture': if (cover) g.drawImage(cover, 0, 0, S, S); else drawCover(g, S, a ?? { title: '', artist: '' }, true); break;
   }
-  if (look.drops) splash(look.drops, 360);
+  if (look.sheen) flow(g, S, seed, look.sheen); if (look.drops) splash(look.drops, 360); if (look.glitter) glitter(g, S, seed, look.glitter);
   return c;
   function splash(drops: string[], n: number) {
       for (let i = 0; i < n; i++) {

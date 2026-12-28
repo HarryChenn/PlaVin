@@ -4,7 +4,7 @@ import { dimsOf, type GrooveMap } from '../audio/groove';
 import { outline, SEG, type Rim } from '../catalog/shape';
 import { etch, holoSpec, type HoloSpec } from './holo';
 import { scratchTexture } from './extras';
-import { drawVinyl, grooveProfile } from './art';
+import { drawSheen, drawVinyl, grooveProfile } from './art';
 import { gapsOf } from './hub';
 import { drawLabel, LIP, press } from './label';
 import { paperOf, vivid } from './paper';
@@ -71,7 +71,9 @@ export const canvasTex = (c: HTMLCanvasElement) => { const t = new THREE.CanvasT
 export function buildRecord(a: Album, p: Pressing, discIndex: number, grooves: [GrooveMap, GrooveMap], cover?: CanvasImageSource, photos: (HTMLImageElement | undefined)[] = []): THREE.Group {
   const root = new THREE.Group(), D = dimsOf(p), thick = thickOf(p), L = p.looks?.[discIndex] ?? p.look;
   const see = L.opacity < 1 || L.colors.includes('#dfe6e4'), hole = p.largeHole ? HOLE_45 : D.hole;
-  const vinyl = canvasTex(drawVinyl(1536, L, p.id, a, cover)); vinyl.channel = 1;
+  const body = drawVinyl(1536, L, p.id, a, cover), vinyl = canvasTex(body); vinyl.channel = 1;
+  // 掺了云母粉、闪粉的地方按金属反光，声槽里的亮带就带上胶的颜色
+  const mica = L.sheen || L.glitter ? new THREE.CanvasTexture(drawSheen(body, L, p.id)) : null; if (mica) { mica.channel = 1; mica.anisotropy = 8; }
   // 两面各一种颜色的，背面另画一张
   const under = L.style === 'sides' ? canvasTex(drawVinyl(256, { ...L, colors: L.colors.slice(1) }, p.id)) : vinyl; under.channel = 1;
   const scr = scratchTexture(p.id); scr.channel = 1; const scratch = new THREE.MeshBasicMaterial({ map: scr, transparent: true, opacity: 0.11, depthWrite: false }), glows: THREE.MeshPhysicalMaterial[] = [], rims: THREE.MeshPhysicalMaterial[] = [], tinted = L.style !== 'black', tint = see ? tintMat(vinyl) : null;
@@ -81,6 +83,7 @@ export function buildRecord(a: Album, p: Pressing, discIndex: number, grooves: [
     const side = p.sides[n + k], face = new THREE.Group(), prof = grooveProfile(grooves[k], p.id + k), skin = k ? under : vinyl;
     const mat = new THREE.MeshPhysicalMaterial({ map: skin, roughness: tinted ? 1 : 0.8, specularIntensity: tinted ? 1 : 0.7, roughnessMap: data1D(prof.rough, prof.n), normalMap: data1D(prof.normal, prof.n), anisotropy: 0.92, anisotropyRotation: Math.PI / 2, ior: 1.54, clearcoat: tinted ? 0.25 : 0.1, clearcoatRoughness: 0.18, transparent: see, depthWrite: !see || k === 0, envMapIntensity: tinted ? 1.35 : 1.1 }); // 资料没写在哪一面时，立体图像放在这张碟的最后一面，激光花纹和镭射两面都有
     const h = p.holo, on = h && (h.side === undefined ? h.kind === 'foil' || (h.kind === 'etched' ? !side?.tracks.length : k === 1) : h.side === n + k), spec = on ? holoSpec(h, p.id + k, grooves[k], D) : undefined;
+    if (mica) { mat.metalnessMap = mica; mat.metalness = 0.72; if (L.sheen?.kind === 'pearl') { mat.iridescence = 0.55; mat.iridescenceIOR = 1.45; mat.iridescenceThicknessRange = [220, 220]; } }
     grooveShader(mat, see, spec); if (spec?.map.value) mat.userData.holo = spec.map.value;
     if (L.style === 'glow') { mat.emissive.set('#8dff7a'); mat.emissiveMap = mat.roughnessMap; mat.emissiveIntensity = 0.12; glows.push(mat); }
     const line = shape ? cut(shape.rim, D.far, k === 1) : circle(D.radius), ring = new THREE.Mesh(polarRing(D.label, shape ? D.radius : D.radius - 0.012, thick, thick, D.far), mat), edge = new THREE.MeshPhysicalMaterial({ map: skin, roughness: 0.16, ior: 1.54, clearcoat: 0.6, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }), bead = new THREE.Mesh(rimRing(line, D.far, 0.012, thick), edge);

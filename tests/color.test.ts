@@ -37,3 +37,17 @@ describe('胶色的写法', () => {
   it('英文照抄，只把颜色词的大小写理齐', () => { setLang('en'); expect(['BLUE', 'ORANGE & WHITE SPLATTER', 'translucent red', 'Red [Blood]', 'DMM', 'EMI Red', 'Black And White', 'Clear Vinyl', 'Orange Marble Vinyl', 'Recycled Vinyl', 'red vinyl'].map(t => lookText(t))).toEqual(['Blue', 'Orange & White Splatter', 'Translucent Red', 'Red [Blood]', 'DMM', 'EMI Red', 'Black And White', 'Clear', 'Orange Marble', 'Recycled Vinyl', 'Red']); setLang('zh'); });
   it('中文说法', () => { setLang('zh'); expect(['Coloured Vinyl', 'Random Color', 'Vinilo Rojo', 'Cotton Candy', 'Tie-Dye', 'Dark Red', 'Strawberry', 'Red, White & Blue Swirl'].map(t => lookText(t))).toEqual(['彩胶', '随机颜色', '红胶', '棉花糖', '扎染', '深红胶', '草莓红胶', '红 + 白 + 蓝漩涡']); setLang('en'); });
 });
+
+describe('掺了云母粉、闪粉的胶', () => {
+  const l = (s: string) => parseVinylLook(s), metal = (s: string) => { const x = l(s).sheen; return x ? [x.kind, ...x.colors] : []; };
+  it('金、银、铜色和写明 Metallic 的带金属光；芥末黄、透明的金色不带', () => {
+    expect(metal('Gold')).toEqual(['metal', '#c39a35']); expect(metal('Silver [Metallic]')).toEqual(['metal', '#a9adb0']); expect(metal('Metallic Blue')).toEqual(['metal', '#1d57ab']); expect(metal('Copper')).toEqual(['metal', '#b0683c']);
+    for (const s of ['Mustard', 'Clear Gold', 'Translucent Gold', 'Red', 'Black', 'Direct Metal Mastering', '']) expect(metal(s), s).toEqual([]);
+  });
+  it('几种颜色的，只有说到的那种带光', () => { expect(metal('Gold & Black Splatter')).toEqual(['metal', '#c39a35']); expect(metal('Metallic Gold w/ Black Smoke')).toEqual(['metal', '#c39a35']); expect(metal('Golden Pearl Marble')).toEqual(['pearl', '#c39a35', '#624d1b']); expect(metal('Iridescent Green')).toEqual(['pearl', '#17764a']); });
+  it('闪粉撒在前面说的那种胶里，不算另一种颜色', () => {
+    const a = l('Clear With Silver Glitter [Campfire Glitter]'); expect([a.style, a.glitter]).toEqual(['clear', ['#a9adb0']]);
+    const b = l('Violet With Black And Gold Marbling And Gold Glitter [Violet Shimmer Marbled]'); expect([b.style, b.colors.length, b.glitter]).toEqual(['marble', 3, ['#c39a35']]);
+    const c = l('Orange Translucent With Gold Glitter'); expect([c.style, c.colors, c.glitter]).toEqual(['translucent', ['#e2701b'], ['#c39a35']]); expect(l('Black Ice w/ Glitter').glitter).toHaveLength(1); expect(l('Red Sparkle').colors).toEqual(['#b9151f']);
+  });
+});

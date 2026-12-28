@@ -13,6 +13,10 @@ export interface VinylLook {
   opacity: number;
   /** 溅在花纹上面的点子的颜色 */
   drops?: string[];
+  /** 掺了云母粉的胶：哪几种颜色带光，metal 像金属，pearl 是珠光、虹彩 */
+  sheen?: { kind: 'metal' | 'pearl'; colors: string[] };
+  /** 掺了闪粉，闪粉是什么颜色 */
+  glitter?: string[];
   /** 有一项资料没写、按样子猜的：两种颜色怎么分布，或随机混色是什么颜色 */
   loose?: '花纹' | '胶色';
   /** 原始描述，例如 "Red Translucent" */
