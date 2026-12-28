@@ -1,6 +1,6 @@
 import { titleOf } from '../catalog/named';
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Album, Packaging, Pressing, VinylStyle } from '../catalog/types';
 import type { ShelfItem } from '../catalog/shelf';
 import { DIMS, dimsOf } from '../audio/groove';
@@ -12,6 +12,8 @@ import { discogsToken, dress } from '../catalog/discogs';
 import { note, patience } from '../pics';
 import { pending, quickCover } from '../catalog/quick';
 import { dropArt } from '../catalog/arts';
+import { quadOf } from '../catalog/faces';
+import { warpCss } from '../scene/warp';
 
 /** 首页滚到了哪里：从专辑页退回来还在原处，点左上角的标志才回到顶上 */
 export const place = { y: 0, /** 从歌曲点进专辑页的：是哪首 */ song: '', /** 从厂牌点进专辑页的：先看这一家出的那版 */ label: '', /** 在专辑页点了哪首：进唱机页后就放它 */ cue: undefined as { pid: string; side: number; track: number } | undefined };
@@ -31,6 +33,11 @@ function Bag({ a, url }: { a: Album; url?: string }) {
   const [bad, setBad] = useState<string[]>([]), src = [url, a.coverUrl].find(u => u && !bad.includes(u)); useEffect(kraftSheet, []);
   return <div className="cover bag"><span>{src && <img src={src} alt={L(`${titleOf(a)} 的标芯`, `${titleOf(a)} label`)} loading="lazy" onError={() => setBad(l => [...l, src])} />}</span></div>;
 }
+/** 在唱机上裁掉过背景的照片，别处也照着裁 */
+function Cut({ src, quad, alt, bad }: { src: string; quad: number[]; alt: string; bad: () => void }) {
+  const ref = useRef<HTMLDivElement>(null), [k, set] = useState(0); useLayoutEffect(() => { const o = new ResizeObserver(([e]) => set(e.contentRect.width / 600)); set(ref.current!.clientWidth / 600); o.observe(ref.current!); return () => o.disconnect(); }, []);
+  return <div className="cover cut-out" ref={ref}><img src={src} alt={alt} loading="lazy" onError={bad} style={{ transform: `scale(${k}) ${warpCss(quad, 600)}` }} /></div>;
+}
 function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
   dress(a); const /** 写明装纸袋的、只拍了标芯的，不拿专辑的图当它的封套；长列表里认封面，还是用图 */ bag = !!p && seek !== 'slow' && (p.bare || bagged(a, p, false) === 'said'), [waited, setWaited] = useState<Album>(), /** 整屏的封面地址正在一起取，先空着 */ hold = !bag && !url && waited !== a && pending(a), ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = (bag ? [] : [url, a.coverUrl, a.spareUrl]).filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
   useEffect(() => { if (!hold) return; let on = true; const go = () => { if (on) setWaited(a); }, t = setTimeout(go, 2500); void quickCover(a).then(go); return () => { on = false; clearTimeout(t); }; }, [hold, a]);
@@ -44,7 +51,7 @@ function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
     o.observe(e); return () => { clearTimeout(t); o.disconnect(); };
   }, [src, got, slow, a, size]);
   useEffect(() => { const c = ref.current; if (!c) return; const go = () => void paint(c, size, a, p, round); go(); void loadArtFont(a.title + a.artist + (p?.label ?? '')).then(go); }, [a, size, src, p]);
-  if (hold) return <div className="cover" role="img" aria-label={alt} />;
+  if (hold) return <div className="cover" role="img" aria-label={alt} />; const quad = src && !round && quadOf(src); if (quad) return <Cut src={src} quad={quad} alt={alt} bad={() => setBad(l => [...l, src])} />;
   return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => { dropArt(src); setBad(l => [...l, src]); }} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
 }
 export function DiscIcon({ p, a, size = 56, pair }: { p: Pressing; a: Album; size?: number; pair?: boolean }) {

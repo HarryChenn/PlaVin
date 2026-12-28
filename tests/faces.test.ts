@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { backIn, facesOf, fair, labelsOnly, pickFace, quadOf, setQuad, shotKey, WHOLE } from '../src/catalog/faces';
+import { obiOf } from '../src/catalog/remarks';
 import { bagged } from '../src/scene/house';
 import { through, toSquare } from '../src/scene/warp';
 import type { Pressing, Shot } from '../src/catalog/types';
@@ -18,6 +19,9 @@ test('只拍了 A、B 两面标芯的单曲：装进纸袋，不把标芯贴成�
   const l = shots('600x600', '600x600'), x = p(l, '7", 45 RPM, Single'); expect(labelsOnly(x)).toBe(true); const f = facesOf(x); expect(f).toEqual({ coverUrl: undefined, backUrl: undefined, bare: true }); expect(bagged({ source: 'discogs' }, { ...x, ...f }, true)).toBe('likely');
   for (const [notes, country, want] of [['7", 45 RPM, Single', 'Germany', false], ['7", 45 RPM, Single, Picture Sleeve', 'UK', false], ['LP, Album', 'US', false], ['LP, Album, Test Pressing', 'US', true], ['12", 33 ⅓ RPM, Promo', 'Italy', true]] as const) expect(labelsOnly(p(l, notes, { country })), notes + country).toBe(want);
   expect(labelsOnly(p(shots('600x588', '600x600'), '10", 78 RPM', { country: 'Denmark', rpm: 78 }))).toBe(true); expect(facesOf(p(shots('600x600', '595x600', '600x600'), '7", 45 RPM, Single')).coverUrl).toBeTruthy();
+});
+test('封面用这一版自己的照片时不再画侧标：照片里多半已经有真的；换成专辑封面就照画', () => {
+  const l = shots('597x600', '597x600', '600x571', '600x520'), x = p(l, 'LP, Album', { country: 'Japan' }); expect(obiOf({ ...x, ...facesOf(x) })).toBe(false); pickFace('p1', 'front', '='); expect(obiOf({ ...x, ...facesOf(x) })).toBe(true); expect(obiOf({ ...x, shots: undefined, coverUrl: 'https://coverartarchive.org/x' })).toBe(true);
 });
 test('封面照片长宽差得多，多半带着背景：换成专辑的封面', () => { const l = shots('500x430', '600x442', '600x200', '600x600'); expect(facesOf(p(l)).coverUrl).toBeUndefined(); expect(facesOf(p(shots('600x588', '600x588', '596x600', '596x600'))).coverUrl).toBeTruthy(); });
 test('自己挑的算数，地址的签名换了也认得；改回来就照规矩', () => {
