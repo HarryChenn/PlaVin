@@ -188,15 +188,20 @@ const styles = () => once('styles', async () => { const r = await file('y/names.
 /** 一个流派底下的风格 */
 export async function stylesIn(genre: number): Promise<string[]> { const s = await styles(); return !s ? [] : EAST[genre]?.filter(x => s.list.some(y => y[0] === x)) ?? (s.by[genre] ?? []).map(i => s.list[i][0]); }
 const EAST: Record<number, string[]> = { 15: ['Cantopop', 'Mandopop', 'Hokkien Pop', 'Chinese Classical'], 16: ['City Pop', 'J-pop', 'J-Rock', 'Kayōkyoku', 'Enka', 'Anison', 'Min\'yō'] };
+/** 风格名前后写着哪里的：日本 环境音乐、japanese ambient。15 华语、16 日本，和 GENRES 的次序一样 */
+const LAND: [number, RegExp][] = [[15, /^(?:华语|中文|中国|chinese)|(?:华语|中文|中国|chinese)$/], [16, /^(?:日本|日系|japanese)|(?:日本|日系|japanese)$/]];
+const landOf = (q: string): { land: number; rest: string } => { const t = fold(split(q).name); for (const [land, r] of LAND) { const rest = t.replace(r, '').trim(); if (rest && rest !== t) return { land, rest }; } return { land: 0, rest: '' }; };
+/** 风格的别的叫法 */
+const ALSO: Record<string, string> = { 城市流行: 'City Pop', 'jazz fusion': 'Fusion', 环境音乐: 'Ambient', 环境乐: 'Ambient', 氛围音乐: 'Ambient', 粤语: 'Cantopop', 粤语歌: 'Cantopop', 广东歌: 'Cantopop', 国语歌: 'Mandopop', 闽南语歌: 'Hokkien Pop', 台语歌: 'Hokkien Pop', 韩流: 'K-pop', 韩国流行: 'K-pop', 昭和歌谣: 'Kayōkyoku', 动漫: 'Anison', 动漫歌曲: 'Anison' };
 /** 打的是不是一种风格的名字，中英文都认 */
-export async function findStyle(q: string): Promise<{ name: string; total: number } | undefined> { const w = split(q), /* 带着年代的：city pop 80s */ l = [q, ...w.years.length ? [w.name] : []].map(plain).filter(Boolean), s = l.length ? await styles() : undefined, x = l.map(t => s?.list.find(([n]) => plain(n) === t || plain(STYLES[n] ?? '') === t)).find(Boolean); return x && { name: x[0], total: x[1] }; }
+export async function findStyle(q: string): Promise<{ name: string; total: number } | undefined> { const w = split(q), /* 带着年代的：city pop 80s */ l = [q, ...w.years.length ? [w.name] : [], landOf(q).rest].map(x => plain(ALSO[fold(x)] ?? x)).filter(Boolean), s = l.length ? await styles() : undefined, x = l.map(t => s?.list.find(([n]) => plain(n) === t || plain(STYLES[n] ?? '') === t)).find(Boolean); return x && { name: x[0], total: x[1] }; }
 /** 这种风格最热门的几百张 */
 export async function styleRows(name: string): Promise<Label | undefined> {
   const s = await styles(), i = s?.list.findIndex(x => x[0] === name) ?? -1; if (i < 0) return; const b = await bin('y/' + i); if (!b) return;
   const r = new Bytes(b), total = r.int(), l: [number, number][] = []; for (let n = r.int(), p = 0; n > 0; n--) { const v = r.int(); p += Math.floor(v / 16); l.push([p, v % 16]); } return { name, total, rows: l.sort((a, b) => b[1] - a[1]).map(y => y[0]) };
 }
 /** 搜的是一种风格：最热门的几十张；带着年代的，几百张里挑那几年的 */
-export async function styleHits(name: string, q: string): Promise<Entry[]> { const l = await styleRows(name), { years } = split(q); return l ? (await labelRows(l, 0, years.length ? l.rows.length : 48)).filter(e => inYears(years, '', e.a.year)) : []; }
+export async function styleHits(name: string, q: string): Promise<Entry[]> { const l = await styleRows(name), { years } = split(q), own = plain(STYLES[name] ?? ''), { land } = [q, split(q).name].some(x => plain(x) === plain(name) || plain(x) === own) ? { land: 0 } : landOf(q); return l ? (await labelRows(l, 0, years.length || land ? l.rows.length : 48)).filter(e => inYears(years, '', e.a.year) && (!land || e.bits >> land & 1)) : []; }
 /** 一张专辑是什么风格；没多少人收藏的没有记 */
 export async function stylesOf(id: string): Promise<string[]> {
   const k = keyOf(id); if (!Number.isFinite(k)) return []; const [s, b] = await Promise.all([styles(), bin(`y/a/${Math.floor(k / 2) % 1024}`)]); if (!s || !b) return [];
