@@ -159,13 +159,13 @@ const asLabel = (x: Shelf): Label => ({ name: x.name, total: x.total, rows: pops
 export async function findLabel(q: string, loose = true): Promise<Label | undefined> { const w = split(q), l = loose && w.name && w.years.length ? [q, w.name] : [q]; for (const n of loose ? l.flatMap(x => [x, ...makersOf(x)]) : l) { const [x] = await shelves(n, loose); if (x) return asLabel(x); } }
 /** “blue note coltrane”“滚石 罗大佑”：一头是厂牌，剩下的 who 是艺人或专辑名；“blue note 1960”没有 who，是这家那几年的 */
 export interface Made { label: Label; who: string; l: Entry[] }
-export async function findMade(q: string, max = 48): Promise<Made | undefined> {
+export async function findMade(q: string, max = 48, /** 只打了厂牌和年代的，取到一批交一批 */ put?: (x: Made) => void): Promise<Made | undefined> {
   const s = split(q), years = s.name ? s.years : [], t = (years.length ? s.name : q).trim().split(/\s+/), m = t.length > 1 && t.length < 9 || years.length ? await deepMeta() : undefined; if (!m) return;
   const cuts: [string, string][] = years.length ? [[t.join(' '), '']] : []; for (let n = t.length - 1; n > 0; n--) cuts.push([t.slice(0, n).join(' '), t.slice(n).join(' ')], [t.slice(-n).join(' '), t.slice(0, -n).join(' ')]);
   // 同一个牌子常登记成几家：Factory 和 Factory Records、Rock Records 和 Rock Records & Tapes
   const got = await Promise.all(cuts.map(async ([name, who]) => ({ who, l: [...new Set((await Promise.all([name, ...makersOf(name)].map(n => shelves(n)))).flat())] })));
   for (const { who, l } of got) {
-    if (!l.length) continue; if (!who) { const label = asLabel(l[0]); return { label, who, l: (await labelRows(label, 0, label.rows.length)).filter(e => inYears(years, '', e.a.year)) }; }
+    if (!l.length) continue; if (!who) { const label = asLabel(l[0]); return { label, who, l: await inTurn(label, e => inYears(years, '', e.a.year), put && (l => put({ label, who, l }))) }; }
     const forms = formsOf(wordsOf(fold(nicked(who) || spelt(who) || who))), lists = forms.length ? await Promise.all(forms.map(w => hits(m, w))) : []; if (!lists.length || lists.some(x => !x.at.size)) continue;
     /* 卡片上写对上最多的那家 */ const all = l.map(x => ({ x, at: new Map(popsIn(x)), n: 0 })), pops = new Map<number, number>(); for (const x of all) for (const [i, p] of x.at) pops.set(i, Math.max(p, pops.get(i) ?? 0));
     // 艺人名对上的在前。太常见的词名单不全，取到名字再核对
@@ -182,6 +182,11 @@ export async function findMade(q: string, max = 48): Promise<Made | undefined> {
 }
 /** 厂牌名下的第几张到第几张 */
 export async function labelRows(l: Label, from: number, to: number): Promise<Entry[]> { const m = await deepMeta(); return m ? (await Promise.all(l.rows.slice(from, to).map(i => row(m, i)))).filter(e => !!e) : []; }
+/** 一份名单分几批取，一起上路，照次序到一批交一批：几百张全取完要好几秒 */
+async function inTurn(l: Label, fit: (e: Entry) => boolean, put?: (l: Entry[]) => void): Promise<Entry[]> {
+  const out: Entry[] = [], jobs: Promise<Entry[]>[] = []; for (let k = 0; k < l.rows.length; k += 60) { const j = labelRows(l, k, k + 60); j.catch(() => {}); jobs.push(j); }
+  for (const j of jobs) { out.push(...(await j).filter(fit)); if (out.length) put?.([...out]); } return out;
+}
 /** 有哪些风格，多的在前；by 是每个流派底下最热门的几种。索引由 tools/pack-styles.mjs 生成 */
 interface Styles { list: [string, number][]; by: number[][] }
 const styles = () => once('styles', async () => { const r = await file('y/names.json'); return r && await r.json() as Styles; });
@@ -201,7 +206,7 @@ export async function styleRows(name: string): Promise<Label | undefined> {
   const r = new Bytes(b), total = r.int(), l: [number, number][] = []; for (let n = r.int(), p = 0; n > 0; n--) { const v = r.int(); p += Math.floor(v / 16); l.push([p, v % 16]); } return { name, total, rows: l.sort((a, b) => b[1] - a[1]).map(y => y[0]) };
 }
 /** 搜的是一种风格：最热门的几十张；带着年代的，几百张里挑那几年的 */
-export async function styleHits(name: string, q: string): Promise<Entry[]> { const l = await styleRows(name), { years } = split(q), own = plain(STYLES[name] ?? ''), { land } = [q, split(q).name].some(x => plain(x) === plain(name) || plain(x) === own) ? { land: 0 } : landOf(q); return l ? (await labelRows(l, 0, years.length || land ? l.rows.length : 48)).filter(e => inYears(years, '', e.a.year) && (!land || e.bits >> land & 1)) : []; }
+export async function styleHits(name: string, q: string, put?: (l: Entry[]) => void): Promise<Entry[]> { const l = await styleRows(name), { years } = split(q), own = plain(STYLES[name] ?? ''), { land } = [q, split(q).name].some(x => plain(x) === plain(name) || plain(x) === own) ? { land: 0 } : landOf(q); return !l ? [] : years.length || land ? inTurn(l, e => inYears(years, '', e.a.year) && (!land || !!(e.bits >> land & 1)), put) : labelRows(l, 0, 48); }
 /** 一张专辑是什么风格；没多少人收藏的没有记 */
 export async function stylesOf(id: string): Promise<string[]> {
   const k = keyOf(id); if (!Number.isFinite(k)) return []; const [s, b] = await Promise.all([styles(), bin(`y/a/${Math.floor(k / 2) % 1024}`)]); if (!s || !b) return [];
