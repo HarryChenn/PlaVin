@@ -67,7 +67,10 @@ export class Stage {
     this.deck.onDrop = () => { this.audio.needleDrop(); if (/runOut|locked/.test(this.deck.spot.zone)) this.sayWay(true); }; this.audio.onError = () => this.say(L('有音频没能加载', 'Some audio could not be loaded')); this.audio.onShut = () => this.say(L('浏览器要点一下才肯出声：点一下画面', 'Your browser needs a tap before it plays sound: tap anywhere'));
     const d = r.domElement; d.style.touchAction = 'none'; d.addEventListener('pointerdown', this.onDown, { capture: true }); d.addEventListener('pointermove', this.onMove); for (const n of ['pointerdown', 'pointermove'] as const) d.addEventListener(n, this.stir); addEventListener('keydown', this.stir); d.addEventListener('pointerleave', () => { if (!this.drag) this.setHover('', 0, 0); }); d.addEventListener('wheel', () => { if (this.view !== 'free') this.setView('free'); }, { capture: true, passive: true }); addEventListener('pointercancel', this.onUp); addEventListener('pointerup', this.onUp);
     this.ro = new ResizeObserver(() => { this.resize(); this.frozen = 0; this.stir(); }); this.ro.observe(el); this.resize(); this.raf = requestAnimationFrame(this.frame); document.addEventListener('visibilitychange', this.hide);
+    d.addEventListener('webglcontextlost', () => { const f = () => { if (this.dead || !r.getContext().isContextLost()) return; if (document.hidden) setTimeout(f, 3000); else this.say(L('画面被系统收走了，刷新一下就好', 'Your device dropped the 3D view. Reload the page to get it back'), 60); }; setTimeout(f, 4000); }); d.addEventListener('webglcontextrestored', this.redo);
   }
+  /** 手机切去别的应用再回来，显存可能被系统清掉了：模型和贴图会自己重传，拍出来的反射、影子要重拍 */
+  private redo = () => { if (this.dead) return; this.pm = undefined; this.envRT = undefined; this.message = ''; this.cast = []; this.frozen = 0; this.resize(); this.mood(); this.reflect(true); this.stir(); this.emit(); };
 
   private spec: TurntableSpec; private dark = 0; private darkGoal = 0; 
   private tune() { const s = this.spec, d = this.deck; d.up = s.up; d.brake = s.down; d.autoReturn = s.autoReturn; d.autoStart = s.autoPlay; if (!s.speeds.includes(d.speed)) d.speed = s.speeds[0]; }
@@ -416,7 +419,7 @@ export class Stage {
     const way = eye.clone().sub(t).multiplyScalar(s); t.sub(to).multiplyScalar(s).add(to).add(push); SIGHT.clampPoint(t, t); eye.copy(t).add(way);
   }
   private onDown = (e: PointerEvent) => {
-    if (e.pointerType === 'touch') { this.fingers.set(e.pointerId, [e.clientX, e.clientY]); const d = this.drag, far = d ? Math.hypot((this.fingers.get(this.first)?.[0] ?? d.x) - d.x, (this.fingers.get(this.first)?.[1] ?? d.y) - d.y) : 0; if (this.fingers.size === 1) this.first = e.pointerId; else { e.stopImmediatePropagation(); if (this.fingers.size === 2 && far < 24) this.twoDown(); return; } }
+    if (e.pointerType === 'touch') { /* 切走再回来，上一次的手指可能没等到抬起 */ if (e.isPrimary && this.fingers.size) { this.fingers.clear(); this.two = null; } this.fingers.set(e.pointerId, [e.clientX, e.clientY]); const d = this.drag, far = d ? Math.hypot((this.fingers.get(this.first)?.[0] ?? d.x) - d.x, (this.fingers.get(this.first)?.[1] ?? d.y) - d.y) : 0; if (this.fingers.size === 1) this.first = e.pointerId; else { e.stopImmediatePropagation(); if (this.fingers.size === 2 && far < 24) this.twoDown(); return; } }
     if (this.drag) return; this.unlock(); let id = this.pick(e); this.setHover('', 0, 0); this.tapDeck = id === 'deck'; this.tapRoom = id === 'lamp' || id === 'shelf' || id.startsWith('wall') ? id : ''; if (this.tapDeck || this.tapRoom) id = '';
     if (id.startsWith('mate') && this.T < 0.05) { this.pickDisc(+id.slice(4)); id = 'edge'; }
     // 针在唱片上时按住盘面、或者拨唱盘边：手带着唱盘转

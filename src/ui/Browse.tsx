@@ -89,7 +89,7 @@ export function Browse({ at }: { /** 地址切开的各段 */ at: string[] }) {
   // 按分类、年代筛，或真的翻到底了，才去取排在后面的五万张
   useEffect(() => { if (all.part && !all.bad && (text ? genre !== undefined && (dec || split(text).years.length || n >= list.length) : tab !== 'picks' && tab !== 'old' && (dec || tab !== 'all' || n >= list.length))) loadMore(); }, [all, text, genre, tab, dec, n]);
   // 搜完以后，排在前面还没有封面的再去补一次
-  useEffect(() => { if (!fin || fin !== text || tok) return; void spareCovers(list.slice(0, 24)).then(ok => { if (ok) setMore(l => [...l]); }, () => {}); }, [fin]);
+  const dressed = useRef(''); useEffect(() => { if (!fin || fin !== text || tok || dressed.current === fin) return; /* 排在前面的还会换一会儿，等它不动了再问 */ const t = window.setTimeout(() => { dressed.current = fin; void spareCovers(list.slice(0, 24)).then(ok => { if (ok) setMore(l => [...l]); }, () => {}); }, 900); return () => clearTimeout(t); }, [fin, text, list]);
   // 连了 Discogs 时，翻到哪里就把那一段的备用封面取来
   useEffect(() => { if (!tok || text || typeof tab !== 'number' && tab !== 'all' || !all.done) return; for (let p = 1; p <= Math.ceil(n / 100); p++) for (const c of discogsQuery(tab)) { const k = `${c}/${p}`; if (asked.has(k)) continue; asked.add(k); listCovers(c, p).then(freshen, () => asked.delete(k)); } }, [tok, text, tab, all.done, n]);
   useEffect(() => { const el = end.current; if (!el || n >= list.length) return; const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) setN(k => k + STEP); }, { rootMargin: '1400px' }); o.observe(el); return () => o.disconnect(); }, [list, n]);
