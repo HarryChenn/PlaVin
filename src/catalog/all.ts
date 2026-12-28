@@ -81,3 +81,5 @@ export function adopt(l: Album[], list = state.list): Album[] {
 /** 从分片名单里搜到的，记下来，点开时马上有名字 */
 export const keep = (l: Entry[]) => { for (const e of l) { const a = byId.get(e.a.id); if (a) e.a = a; else byId.set(e.a.id, e.a); } return l; };
 export const peekRow = (id: string) => byId.get(id);
+/** 在按收藏人数排的目录里是第几，从 0 起；目录里没有的是 -1 */
+export const rankOf = (id: string) => state.list.findIndex(e => e.a.id === id);

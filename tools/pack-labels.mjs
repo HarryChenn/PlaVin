@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { binOf, Bytes, folder, put } from '../src/catalog/words.ts';
 const BINS = 1024, MOST = +(process.env.MOST ?? 480), POP = +(process.env.POP ?? 4), NONE = /^(not on label.*|unknown.*|self[- ]released.*|none|inc\.?|ltd\.?|llc\.?|co\.?|limited|corp\.?)$/i;
+/** 一张热门专辑对这家厂牌来说有多热门：只沾一点边的（Depeche Mode 有一个地区版挂着 Motown；麦当娜在台湾由飞碟代理，179 个版本里占一个）往后放。share 是所有版本里这家出的占多少，
+ * early 是最早那一年的版本里占多少：Blue Note 首版、后来各家都再版过的，还算 Blue Note 的 */
+export const weigh = (pop, share, early) => { const x = Math.max(share, early); return Math.max(0, pop - (x < 0.05 ? 12 : x < 0.2 ? 4 : 0)); };
 /** 名单里每张排第几、有多热门（0–15）；each 顺带把每一行交出来 */
 export function rowsOf(root, each) {
   const m = JSON.parse(readFileSync(`${root}/meta.json`, 'utf8')), un = f => gunzipSync(readFileSync(`${root}/${f}`)), pop = new Uint8Array(m.rows), at = new Map(); let i = 0;
@@ -16,10 +19,15 @@ export function rowsOf(root, each) {
 }
 export function labels(root, t2s, LEAST = 5) {
   const fold = folder(t2s), { un, pop, at } = rowsOf(root);
-  const by = new Map(); for (const f of readdirSync(`${root}/a`)) { const c = un(`a/${f}`).toString().split('\x02', 7).map(x => x.split('\n')); let v = 0; c[0].forEach((id, j) => { const q = +c[1][j], to = v + q, row = at.get(id), all = new Set(); for (; v < to; v++) for (const x of (c[6][v] ?? '').split(/,\s+/)) if (x && !NONE.test(x)) all.add(x); if (row === undefined) return; const seen = new Set(); for (const x of all) { const k = fold(x); if (!k || seen.has(k)) continue; seen.add(k); let l = by.get(k); if (!l) by.set(k, l = { n: 0, names: new Map(), rows: [] }); l.n++; l.names.set(x, (l.names.get(x) ?? 0) + 1); if (q > 1 || pop[row] >= POP) l.rows.push(row); } }); }
+  const by = new Map(); for (const f of readdirSync(`${root}/a`)) { const c = un(`a/${f}`).toString().split('\x02', 7).map(x => x.split('\n')); let v = 0; c[0].forEach((id, j) => {
+    const q = +c[1][j], from = v, to = v += q, row = at.get(id); if (row === undefined) return;
+    const first = Math.min(...c[4].slice(from, to).filter(Boolean).map(Number)), old = c[4].slice(from, to).filter(y => +y === first).length, by1 = new Map();
+    for (let k = from; k < to; k++) { const had = new Set(); for (const x of (c[6][k] ?? '').split(/,\s+/)) { const key = x && !NONE.test(x) && fold(x); if (!key || had.has(key)) continue; had.add(key); let o = by1.get(key); if (!o) by1.set(key, o = { x, n: 0, old: 0 }); o.n++; if (+c[4][k] === first) o.old++; } }
+    for (const [k, o] of by1) { let l = by.get(k); if (!l) by.set(k, l = { n: 0, names: new Map(), rows: [] }); l.n++; l.names.set(o.x, (l.names.get(o.x) ?? 0) + 1); if (q > 1 || pop[row] >= POP) l.rows.push([row, weigh(pop[row], o.n / q, old ? o.old / old : 0)]); }
+  }); }
   rmSync(`${root}/l`, { recursive: true, force: true }); mkdirSync(`${root}/l`); const bins = Array.from({ length: BINS }, () => []); let n = 0, hits = 0, bytes = 0;
   for (const [k, l] of by) if (l.n >= LEAST && l.rows.length >= LEAST) bins[binOf(k, BINS)].push([k, l]);
-  bins.forEach((x, b) => { /* 一家都没有的也写一个空的，网页去取才不会 404 */ const head = [], body = []; put(head, x.length); for (const [, l] of x.sort((p, q) => p[0] < q[0] ? -1 : 1)) { const u = Buffer.from([...l.names].sort((p, q) => q[1] - p[1])[0][0]), kept = l.rows.sort((p, q) => pop[q] - pop[p] || p - q).slice(0, MOST).sort((p, q) => p - q), from = body.length; let p = 0; for (const r of kept) { put(body, (r - p) * 16 + pop[r]); p = r; } put(head, u.length); head.push(...u); put(head, l.n); put(head, kept.length); put(head, body.length - from); n++; hits += kept.length; } const z = gzipSync(Buffer.concat([Buffer.from(head), Buffer.from(body)]), { level: 9 }); writeFileSync(`${root}/l/${b}.z`, z); bytes += z.length; });
+  bins.forEach((x, b) => { /* 一家都没有的也写一个空的，网页去取才不会 404 */ const head = [], body = []; put(head, x.length); for (const [, l] of x.sort((p, q) => p[0] < q[0] ? -1 : 1)) { const u = Buffer.from([...l.names].sort((p, q) => q[1] - p[1])[0][0]), kept = l.rows.sort((p, q) => q[1] - p[1] || p[0] - q[0]).slice(0, MOST).sort((p, q) => p[0] - q[0]), from = body.length; let p = 0; for (const [r, w] of kept) { put(body, (r - p) * 16 + w); p = r; } put(head, u.length); head.push(...u); put(head, l.n); put(head, kept.length); put(head, body.length - from); n++; hits += kept.length; } const z = gzipSync(Buffer.concat([Buffer.from(head), Buffer.from(body)]), { level: 9 }); writeFileSync(`${root}/l/${b}.z`, z); bytes += z.length; });
   return { n, hits, bytes };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const r = labels('public/find', JSON.parse(readFileSync('src/catalog/t2s.json', 'utf8'))); console.log(`${r.n} 家，${r.hits} 条，${(r.bytes / 1e6).toFixed(1)} MB`); }
