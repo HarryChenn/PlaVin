@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alone, backs, mates, others, otherName, penNames, singers } from '../src/catalog/artists';
+import { alone, backs, mates, others, otherName, penNames, singers, voices } from '../src/catalog/artists';
 import type { Album } from '../src/catalog/types';
 import { aka } from '../src/catalog/words';
 
@@ -51,6 +51,9 @@ describe('搜索里的歌手', () => {
     expect(raws('modal soul', [al('Nujabes', 'Modal Soul'), al('Various', 'Modal Soul Classics')])).toEqual(['Nujabes']);
     expect(raws('greatest hits', [al('Queen', 'Greatest Hits Live'), al('ABBA', 'The Greatest Hits')])).toEqual([]);
     expect(raws('blues', [al('Various', 'Blues')])).toEqual([]);
+  });
+  it('歌名和人一起打的，给唱这首歌的那位', () => {
+    const a = al('周杰倫', '葉惠美'), who = (q: string, artist: string) => voices(q, [{ artist, a }]).map(x => x.raw); expect(who('晴天 周杰伦', '周杰倫')).toEqual(['周杰倫']); expect(who('dreams fleetwood mac', 'Fleetwood Mac')).toEqual(['Fleetwood Mac']); expect(who('dreams', 'Fleetwood Mac')).toEqual([]); expect(who('macarena', 'Mac')).toEqual([]);
   });
   it('一个人的和合作的分得开，合作过谁也认得出', () => {
     const l = [al('Nujabes'), al('Nujabes / Fat Jon'), al('Nujabes, Shing02'), al('Nujabes Feat. Shing02'), al('Uyama Hiroto & Nujabes')];

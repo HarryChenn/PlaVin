@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { GENRES } from '../src/catalog/all';
-import { byYear, eraIn, fromHash, inDecade, kindIn, listAt, toHash, type Where } from '../src/ui/where';
+import { byYear, eraIn, fromHash, inDecade, listAt, toHash, type Where } from '../src/ui/where';
 
 const cut = (h: string) => h.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
 test('在看什么写进地址，再读回来一样', () => {
@@ -21,8 +21,4 @@ test('按年代筛、按年份排：1950 连更早的也算，没写年份的放
 test('搜的字里写着年代，厂牌页、风格页直接翻到那十年', () => {
   for (const [q, d] of [['blue note 1965', '1960'], ['city pop 80s', '1980'], ['滚石 90年代', '1990'], ['百代 1938', '1950'], ['blue note', ''], ['1984 1999', ''], ['1984', '']]) expect(eraIn(q), q).toBe(d);
   expect(listAt('label', 'AC/DC', '1960')).toBe('#/label/AC%2FDC/1960'); expect(listAt('style', 'City Pop')).toBe('#/style/City%20Pop');
-});
-test('打的是一整类唱片：中英文、繁体、带年代的都认；人名、专辑名里碰巧有这个字的不算', () => {
-  for (const [q, g] of [['爵士', '爵士'], ['jazz 1959', '爵士'], ['摇滚 70年代', '摇滚'], ['搖滾樂', '摇滚'], ['Hip-Hop', '嘻哈'], ['hip hop 90s', '嘻哈'], ['古典', '古典'], ['民谣', '民谣与世界音乐'], ['ジャズ', '爵士'], ['日本 80s', '日本流行'], ['华语', '华语流行'], ['soul', '放克与灵魂']]) expect(GENRES[kindIn(q)!], q).toBe(g);
-  for (const q of ['kid rock', '爵士乐团', 'acid jazz', '1984', '', 'japan', 'pop will eat itself']) expect(kindIn(q), q).toBeUndefined();
 });
