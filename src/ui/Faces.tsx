@@ -3,7 +3,7 @@ import { Check, Crop, RotateCcw, X } from 'lucide-react';
 import { fair, facesOf, pickFace, quadOf, setQuad, shotKey, WHOLE, type Side } from '../catalog/faces';
 import type { Album, Pressing } from '../catalog/types';
 import { L } from '../i18n';
-import { drawBack } from '../scene/art';
+import { canvas, drawBack } from '../scene/art';
 import { drawBagged } from '../scene/house';
 import { IconBtn } from './bits';
 
@@ -21,9 +21,10 @@ export function Faces({ a, p, rear, turn, mended, trimmed, close, boxRef }: { a:
       <p>{rear ? L('Discogs 不标哪张是封底，不对就换一张。照片带着背景的，点裁剪去掉。', 'Discogs does not say which photo is the back cover, so change it if it is wrong. If a photo shows the background, crop it out.') : L('换成别的照片，或者裁掉照片里的背景。', 'Use another photo, or crop out the background.')}</p></>}
   </aside>;
 }
+/** 画好了当图片放：圆角的面板里再有圆角的画布，Chrome 会把后面的 3D 画面丢掉 */
 function Drawn({ a, p, rear }: { a: Album; p: Pressing; rear: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null); useEffect(() => { const g = ref.current!.getContext('2d')!; g.clearRect(0, 0, 240, 240); if (rear && !p.bare) drawBack(g, 240, a, p); else drawBagged(g, 240, a, p); }, [a, p, rear, p.bare]);
-  return <canvas ref={ref} width="240" height="240" />;
+  const [src, set] = useState(''); useEffect(() => { const [c, g] = canvas(240); if (rear && !p.bare) drawBack(g, 240, a, p); else drawBagged(g, 240, a, p); set(c.toDataURL()); }, [a, p, rear, p.bare]);
+  return src ? <img src={src} alt="" /> : null;
 }
 const CORNERS: [string, string][] = [['左上角', 'Top left corner'], ['右上角', 'Top right corner'], ['右下角', 'Bottom right corner'], ['左下角', 'Bottom left corner']];
 /** 照片上四个角各一个把手。手指会挡住要对的地方，拖的时候旁边放大给看 */
