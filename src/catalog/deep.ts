@@ -51,6 +51,9 @@ export async function findDeep(q: string, max = 160, put?: (l: Entry[]) => void)
   }
   return out.slice(0, max);
 }
+/** 索引里写着的热度，几份名单并在一起时照它排 */
+const heat = new Map<string, number>();
+export const hotter = (x: Entry, y: Entry) => (heat.get(y.a.id) ?? 0) - (heat.get(x.a.id) ?? 0);
 /** 一位艺人的全部唱片，热门的在前。名单按艺人排：先从索引里找到他的一张，再顺着往两头读，就是他名下的全部；和别人合写的散在别处，从索引里挑 */
 export async function deepBy(name: string, put?: (l: Entry[]) => void, /** 有这么多张就够了，不用找全 */ enough = Infinity): Promise<Entry[]> {
   const n = fold(name), words = wordsOf(n), m = words.length ? await deepMeta() : undefined; if (!m) return [];
@@ -63,7 +66,7 @@ export async function deepBy(name: string, put?: (l: Entry[]) => void, /** 有�
     // 索引说是他、署名里却缺了几个词的，那是他的另一种写法（Gushima N.、Getz / Gilberto）；名字里都是常见词时靠不住
     if (isBy(e.a, name) || rare && words.some(w => !a.includes(w))) { got.add(e); out.push(e); }
   };
-  const some = async (from: number, to: number) => { const part = found.slice(from, to), l = await Promise.all(part.map(([i]) => row(m, i))); part.forEach(([i], j) => { const at = Math.floor(i / m.per); asked.add(at); if (l[j]) { const k = fold(l[j].a.artist); if (home < 0 && k === n) home = at; else if (near < 0 && k.startsWith(n + ' ')) near = at; } add(l[j]); }); if (to < found.length) put?.([...out]); };
+  const some = async (from: number, to: number) => { const part = found.slice(from, to), l = await Promise.all(part.map(([i]) => row(m, i))); part.forEach(([i], j) => { const at = Math.floor(i / m.per); asked.add(at); if (l[j]) { heat.set(l[j].a.id, part[j][1]); const k = fold(l[j].a.artist); if (home < 0 && k === n) home = at; else if (near < 0 && k.startsWith(n + ' ')) near = at; } add(l[j]); }); if (to < found.length) put?.([...out]); };
   await some(0, 24); if (out.length >= enough) return out; await some(24, 48); if (out.length >= enough) return out;
   if (home < 0) home = near; if (home >= 0) {
     const his = (e?: Entry) => !!e && `${fold(e.a.artist)} `.startsWith(n + ' '), mid = await rows(m, home), run = [...mid];

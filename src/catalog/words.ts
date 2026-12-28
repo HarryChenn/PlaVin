@@ -65,5 +65,12 @@ export const nobody = (s: string) => !s.trim() || /^(various( artists)?|群星|u
 export const credits = (s: string): string[] => s.split(JOINT).flatMap((x, i) => { const l = i % 2 ? [x] : x.split(PAIR); return l.every((y, k) => k % 2 || full(y)) ? l : [x]; });
 /** “原名 = 译名”拆成两个写法。等号只要有一边空着就算，“4x4=12”“= (Equals)”不拆 */
 export const tongues = (s: string): string[] => { const l = s.split(/[\s\u200b]+=[\s\u200b]*|=[\s\u200b]+/); return l.length > 1 && l.every(x => /[\p{L}\p{N}]/u.test(x)) ? l.map(x => x.trim()) : [s]; };
-/** 一位歌手的几种写法：除了 A = B，还有把另一种文字写在括号里的，周杰伦 (Jay Chou)；Genesis (2) 这类编号不算 */
-export const aka = (s: string): string[] => tongues(s).flatMap(x => { const m = /^([^()（）]+?)\s*[(（]([^()（）]+)[)）]$/.exec(x), east = (y: string) => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(y); return m && east(m[1]) !== east(m[2]) && /\p{L}{2}/u.test(m[1]) && /\p{L}{2}/u.test(m[2]) ? [m[1], m[2].trim()] : [x]; });
+/** 名字里汉字、假名之间的空格不算：久石 譲 */
+export const tightHan = (s: string) => s.replace(/(?<=[\u3040-\u30ff\u3400-\u9fff]) (?=[\u3040-\u30ff\u3400-\u9fff])/g, '');
+/** 有没有汉字、假名、谚文 */
+export const east = (s: string) => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(s);
+/** 一位歌手的几种写法：除了 A = B，还有把另一种文字写在括号里的，周杰伦 (Jay Chou)；Genesis (2) 这类编号不算。带着原名的罗马字，姓在前在后都算：Utada Hikaru、Hikaru Utada */
+export const aka = (s: string): string[] => {
+  const l = tongues(s).flatMap(x => { const m = /^([^()（）]+?)\s*[(（]([^()（）]+)[)）]$/.exec(x); return m && east(m[1]) !== east(m[2]) && /\p{L}{2}/u.test(m[1]) && /\p{L}{2}/u.test(m[2]) ? [m[1], m[2].trim()] : [x]; });
+  return l.some(east) ? [...l, ...l.filter(x => /^[\p{L}'’-]{2,} [\p{L}'’-]{2,}$/u.test(x) && !east(x)).map(x => x.split(' ').reverse().join(' '))] : l;
+};

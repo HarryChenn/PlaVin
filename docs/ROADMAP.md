@@ -15,7 +15,7 @@
   - 七套房间的门重做：门板一片贴着墙面，压条、门框底下不留看不见的面。藏在后面的面烤出来是全黑的，从缝里透出来就成了断断续续的黑线
   - 这三台没有照片对过（维基限流，两家官网不在会话的网络名单里），只按说明书和评测里的文字、尺寸做；有机会看到照片要再核一遍
 - [x] 搜索：结果最上面是歌手（连着 Discogs 用他的照片，否则用最热门那张的封面）、厂牌、风格的圆像，点进去是各自的页面。歌手页列出他的全部黑胶，分专辑、单曲和 EP、合作，按热度或年份排，底下是合作过的人和同样风格的歌手（`catalog/artists.ts`，`ui/ArtistPage.tsx`，`ui/Who.tsx`）。搜索框空着时列出最近搜过的（只存本机，`ui/asks.ts`）；结果能按形式筛、按年份排
-  - 同一个人的两种文字合成一页：资料里有的署名周杰倫、有的署名 Jay Chou，索引认得是一个人，歌手页就把两边的唱片并起来（`artists.ts` 的 otherName、weave）；“周杰伦 (Jay Chou)”这样写在括号里的不再另算一位（`words.ts` 的 aka）；Riuichi Sakamoto 这种拼法不同的不算合作
+  - 同一个人合成一页：资料里有的署名周杰倫、有的署名 Jay Chou，索引认得是一个人，歌手页就把两边的唱片并起来，按热度排（`artists.ts` 的 otherName，`deep.ts` 的 hotter）；“周杰伦 (Jay Chou)”、Utada Hikaru 和 Hikaru Utada、久石 譲和久石譲都算同一位（`words.ts` 的 aka、tightHan），搜索里也只出一张卡片；Riuichi Sakamoto 这种拼法不同的、王菲早年署的“王靖雯”（penNames）不算合作
   - 筛空了就说是筛掉了，一点全部列出；看完一张退回来，形式和排序还在
 - [ ] 改名 PlaVin：页面、文档、包名都改好了，导航上标志旁边写着名字。分享卡片的网址和数据包的地址照仓库现在的名字自动写（`vite.config.ts` 的 SITE，`tools/get-find.mjs` 的 HOMES）。剩下：仓库名要用户在 GitHub 设置里改成 Plavin，改了以后网址变成 harrychenn.github.io/Plavin/，旧网址不会跳转，两份 README 和个人主页里的链接要跟着换
 - [x] 个人主页 README 里的图换成首页截图（封面是站内自己画的，不放有版权的），名字改成 PlaVin；网址等仓库改名后再换
