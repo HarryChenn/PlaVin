@@ -3,8 +3,8 @@ import { type Entry, fold } from './all';
 
 /** 说的是“要黑胶”，这里本来就全是黑胶：结尾的 vinyl、LP、黑胶唱片、专辑、12 寸 */
 const SURE = /(?:^|\s+)(?:(?:vinyl|黑[胶膠])\s*(?:lps?|records?|唱片)|vinyls?|lps?|黑[胶膠]|彩[胶膠]|专辑|專輯|(?:7|10|12)\s*(?:["”″]|''|-?inch(?:es)?|[寸吋]))$/i;
-/** 紧挨着中文名字写的：陈奕迅黑胶、周杰伦专辑。“滚石唱片”是厂牌，不动 */
-const STUCK = /(?<=[\u3400-\u9fff]{2})(?:黑[胶膠](?:唱片)?|(?<!同名)(?:专辑|專輯))$/, AHEAD = /^黑[胶膠](?:唱片)?\s+(?=\S)/;
+/** 紧挨着中文名字写的：陈奕迅黑胶、周杰伦专辑、王菲的唱片。“滚石唱片”是厂牌，不动 */
+const STUCK = /(?<=[\u3400-\u9fff]{2})(?:的?黑[胶膠](?:唱片)?|(?<!同名)的?(?:专辑|專輯)|的唱片)$/, AHEAD = /^黑[胶膠](?:唱片)?\s+(?=\S)/;
 /** 前面是这些词的，是名字的一部分：Music On Vinyl、The LP */
 const TIED = /(?:^|\s)(?:the|an?|on|this|my|your|our|of|in|for|to|and|&)$/i;
 export function plainAsk(q: string): string {

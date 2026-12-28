@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { Entry } from '../src/catalog/all';
 import { looseAsk, plainAsk, shortAsk } from '../src/catalog/plain';
 test('结尾说“要黑胶”的词略过，名字里的不动', () => {
-  for (const [q, to] of [['陈奕迅 黑胶', '陈奕迅'], ['陈奕迅黑胶', '陈奕迅'], ['久石让 黑胶唱片', '久石让'], ['黑胶 王菲', '王菲'], ['周杰伦专辑', '周杰伦'], ['radiohead lp', 'radiohead'], ['Radiohead OK Computer Vinyl LP', 'Radiohead OK Computer'], ['the beatles 12 inch', 'the beatles'], ['queen 7"', 'queen'], ['nujabes 7寸', 'nujabes'], ['olivia rodrigo sour vinyl record', 'olivia rodrigo sour']]) expect(plainAsk(q)).toBe(to);
+  for (const [q, to] of [['陈奕迅 黑胶', '陈奕迅'], ['陈奕迅黑胶', '陈奕迅'], ['久石让 黑胶唱片', '久石让'], ['黑胶 王菲', '王菲'], ['周杰伦专辑', '周杰伦'], ['陈奕迅的黑胶', '陈奕迅'], ['王菲的唱片', '王菲'], ['radiohead lp', 'radiohead'], ['Radiohead OK Computer Vinyl LP', 'Radiohead OK Computer'], ['the beatles 12 inch', 'the beatles'], ['queen 7"', 'queen'], ['nujabes 7寸', 'nujabes'], ['olivia rodrigo sour vinyl record', 'olivia rodrigo sour']]) expect(plainAsk(q)).toBe(to);
   for (const q of ['vinyl', 'lp', '黑胶', 'music on vinyl', 'the lp', '滚石唱片', '无印良品 同名专辑', 'blackpink the album', 'blue note records', 'vinyl confessions', 'LP1', '1984', 'abbey road', '专辑', 'https://www.discogs.com/release/1-x']) expect(plainAsk(q)).toBe(q);
 });
 test('照原样没有时，再略过版次这类词', () => {
