@@ -20,7 +20,7 @@ import { Disc3, History, Music2, Shuffle, X } from 'lucide-react';
 import { Cover, errText, IconBtn, Nav, place, Sleeve, Token } from './bits';
 import { ScanBtn } from './Scan';
 import { read, settle } from './trail';
-import { singers } from '../catalog/artists';
+import { type Artist, singers } from '../catalog/artists';
 import { asks, forget, remember } from './asks';
 import { WhoCard } from './Who';
 import { DECADES, fromHash, type Tab, toHash } from './where';
@@ -29,7 +29,7 @@ import { DECADES, fromHash, type Tab, toHash } from './where';
 const TABS: Tab[] = ['all', 'picks', 'old', 15, 16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 /** 分类栏里用短一点的名字，一行放得下 */
 const SHORT: Partial<Record<number, [string, string]>> = { 15: ['华语', 'Chinese'], 16: ['日本', 'Japanese'], 4: ['灵魂乐', 'Soul'], 7: ['民谣', 'Folk'], 11: ['影视', 'Screen'] };
-const STEP = 48;
+const STEP = 48, both = (l: Artist[], more: Artist[], by: Album[]) => more.length ? [...more, ...l.filter(x => more.every(y => y.raw !== x.raw))].slice(0, 4).sort((a, b) => by.indexOf(a.top) - by.indexOf(b.top)) : l;
 const asked = new Set<string>(), short = (n: number) => new Intl.NumberFormat(getLang() === 'zh' ? 'zh-CN' : 'en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 /** 看完一张退回来，还是原来的列表 */
 const blank = (q: string) => ({ tab: 'all' as Tab, q, dec: '', n: STEP, pk: [] as Album[], more: [] as Album[], deep: [] as Entry[], tunes: { of: '', l: [] as Song[] }, codes: { of: '', l: [] as Coded[] }, maker: { of: '', l: undefined as Label | undefined }, /** 一头打的是厂牌：blue note coltrane。lead：不比照名字搜到的少，排在前面 */ made: { of: '', lead: false, x: undefined as Made | undefined }, mood: { of: '', s: undefined as Awaited<ReturnType<typeof findStyle>> }, fix: undefined as Fix | undefined, old: [] as Album[], kind: '', form: '', by: '', /** 目录还没取全时已经列出来的，后来取到的接在后面，不挪它们 */ pin: { of: '', at: 0, l: [] as Album[] } }), last: { m?: ReturnType<typeof blank> } = {};
@@ -82,7 +82,7 @@ export function Browse({ at }: { /** 地址切开的各段 */ at: string[] }) {
     const order = l; if (text && form) l = l.filter(a => form === 'lp' ? !a.kind : !!a.kind);
     if (text && by) l = [...l].sort((a, b) => !a.year || !b.year ? +!a.year - +!b.year : by === 'new' ? +b.year - +a.year : +a.year - +b.year);
     return { list: dec ? l.filter(a => dec === '1950' ? a.year && +a.year < 1960 : +a.year >= +dec && +a.year < +dec + 10) : l, guess, order };
-  }, [text, tab, dec, pk, all, more, deep, codes, made, fix, old, kind, form, by]), /** 打的字指的是哪几位歌手 */ stars = useMemo(() => !text || linkOf(text) || barcodeOf(text) || codes.of === text && codes.l.length ? [] : made.of === text && made.lead ? singers(made.x!.who, made.x!.l.map(e => e.a)) : singers(guess && fix ? fix.to : text, order), [text, order, guess, fix, codes, made]), house = maker.of === text && maker.l || made.of === text && made.x?.label, no = new Map(text && codes.of === text ? codes.l.map(x => [x.e.a.id, x]) : []);
+  }, [text, tab, dec, pk, all, more, deep, codes, made, fix, old, kind, form, by]), /** 打的字指的是哪几位歌手 */ stars = useMemo(() => !text || linkOf(text) || barcodeOf(text) || codes.of === text && codes.l.length ? [] : made.of === text && made.lead ? singers(made.x!.who, made.x!.l.map(e => e.a)) : guess && fix ? singers(fix.to, order) : /* 打的是中文叫法、拼错了的，又碰巧有唱片写着这几个字：两边的人都要有 */ both(singers(text, order), fix?.of === text ? singers(fix.to, order).slice(0, 1) : [], order), [text, order, guess, fix, codes, made]), house = maker.of === text && maker.l || made.of === text && made.x?.label, no = new Map(text && codes.of === text ? codes.l.map(x => [x.e.a.id, x]) : []);
   useEffect(() => { const p = memo.pin, of = !text && typeof tab === 'number' ? tab + dec : ''; if (p.of !== of) memo.pin = { of, at: Date.now(), l: list.slice(0, n) }; else if (of && (!all.done || all.part)) p.l = list.slice(0, n); }, [list, n]);
   // 按分类、年代筛，或真的翻到底了，才去取排在后面的五万张
   useEffect(() => { if (all.part && !all.bad && !text && tab !== 'picks' && tab !== 'old' && (dec || tab !== 'all' || n >= list.length)) loadMore(); }, [all, text, tab, dec, n]);
@@ -109,7 +109,7 @@ export function Browse({ at }: { /** 地址切开的各段 */ at: string[] }) {
     {aged && <p className="lead">{L('这里的唱片能从头放到尾。都是 1925 年中以前的 78 转，录音在美国已进入公有领域。录音和标芯照片来自 Internet Archive。', 'These records play from start to finish. All are 78s from before mid-1925, and the recordings are in the public domain in the United States. Recordings and label photos come from the Internet Archive.')}</p>}
     {!guess && fix?.also && fix.of === text && <p className="note guess">{L('也列出了', 'Also showing')}<button className="text" onClick={() => setQ(fix.to)}>{fix.to}</button></p>}
     {guess && fix && <p className="note guess">{fix.han ? L('下面是', 'Showing') : L(`没有“${text}”，下面是`, `Nothing for “${text}”. Showing`)}<button className="text" onClick={() => setQ(fix.to)}>{fix.to}</button></p>}
-    <ul className="crate" onClick={leave}>{list.slice(0, n).map(a => <li key={a.source + a.id}><a href={`#/album/${a.source}/${encodeURIComponent(a.id)}${no.has(a.id) ? `/${encodeURIComponent(no.get(a.id)!.p.id)}` : ''}`}><Sleeve seek="slow" a={a} p={no.get(a.id)?.p ?? a.pressings.find(p => p.id === a.star) ?? a.pressings.find(p => p.look.style !== 'black') ?? a.pressings[0]} /><strong>{titleOf(a)}</strong><span>{by && a.year ? `${a.year} · ` : ''}{artistOf(a.artist)}{no.has(a.id) ? ` · ${no.get(a.id)!.no}` : a.kind && ` · ${a.kind === 's' ? L('单曲', 'Single') : 'EP'}`}</span></a></li>)}</ul>
+    <ul className="crate" onClick={leave}>{list.slice(0, n).map(a => <li key={a.source + a.id}><a href={`#/album/${a.source}/${encodeURIComponent(a.id)}${no.has(a.id) ? `/${encodeURIComponent(no.get(a.id)!.p.id)}` : ''}`}><Sleeve seek="slow" a={a} p={no.get(a.id)?.p ?? a.pressings.find(p => p.id === a.star) ?? a.pressings.find(p => p.look.style !== 'black') ?? a.pressings[0]} /><strong>{titleOf(a)}</strong><span>{by && a.year ? `${a.year} · ` : ''}{artistOf(a.artist)}{text && !by && a.year ? ` · ${a.year}` : ''}{no.has(a.id) ? ` · ${no.get(a.id)!.no}` : a.kind && ` · ${a.kind === 's' ? L('单曲', 'Single') : 'EP'}`}</span></a></li>)}</ul>
     <div ref={end} />
     {aged && lost && <p className="note bad" role="alert">{L('名单没有取到。', 'The list did not load.')}<button className="text" onClick={fetchOld}>{L('再试一次', 'Try again')}</button></p>}
     {all.bad && tab !== 'picks' && !aged && <p className="note bad" role="alert">{L('目录没有取到。', 'The catalog did not load.')}<button className="text" onClick={() => all.part ? loadMore() : void loadAll(deepMeta())}>{L('再试一次', 'Try again')}</button></p>}

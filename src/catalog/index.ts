@@ -117,4 +117,6 @@ export const byYear = (l: Pressing[]) => [...l].sort((x, y) => (x.year || '9999'
 /** 没挑版本时用哪一版：精选指定的，或最早的 */
 export const leadOf = (a: Album) => a.pressings.find(p => p.id === a.star) ?? byYear(a.pressings)[0];
 /** 精选连厂牌、编号、胶色一起搜 */
-export const matchPick = (a: Album, q: string) => [a.title, a.artist, a.alias, a.genre, a.year, ...a.pressings.flatMap(p => [p.label, p.catno, p.look.text])].join(' ').toLowerCase().includes(q.trim().toLowerCase());
+const picked = new WeakMap<Album, { n: number; s: string }>();
+/** 字母的要从词头对起：low 不是 Yellow */
+export const matchPick = (a: Album, q: string) => { const k = fold(q); let x = picked.get(a); if (x?.n !== a.pressings.length) picked.set(a, x = { n: a.pressings.length, s: ` ${fold([a.title, a.artist, a.alias, a.genre, a.year, ...a.pressings.flatMap(p => [p.label, p.catno, p.look.text])].join(' '))}` }); return !!k && x!.s.includes(/^[\x00-\u024f]/.test(k) ? ` ${k}` : k); };
