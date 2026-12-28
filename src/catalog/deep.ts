@@ -2,6 +2,7 @@ import type { Album, Pressing } from './types';
 import { own } from '../again';
 import { type Entry, fold, isBy, peekRow, toEntry, type Row } from './all';
 import { fromDump } from './discogs';
+import { makersOf, nicked, spelt } from './nick';
 import { STYLES } from './styles';
 import { barAt, binOf, Bytes, codeOf, codesOf, formsOf, inYears, keyOf, loose, rawsOf, slotOf, split, tongues, wordsOf } from './words';
 // 目录以外的唱片：名单切成小块放在 find/ 里（tools/pack-find.mjs 生成），搜到哪个词才取哪一块，不用登录。
@@ -143,13 +144,41 @@ export async function findBars(code: string): Promise<Coded[]> {
 }
 /** 一家厂牌：共出过几张，手里有的是名单里的第几张，热门的在前 */
 export interface Label { name: string; total: number; rows: number[] }
-const PLAIN = new Set('records record recordings recording music label labels sound lab productions discos disques discs entertainment group ltd limited inc musik schallplatten'.split(' '));
-/** 按名字找厂牌。loose：少打了 Records 这类字也认，“ecm”就是 ECM Records。索引由 tools/pack-labels.mjs 生成 */
-export async function findLabel(q: string, loose = true): Promise<Label | undefined> {
-  const t = fold(q), m = t ? await deepMeta() : undefined; if (!m) return; const c0 = [...t][0];
+const PLAIN = new Set('records record recordings recording music label labels sound lab productions discos disques discs entertainment group ltd limited inc musik schallplatten tapes tape & and'.split(' ')), /** “飞碟”就是飛碟唱片 */ PLAIN_HAN = /^(?:唱片|音乐|レコード|有声)/;
+interface Shelf { name: string; key: string; total: number; kept: number; from: number; b: Uint8Array }
+/** 名字对得上的厂牌，大的在前。loose：少打了 Records 这类字也认，“ecm”就是 ECM Records。索引由 tools/pack-labels.mjs 生成 */
+async function shelves(q: string, loose = true): Promise<Shelf[]> {
+  const t = fold(q); if (!t || !await deepMeta()) return []; const c0 = [...t][0], /* 多打了 Records 的：blue note records */ w = t.split(' '), n = w.reduce((k, x, i) => PLAIN.has(x) ? k : i + 1, 0), less = loose && n ? w.slice(0, n).join(' ') : t;
   const all = (await Promise.all([...new Set(rawsOf(c0).map(c => binOf(c + t.slice(c0.length), 1024)))].map(n => once('label' + n, async () => { const b = await bin(`l/${n}`); if (!b) return []; const r = new Bytes(b), l = Array.from({ length: r.int() }, () => { const name = r.text(); return { name, key: fold(name), total: r.int(), kept: r.int(), len: r.int(), from: 0 }; }); let p = r.at; for (const x of l) { x.from = p; p += x.len; } return l.map(x => ({ ...x, b })); })))).flat();
-  const x = all.filter(x => x.key === t || loose && x.key.startsWith(t + ' ') && x.key.slice(t.length + 1).split(' ').every(w => PLAIN.has(w))).sort((a, b) => b.total - a.total)[0]; if (!x) return;
-  const r = new Bytes(x.b), l: [number, number][] = []; r.at = x.from; for (let i = 0, p = 0; i < x.kept; i++) { const v = r.int(); p += Math.floor(v / 16); l.push([p, v % 16]); } return { name: x.name, total: x.total, rows: l.sort((a, b) => b[1] - a[1]).map(y => y[0]) };
+  return all.filter(x => x.key === t || x.key === less || loose && x.key.startsWith(t) && (x.key[t.length] === ' ' && x.key.slice(t.length + 1).split(' ').every(w => PLAIN.has(w)) || PLAIN_HAN.test(x.key.slice(t.length)))).sort((a, b) => b.total - a.total);
+}
+/** 一家厂牌存着的张号和热门程度 */
+const popsIn = (x: Shelf) => { const r = new Bytes(x.b), l: [row: number, pop: number][] = []; r.at = x.from; for (let i = 0, p = 0; i < x.kept; i++) { const v = r.int(); p += Math.floor(v / 16); l.push([p, v % 16]); } return l; };
+const asLabel = (x: Shelf): Label => ({ name: x.name, total: x.total, rows: popsIn(x).sort((a, b) => b[1] - a[1]).map(y => y[0]) });
+/** 按名字找厂牌；打的是中文叫法或缩写（滚石、DG）也认 */
+export async function findLabel(q: string, loose = true): Promise<Label | undefined> { for (const n of loose ? [q, ...makersOf(q)] : [q]) { const [x] = await shelves(n, loose); if (x) return asLabel(x); } }
+/** “blue note coltrane”“滚石 罗大佑”：一头是厂牌，剩下的 who 是艺人或专辑名 */
+export interface Made { label: Label; who: string; l: Entry[] }
+export async function findMade(q: string, max = 48): Promise<Made | undefined> {
+  const s = split(q), years = s.name ? s.years : [], t = (years.length ? s.name : q).trim().split(/\s+/), m = t.length > 1 && t.length < 9 || years.length ? await deepMeta() : undefined; if (!m) return;
+  const cuts: [string, string][] = years.length ? [[t.join(' '), '']] : []; for (let n = t.length - 1; n > 0; n--) cuts.push([t.slice(0, n).join(' '), t.slice(n).join(' ')], [t.slice(-n).join(' '), t.slice(0, -n).join(' ')]);
+  // 同一个牌子常登记成几家：Factory 和 Factory Records、Rock Records 和 Rock Records & Tapes
+  const got = await Promise.all(cuts.map(async ([name, who]) => ({ who, l: [...new Set((await Promise.all([name, ...makersOf(name)].map(n => shelves(n)))).flat())] })));
+  for (const { who, l } of got) {
+    if (!l.length) continue; if (!who) return { label: asLabel(l[0]), who, l: [] };
+    const forms = formsOf(wordsOf(fold(nicked(who) || spelt(who) || who))), lists = forms.length ? await Promise.all(forms.map(w => hits(m, w))) : []; if (!lists.length || lists.some(x => !x.at.size)) continue;
+    /* 卡片上写对上最多的那家 */ const all = l.map(x => ({ x, at: new Map(popsIn(x)), n: 0 })), pops = new Map<number, number>(); for (const x of all) for (const [i, p] of x.at) pops.set(i, Math.max(p, pops.get(i) ?? 0));
+    // 艺人名对上的在前。太常见的词名单不全，取到名字再核对
+    const near = [...pops].filter(([i]) => lists.every(x => x.part || x.at.has(i)) && lists.some(x => x.at.has(i))).map(([i, p]) => { let who = 0; for (const x of lists) who += (x.at.get(i) ?? 0) >> 1 & 1; return [i, p + who / lists.length * 9] as const; }).sort((a, b) => b[1] - a[1]).slice(0, max);
+    const out = (await Promise.all(near.map(async ([i]) => { const e = await row(m, i); if (!e) return []; const key = e.key ||= fold(`${e.a.artist} ${e.a.title}`), doubt = forms.filter((_, w) => !lists[w].at.has(i)); if (years.length && !inYears(years, key, e.a.year)) return []; if (doubt.length) { const have = wordsOf(key); if (!doubt.every(f => f.some(w => have.some(h => h === w || loose(w) && h.startsWith(w))))) return []; } for (const x of all) if (x.at.has(i)) x.n++; return [e]; }))).flat();
+    const said = nicked(who) || spelt(who) || who;
+    // 大厂只存了最热门的几百张，没找到几张时，把这位最热门的那些拿来，看有没有这家出的版本
+    if (out.length < 12 && l.some(x => x.kept < x.total)) {
+      const had = new Set(out.map(e => e.a.id)), more = (await findDeep(years.length ? `${said} ${years.map(y => y.word).join(' ')}` : said, 24)).filter(e => !had.has(e.a.id));
+      out.push(...(await Promise.all(more.map(async e => { const g = await part(e.a.id); if (!g) return []; const v = g.sum(g.c[1], g.at); const by = new Set(g.c[6].slice(v, v + +g.c[1][g.at]).flatMap(x => x.split(', ').map(fold))), hit = all.filter(x => by.has(x.x.key)); for (const x of hit) x.n++; return hit.length ? [e] : []; }))).flat());
+    }
+    if (out.length) return { label: asLabel(all.reduce((a, b) => b.n > a.n ? b : a).x), who: said, l: out };
+  }
 }
 /** 厂牌名下的第几张到第几张 */
 export async function labelRows(l: Label, from: number, to: number): Promise<Entry[]> { const m = await deepMeta(); return m ? (await Promise.all(l.rows.slice(from, to).map(i => row(m, i)))).filter(e => !!e) : []; }

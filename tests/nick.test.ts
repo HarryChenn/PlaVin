@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { find, type Row, toEntry } from '../src/catalog/all';
-import { nicked, spelt } from '../src/catalog/nick';
+import { makersOf, nicked, spelt } from '../src/catalog/nick';
 const all = ['top', 'rest'].flatMap(n => (JSON.parse(readFileSync(`public/catalog/${n}.json`, 'utf8')) as Row[]).map(toEntry)), first = (q: string) => { const a = find(all, q)[0]; return a && `${a.artist} · ${a.title} ${a.year}`; };
 
 test('名字就叫乐队名、或者“无题”的专辑，按大家叫惯的名字搜得到', () => {
@@ -20,6 +20,7 @@ test('外国艺人、作曲家、名盘和电影的中文名换成原名', () =>
   // 中文唱片照原样搜
   expect(['邓丽君', '滚石', '夜曲', '四季', '精选', 'beatles', '王菲 红豆', '罗大佑 之乎者也'].map(nicked).join('')).toBe('');
 });
+test('厂牌的中文叫法和缩写', () => { expect([makersOf('滚石')[0], makersOf('飛利浦')[0], makersOf('DG')[0], makersOf('索尼')]).toEqual(['Rock Records', 'Philips', 'Deutsche Grammophon', ['Sony Music', 'CBS/Sony']]); expect(makersOf('blue note')).toEqual([]); });
 test('换成的原名在目录里真的有', async () => {
   const src = readFileSync('src/catalog/nick.ts', 'utf8'), names = [...src.matchAll(/const (?:WHO|COMPOSERS|TITLES) = `([^`]*)`/g)].flatMap(m => m[1].split(/[|\n]/)).map(x => x.replace(/:[^:]*$/, '')), more = (JSON.parse(readFileSync('public/catalog/more.json', 'utf8')) as Row[]).map(toEntry), l = [...all, ...more];
   expect(names.length).toBeGreaterThan(250); // 这几个出过黑胶，但不在这份热门目录里，在整份名单里
