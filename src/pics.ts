@@ -9,11 +9,16 @@ export const patience = (u: string) => tardy.has(u) || HOST.test(u) && !came && 
 export function note(u: string, ok: boolean) { if (ok) tardy.delete(u); else tardy.add(u); if (!HOST.test(u)) return; if (ok) { came++; gone = 0; } else if (++gone >= 6) came = 0; }
 
 const all = new Map<string, Promise<Pic>>(), since = new Map<string, number>();
+/** Discogs 的图不让跨站读，只能当普通图片看，贴不进 3D（唱机上另有办法，见 scene/pane.ts） */
+export const aloof = (u?: string) => !!u && u.startsWith('https://i.discogs.com/');
 /** 取一张图，打不开就是没有。一直没回音的不重复去要；早点叫一声先取着，等的时间从那时算起 */
 export function pic(u?: string): Promise<Pic> {
-  if (!u) return Promise.resolve(undefined); const had = all.get(u); if (had) return had;
-  const p = new Promise<Pic>(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; const end = (x: Pic) => { all.delete(u); if (x) note(u, true); ok(x); }; i.onload = () => end(i); i.onerror = () => end(undefined); i.src = u.replace('https://i.discogs.com/', 'discogs-img/'); }); all.set(u, p); since.set(u, performance.now()); return p;
+  if (!u || aloof(u)) return Promise.resolve(undefined); const had = all.get(u); if (had) return had;
+  const p = new Promise<Pic>(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; const end = (x: Pic) => { all.delete(u); if (x) note(u, true); ok(x); }; i.onload = () => end(i); i.onerror = () => end(undefined); i.src = u; }); all.set(u, p); since.set(u, performance.now()); return p;
 }
+const shown = new Map<string, Promise<boolean>>();
+/** 当普通图片打不打得开 */
+export function opens(u: string): Promise<boolean> { let p = shown.get(u); if (!p) shown.set(u, p = new Promise<boolean>(ok => { const i = new Image(); i.onload = () => ok(true); i.onerror = () => { shown.delete(u); ok(false); }; i.src = u; })); return p; }
 /** 几张里先到的那张；都打不开就是没有 */
 export const first = (l: Promise<Pic>[]) => new Promise<Pic>(ok => { let n = l.length; if (!n) ok(undefined); for (const p of l) void p.then(i => { if (i || !--n) ok(i); }, () => { if (!--n) ok(undefined); }); });
 const LATE = Symbol(), late = (ms: number) => new Promise<typeof LATE>(ok => setTimeout(() => ok(LATE), ms));

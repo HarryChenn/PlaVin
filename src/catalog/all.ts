@@ -64,9 +64,9 @@ export function loadMore() {
 }
 export const useAll = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => state);
 /** 流派对应的 Discogs 查询条件 */
-export const discogsQuery = (t: number) => t === 15 ? ['style=Cantopop', 'style=Mandopop'] : t === 16 ? ['style=City+Pop', 'style=J-pop'] : ['genre=' + encodeURIComponent(NAMES[t])];
-/** 补上备用封面：没有封面，或封面库里没有图时用 */
-export function addCovers(l: [id: string, url: string][]) { let n = 0; for (const [id, url] of l) { const a = byId.get(id); if (a && url && !a.spareUrl) { a.spareUrl = url; n++; } } if (n) set({ ...state }); }
+export const discogsQuery = (t: number | 'all') => t === 'all' ? [''] : t === 15 ? ['style=Cantopop', 'style=Mandopop'] : t === 16 ? ['style=City+Pop', 'style=J-pop'] : ['genre=' + encodeURIComponent(NAMES[t])];
+/** 封面取来了，正在看的列表重画一遍 */
+export const freshen = () => set({ ...state });
 /** 网上搜到的专辑，目录里已经有的换成目录里那张；那张原来没有 MusicBrainz 编号的，顺便补上封面和编号 */
 export function adopt(l: Album[], list = state.list): Album[] {
   const byMb = new Map(list.flatMap(e => e.a.mb ? [[e.a.mb, e.a] as const] : [])), near = new Map<string, Entry[]>(), tight = (s: string) => fold(s).replace(/ /g, '');

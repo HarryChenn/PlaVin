@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { daylight, hourNow, type Light } from './day';
 import type { Stain } from './stain';
+import { WHITE } from './grade';
 import { laid, model, picture, tile } from './models';
 import scales from '../models/rooms.json';
 import type { RoomSpec } from './rooms';
@@ -25,7 +26,7 @@ const LOOKS: Record<string, Look> = {
   wool: { map: 'rug', color: '#f4eee0', rough: 1, double: true }, cloth: { map: 'cloth', color: '#8f9a86', rough: 1 }, linen: { map: 'cloth', color: '#d9cdb6', rough: 1 }, leaf: { map: 'leaf', color: '#547a47', rough: 0.34, double: true, small: true }, clay: { color: '#b9a48c', rough: 0.85, small: true }, soil: { color: '#2b241d', rough: 1 }, art: { map: 'art', rough: 0.75 }, brass: { color: '#c09a5a', metal: 1, rough: 0.28 }, white: { color: '#efece5', rough: 0.45, small: true },
 };
 
-export interface Room { root: THREE.Group; /** 桌子后面那面墙上一点在光照图里的位置 */ wallUv(x: number, y: number): [number, number]; /** 挂上墙的东西用的材质：光读墙上那一处 */ skin(k: Look, map?: THREE.Texture): THREE.Material; /** 给反射环境用的一份：同样的形体，最省的材质，窗按真实亮度 */ mirror: THREE.Group; light(l: Light, on: number, bulb?: number): void; dispose(): void; /** 窗和灯比白墙亮多少倍：给眼睛看时压低，给反射用时放开 */ expose(k: number): void }
+export interface Room { root: THREE.Group; /** 桌子后面那面墙上一点在光照图里的位置 */ wallUv(x: number, y: number): [number, number]; /** 挂上墙的东西用的材质：光读墙上那一处 */ skin(k: Look, map?: THREE.Texture): THREE.Material; /** 给反射环境用的一份：同样的形体，最省的材质，窗按真实亮度 */ mirror: THREE.Group; /** 墙上这一处的光是什么颜色（最亮的一路算 1），给贴不进 3D 的封面调色用 */ tone(x: number, y: number): [number, number, number]; light(l: Light, on: number, bulb?: number): void; dispose(): void; /** 窗和灯比白墙亮多少倍：给眼睛看时压低，给反射用时放开 */ expose(k: number): void }
 
 /** 这间房用到哪些平铺贴图 */
 export const roomTiles = (r: RoomSpec) => { const all = { ...LOOKS, ...Object.fromEntries(Object.entries(r.looks).map(([k, v]) => [k, { ...LOOKS[k], ...v }])) }, has = (k: string) => k === 'leaf' ? r.tall.length > 0 : k === 'slat' ? r.id === 'night' : true; return [...new Set(['cloth', 'outside', ...Object.keys(all).filter(has).map(k => all[k].map ?? '')])].filter(Boolean); };
@@ -82,7 +83,12 @@ export async function loadRoom(stain: Stain, spec: RoomSpec): Promise<Room> {
   });
   let gone = false; if (!night) void laid().then(() => lit(true)).then(([a, b]) => { if (gone) { a.dispose(); b.dispose(); return; } u.bakeLamp.value = a; u.bakeFloor.value = b; none.dispose(); }, () => {});
   const set = (t: { value: THREE.Vector3 }, c: THREE.Color, k: number) => t.value.set(c.r, c.g, c.b).multiplyScalar(k), warm = new THREE.Color('#ffddb6'), warmer = new THREE.Color('#ffcd98'), tmp = new THREE.Color(), gain = spec.gain ?? 1;
-  return { root, mirror, wallUv, skin: (k, map) => make('', k, true, map), dispose() { for (const t of [day, none, u.bakeLamp.value, u.bakeFloor.value]) t.dispose(); gone = true; root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const m of Object.values(cheap)) m.dispose(); root.removeFromParent(); mirror.removeFromParent(); }, expose(k) { u.boost.value = k; }, light(l, on, bulb = 0) {
+  // 光照图上那一小块的平均，用到时读一次
+  const dabs = new Map<string, number[]>(), dab = (t: THREE.Texture, [x, y]: [number, number]) => {
+    const im = t.image as HTMLImageElement | { width: number }, k = `${t.uuid} ${x.toFixed(2)} ${y.toFixed(2)}`; let v = dabs.get(k); if (v) return v; if (im.width < 9) return [0, 0, 0];
+    const c = document.createElement('canvas'), g = (c.width = c.height = 1, c.getContext('2d')!), w = im.width, h = (im as HTMLImageElement).height, r = w / 64; g.imageSmoothingQuality = 'high'; g.drawImage(im as HTMLImageElement, x * w - r, (t.flipY ? 1 - y : y) * h - r, r * 2, r * 2, 0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; dabs.set(k, v = [d[0] / 255, d[1] / 255, d[2] / 255]); return v;
+  };
+  return { root, mirror, wallUv, tone(x, y) { const at = wallUv(x, y), l = ([[day, u.dayC], [u.bakeLamp.value, u.lampC], [u.bakeFloor.value, u.floorC]] as const).map(([t, c]) => [dab(t, at), c.value.toArray()]), v = [0, 1, 2].map(i => l.reduce((n, [d, c]) => n + d[i] ** 2 * c[i], 0) * WHITE[i]), top = Math.max(...v, 1e-6); return v.map(n => (n / top) ** (1 / 2.2)) as [number, number, number]; }, skin: (k, map) => make('', k, true, map), dispose() { for (const t of [day, none, u.bakeLamp.value, u.bakeFloor.value]) t.dispose(); gone = true; root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const m of Object.values(cheap)) m.dispose(); root.removeFromParent(); mirror.removeFromParent(); }, expose(k) { u.boost.value = k; }, light(l, on, bulb = 0) {
     // 关灯：夜里只灭灯，留着窗外的月光；白天等于拉上窗帘
     const out = on + (1 - on) * l.lamp, day = l.winI / 9 * out, lamp = Math.max(l.lamp, bulb * 0.75) * Math.max(0, (on - 0.035) / 0.965), moon = 1 + l.lamp * 0.6; tmp.copy(l.win).lerp(new THREE.Color('#ffffff'), 0.4);
     set(u.dayC, tmp, scale.day * day * 1.04 * moon); set(u.lampC, warm, scale.lamp * lamp * 0.78 * gain); set(u.floorC, warmer, scale.floor * lamp * 1.25 * gain); u.sun.value = (1 - l.lamp) * on; u.dusk.value = l.lamp;

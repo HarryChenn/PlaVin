@@ -1,7 +1,7 @@
 import type { Album, Pressing, Side } from './types';
 import { picks } from './picks';
 import { fillMusicBrainz, findMusicBrainz, loadMusicBrainz, searchMusicBrainz } from './musicbrainz';
-import { discogsToken, fillDiscogs, fitSides, fromDump, loadDiscogs, respin, searchDiscogs } from './discogs';
+import { askedPic, discogsToken, dress, fillDiscogs, fitSides, fromDump, loadDiscogs, picFor, picsBy, respin, searchDiscogs } from './discogs';
 import { likeOthers, unsaid } from './speed';
 import { loadIds } from './quick';
 import { adopt, type Entry, fold, loadAll, peekRow, state } from './all';
@@ -11,6 +11,7 @@ import { blank, splitSides } from './guess';
 import { fillOld, oldRecords } from './old';
 import { readShelf } from './shelf';
 import { tongues } from './words';
+import { aloof } from '../pics';
 
 export type Source = Album['source'];
 /** Discogs 的接口都要登录。填了 token 就用它（版本和胶色最全），没填就用不用登录的 MusicBrainz。 */
@@ -31,11 +32,21 @@ export async function spareCovers(l: Album[]): Promise<boolean> {
   return got;
 }
 /** 列表里看得见、又没有封面的，排着队慢慢问：Apple 一分钟只让问二十来次，还要给试听留着。返回的函数用来退出排队 */
-const queue = new Map<Album, () => void>(); let asking = false;
-export function queueCover(a: Album, done: () => void): () => void { queue.set(a, done); void ask(); return () => { queue.delete(a); }; }
+const queue = new Map<Album, () => void>(), mild = new WeakSet<Album>(), /** 已经按艺人问过的 */ swept = new Set<string>(), nameOf = (a: Album) => /^(various|群星)/i.test(a.artist) ? '' : tongues(a.artist)[0].split(/, | \/ /)[0]; let asking = false, /** Discogs 连不上、不认 token，到这个时候之前都不问它 */ shut = 0;
+/** 连着 Discogs、手上只有封面库那张（常常没有，或者很慢）的，先去问 Discogs */
+export const wants = (a: Album) => !!discogsToken.get() && a.source === 'discogs' && !askedPic(a.id) && (!a.coverUrl || a.coverUrl.startsWith('https://coverartarchive.org/')) && performance.now() > shut;
+/** light：只问 Discogs，它没有就算了，先用手上那张 */
+export function queueCover(a: Album, done: () => void, light = false): () => void { queue.set(a, done); if (light) mild.add(a); else mild.delete(a); void ask(); return () => { queue.delete(a); }; }
 async function ask() {
   if (asking) return; asking = true;
   while (queue.size) {
+    // 连着 Discogs：排着队的按艺人归到一起，一个请求取回他名下一百张的；只差一张的直接问那一张
+    if (discogsToken.get() && performance.now() > shut) {
+      const l = [...queue.keys()].reverse().filter(a => a.source === 'discogs' && !askedPic(a.id)); for (const [a, f] of [...queue]) if (dress(a)) { queue.delete(a); f(); }
+      const a = l[0]; if (a) { const who = nameOf(a), k = fold(who), same = l.filter(x => nameOf(x) === who).length; try { if (who && same > 1 && !swept.has(k)) { swept.add(k); await picsBy(who); } else await picFor(a.id); } catch { shut = performance.now() + 30000; } continue; }
+    }
+    for (const a of [...queue.keys()]) if (mild.has(a)) queue.delete(a);
+    if (!queue.size) break;
     const [a, done] = [...queue].at(-1)!, t = performance.now(), wait = (ms: number) => new Promise(r => setTimeout(r, ms)); await spareCovers([a]).catch(() => {}); if (a.spareUrl) done();
     // 问得太勤就歇一会儿再问同一位；手上已经有答案的不用等
     if (limited > t) { await wait(12000); continue; } if (queue.get(a) === done) queue.delete(a); if (performance.now() - t > 30) await wait(3500);
@@ -61,7 +72,7 @@ export async function getAlbum(src: Source, id: string, fresh = false): Promise<
   if (src !== 'discogs' && src !== 'musicbrainz') { const a = (await picks()).find(x => x.id === id); if (!a) throw new Error('没有这张专辑'); return a; }
   const k = key(src, id), c = cache.get(k); if (c && !(fresh && partial.has(k))) return c; let a: Album; partial.delete(k); /* 直接打开链接的，封面编号还没取 */ const ids = src === 'discogs' ? Promise.race([loadIds(), new Promise(ok => setTimeout(ok, 1200))]) : undefined;
   if (src === 'musicbrainz') a = await loadMusicBrainz(id);
-  else { const pick = (await picks()).find(x => x.id === id), row = await rowOf(id).catch(e => { if (!pick && !discogsToken.get()) throw e; }) ?? pick; if (discogsToken.get()) a = { ...await loadDiscogs(id), mb: row?.mb }; else {
+  else { const pick = (await picks()).find(x => x.id === id), row = await rowOf(id).catch(e => { if (!pick && !discogsToken.get()) throw e; }) ?? pick; if (discogsToken.get()) a = { ...await loadDiscogs(id), mb: row?.mb, /* 唱机的 3D 里用不了 Discogs 的图取色，留一张别处的 */ spareUrl: [row?.coverUrl, row?.spareUrl].find(u => u && !aloof(u)) }; else {
     if (!row) throw new Error('要 token'); let lost = false, x = await fromList(row).catch(() => { lost = true; return undefined; });
     if (!x) { const m = await fromMusicBrainz(row).catch(() => null), p = m ? undefined : await albumFromApple(row).catch(() => null); x = m ?? p ?? undefined; lost ||= m === null || p === null; }
     a = x ?? { ...row, guess: lost ? 'missed' : 'none', pressings: [blank(row)] }; if (lost) partial.add(k);

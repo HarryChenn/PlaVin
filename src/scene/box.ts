@@ -8,6 +8,7 @@ import { canvasTex, thickOf } from './record';
 import { obiCanvas } from './extras';
 import { canvas, drawBack, drawCover, FONT, lum, paletteOf, trim } from './art';
 import { bagsOf, LEAF } from './ritual';
+import { pierce, type Side } from './pane';
 
 /** 盒子纸板多厚；侧标多宽 */
 const T = 0.022, OBI = 0.46;
@@ -29,7 +30,7 @@ export function buildBox(a: Album, p: Pressing, fibre: THREE.Texture, cover?: Ca
   });
   const add = (g: THREE.BufferGeometry, m: THREE.Material | THREE.Material[]) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; root.add(o); return o; };
   // 外壳六面里去掉右边那面
-  const shell = new RoundedBoxGeometry(w, w, D, 3, 0.012), plain = skin({ color: hue }); shell.groups = shell.groups.filter(g => g.materialIndex !== 0); add(shell, [plain, skin({ map: spine }), plain, plain, skin({ map: front }), skin({ map: rear })]);
+  const shell = new RoundedBoxGeometry(w, w, D, 3, 0.012), plain = skin({ color: hue }); shell.groups = shell.groups.filter(g => g.materialIndex !== 0); const face = skin({ map: front }), hind = skin({ map: rear }), six = add(shell, [plain, skin({ map: spine }), plain, plain, face, hind]), side = (i: number): Side => ({ mesh: six, part: i, w, at: new THREE.Matrix4().makeRotationY(i > 4 ? Math.PI : 0).setPosition(0, 0, i > 4 ? -D / 2 : D / 2), skin: () => pierce(skin({}), true) });
   // 敞口那一圈纸板，和里面的四壁
   const frame = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector2(x * (D / 2 - 0.004), y * (h - 0.004)))); frame.holes.push(new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([x, y]) => new THREE.Vector2(x * (D / 2 - T), y * (h - T)))));
   const rim = add(new THREE.ShapeGeometry(frame), plain); rim.rotation.y = Math.PI / 2; rim.position.x = h - 0.001;
@@ -42,7 +43,7 @@ export function buildBox(a: Album, p: Pressing, fibre: THREE.Texture, cover?: Ca
     const L = w + 0.004, blank = new THREE.MeshStandardMaterial({ color: '#efece4', roughness: 0.75, bumpMap: fibre }), up = 0.003, strip = (W: number, m: THREE.Material, x: number, z: number, turn: number) => { const o = add(new THREE.PlaneGeometry(W, L), m); o.position.set(x, 0, z); o.rotation.y = turn; };
     strip(OBI, new THREE.MeshStandardMaterial({ map: canvasTex(obiCanvas(a, p, L / OBI)), roughness: 0.7 }), -h + OBI / 2 - up, D / 2 + up, 0); strip(D + up * 2, blank, -h - up, 0, -Math.PI / 2); strip(OBI * 0.7, blank, -h + OBI * 0.35 - up, -D / 2 - up, Math.PI);
   }
-  root.userData = { w, flap: null, depth: D }; return root;
+  root.userData = { w, flap: null, depth: D, front: side(4), rear: side(5) }; return root;
 }
 
 /** 封面上写着胶色的圆贴纸 */

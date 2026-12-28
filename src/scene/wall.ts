@@ -4,7 +4,8 @@ import type { Album } from '../catalog/types';
 import { canvas, drawBag, drawCover, loadArtFont } from './art';
 import { bagged, drawBagged } from './house';
 import { drawLabel } from './label';
-import { cover, first, pic } from '../pics';
+import { aloof, cover, first, opens, pic } from '../pics';
+import { type Panes, pierce } from './pane';
 import { tile } from './models';
 import type { Room } from './room';
 import type { RoomSpec } from './rooms';
@@ -27,13 +28,15 @@ export function spots(n: number, tall: boolean): [number, number][] {
 }
 
 const keyOf = (x: ShelfItem) => `${x.src}/${x.id}/${x.pid}`;
+/** 这张用 Discogs 的封面，贴不进 3D；写明装厂牌纸袋的照旧画纸袋 */
+const farOf = (x: ShelfItem) => bagged({ source: x.src }, x.pressing, false) === 'said' ? undefined : [x.pressing.coverUrl, x.coverUrl].find(aloof);
 type Paint = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number;
 
 export class Wall {
   readonly root = new THREE.Group(); /** 能点的：一张张封面 */ hits: THREE.Mesh[] = [];
   private room?: Room; private spec?: RoomSpec; private list: ShelfItem[] = []; private tall = false; private art = new Map<string, THREE.Texture>(); private halo?: THREE.Texture; private dead = false;
   /** seek：存下来的封面地址打不开时，再去找一张 */
-  constructor(private seek: (x: ShelfItem) => Promise<string | undefined>, private done: () => void) {}
+  constructor(private seek: (x: ShelfItem) => Promise<string | undefined>, private done: () => void, private panes: Panes) {}
   /** 挂着的东西占多大：退后看整面墙时按它取景 */
   get size(): { x: number; w: number; top: number } { const t = this.tall, r = rows(this.list.length, t), /* 竖屏往左让一点，露出功放的旋钮 */ x = t ? midOf(t) - 0.4 : CX, more = t ? 0.8 : 0; return r.length ? { x, w: Math.max(...r) * (sizeOf(t) + GAP) + more, top: FLOOR0 + (r.length - 1) * stepOf(t) + sizeOf(t) } : { x, w: this.spec?.picture ? t ? 6 : 9.2 : 0, top: this.spec?.picture ? 11.7 : 4.6 }; }
   item(hit: string): ShelfItem | undefined { return this.list[+hit.slice(4)]; }
@@ -49,8 +52,8 @@ export class Wall {
     const show = async (s: CanvasImageSource) => { for (const k of [0.2, 0.3, 0.45, 0.65, 1]) { if (this.dead || !this.art.has(keyOf(x))) return; g.globalAlpha = k; g.drawImage(s, 0, 0, N, N); g.globalAlpha = 1; t.needsUpdate = true; this.done(); await new Promise(r => setTimeout(r, 50)); } };
     const square = (i: HTMLImageElement) => { const [q, h] = canvas(N), k = Math.min(i.naturalWidth, i.naturalHeight); h.drawImage(i, (i.naturalWidth - k) / 2, (i.naturalHeight - k) / 2, k, k, 0, 0, N, N); return q; };
     void (async () => {
-      const al = { ...x, source: x.src } as unknown as Album, bag = bagged(al, x.pressing, false), hang = async () => { await loadArtFont(x.title + x.artist + x.pressing.label); const [q, h] = canvas(N), s = x.pressing.sides[0]; if (bag) drawBagged(h, N, al, x.pressing, s && drawLabel(al, x.pressing, s)); else drawCover(h, N, x); return show(q); }; if (bag === 'said') return void hang();
-      const urls = [...new Set([x.pressing.coverUrl, x.coverUrl, x.spareUrl])].filter(u => !!u), got = await cover(urls[0], async () => urls[1]); let i = got.now ?? (got.soon || !urls[2] ? undefined : await pic(urls[2]));
+      const al = { ...x, source: x.src } as unknown as Album, bag = bagged(al, x.pressing, false), hang = async () => { await loadArtFont(x.title + x.artist + x.pressing.label); const [q, h] = canvas(N), s = x.pressing.sides[0]; if (bag) drawBagged(h, N, al, x.pressing, s && drawLabel(al, x.pressing, s)); else drawCover(h, N, x); return show(q); }; if (bag === 'said') return void hang(); /* 贴不进 3D 的图垫在画布后面，这里不用画 */ const far = farOf(x); if (far && await opens(far)) return;
+      const urls = [...new Set([x.pressing.coverUrl, x.coverUrl, x.spareUrl])].filter(u => !!u), got = await cover(urls[0], async () => urls[1], aloof(urls[0]) ? 3500 : undefined); let i = got.now ?? (got.soon || !urls[2] ? undefined : await pic(urls[2]));
       if (x.src === 'archive') { const bag = (i?: HTMLImageElement) => { const [q, h] = canvas(N); drawBag(h, N, i); return show(q); }; await bag(i); i = await got.soon; if (i) await bag(i); return; } if (i) return show(square(i));
       await hang(); i = await first([...got.soon ? [got.soon] : [], this.seek(x).then(pic, () => undefined)]); if (i) await show(square(i));
     })(); return t;
@@ -64,16 +67,16 @@ export class Wall {
     const lit = (geo: THREE.BufferGeometry, k: Paint) => { const p = geo.attributes.position, q = geo.attributes.normal, uv = new Float32Array(p.count * 2), col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), v = room.wallUv(x, y); uv.set(v, i * 2); col.fill(k(x, y, p.getZ(i), q.getX(i), q.getY(i), q.getZ(i)), i * 3, i * 3 + 3); } geo.setAttribute('uv1', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); return geo; };
     const put = (geo: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(geo, m); o.receiveShadow = true; o.matrixAutoUpdate = false; this.root.add(o); return o; };
     const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: THREE.Material, k: Paint) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 9 + 0.13, (p.getY(i) + p.getZ(i)) / 9 + y0 * 0.37); return put(lit(g, k), m); };
-    if (!l.length) { if (spec.picture) this.picture(room, spec, box, put, lit); return; }
+    if (!l.length) { this.panes.keep('wall/', new Set()); if (spec.picture) this.picture(room, spec, box, put, lit); return; }
     const oak = room.skin(spec.ledge);
     // 细木托：托面、前沿。上面亮，底下暗
     let r = 0; for (const c of rows(l.length, this.tall)) { const w = c * W + (c - 1) * GAP + 0.5, y = FLOOR0 + r++ * STEP; this.shade(MX, y - 0.42, w + 0.5, 1.15, z, 0.34); box(MX - w / 2, MX + w / 2, y - 0.09, y, z, z + 0.4, oak, (_x, _y, _z, _nx, ny) => ny > 0.5 ? 1.08 : ny < -0.5 ? 0.4 : 0.92); box(MX - w / 2, MX + w / 2, y - 0.09, y + 0.13, z + 0.4, z + 0.45, oak, (_x, _y, _z, _nx, ny) => ny > 0.5 ? 1.15 : ny < -0.5 ? 0.42 : 1); }
-    this.hits = l.map((_, i) => {
+    const held = new Set<string>(); this.hits = l.map((_, i) => {
       const [x, y] = at[i], T = 0.05, g = new THREE.BoxGeometry(W, W, T), uv = g.attributes.uv, p = g.attributes.position; for (let j = 0; j < uv.count; j++) uv.setXY(j, 0.004 + 0.992 * (p.getX(j) / W + 0.5), 0.996 - 0.992 * (p.getY(j) / W + 0.5));
       // 微微往后靠：下边搁在托上，上边贴着墙
       const tilt = -Math.asin(0.24 / W); g.rotateX(tilt); g.translate(x, y, z + 0.03 + 0.14 + T / 2); this.shade(x, y - 0.05, W + 0.62, W + 0.5, z + 0.002, 0.42);
-      const o = put(lit(g, (_x, _y, _z, nx, ny, nz) => (nz > 0.5 ? 1 : ny > 0.5 ? 1.05 : nx > 0.5 ? 0.62 : 0.78) * lift * (_y < y - W / 2 + 0.2 ? 0.86 : 1)), room.skin({ rough: 0.5 }, faces[i])); o.userData.hit = 'wall' + i; return o;
-    });
+      const o = put(lit(g, (_x, _y, _z, nx, ny, nz) => (nz > 0.5 ? 1 : ny > 0.5 ? 1.05 : nx > 0.5 ? 0.62 : 0.78) * lift * (_y < y - W / 2 + 0.2 ? 0.86 : 1)), room.skin({ rough: 0.5 }, faces[i])); o.userData.hit = 'wall' + i; const far = farOf(l[i]); if (far) { const k = 'wall/' + keyOf(l[i]); held.add(k); this.panes.set(k, { mesh: o, w: W, at: new THREE.Matrix4().makeRotationX(tilt).setPosition(x, y, z + 0.03 + 0.14 + T / 2).multiply(new THREE.Matrix4().makeTranslation(0, 0, T / 2)), url: far, level: 1, tone: () => room.tone(x, y), skin: () => pierce(room.skin({ rough: 0.5 })) }); } return o;
+    }); this.panes.keep('wall/', held);
     this.done();
   }
   private picture(room: Room, spec: RoomSpec, box: (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: THREE.Material, k: Paint) => THREE.Mesh, put: (g: THREE.BufferGeometry, m: THREE.Material) => THREE.Mesh, lit: (g: THREE.BufferGeometry, k: Paint) => THREE.BufferGeometry) {
