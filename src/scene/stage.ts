@@ -416,7 +416,7 @@ export class Stage {
     const way = eye.clone().sub(t).multiplyScalar(s); t.sub(to).multiplyScalar(s).add(to).add(push); SIGHT.clampPoint(t, t); eye.copy(t).add(way);
   }
   private onDown = (e: PointerEvent) => {
-    if (e.pointerType === 'touch') { this.fingers.set(e.pointerId, [e.clientX, e.clientY]); const d = this.drag, far = d ? Math.hypot((this.fingers.get(this.first)?.[0] ?? d.x) - d.x, (this.fingers.get(this.first)?.[1] ?? d.y) - d.y) : 0; if (this.fingers.size === 1) this.first = e.pointerId; else { e.stopImmediatePropagation(); if (this.fingers.size === 2 && far < 24) this.twoDown(); return; } }
+    if (e.pointerType === 'touch') { /* 切走再回来，上一次的手指可能没等到抬起 */ if (e.isPrimary && this.fingers.size) { this.fingers.clear(); this.two = null; } this.fingers.set(e.pointerId, [e.clientX, e.clientY]); const d = this.drag, far = d ? Math.hypot((this.fingers.get(this.first)?.[0] ?? d.x) - d.x, (this.fingers.get(this.first)?.[1] ?? d.y) - d.y) : 0; if (this.fingers.size === 1) this.first = e.pointerId; else { e.stopImmediatePropagation(); if (this.fingers.size === 2 && far < 24) this.twoDown(); return; } }
     if (this.drag) return; this.unlock(); let id = this.pick(e); this.setHover('', 0, 0); this.tapDeck = id === 'deck'; this.tapRoom = id === 'lamp' || id === 'shelf' || id.startsWith('wall') ? id : ''; if (this.tapDeck || this.tapRoom) id = '';
     if (id.startsWith('mate') && this.T < 0.05) { this.pickDisc(+id.slice(4)); id = 'edge'; }
     // 针在唱片上时按住盘面、或者拨唱盘边：手带着唱盘转
