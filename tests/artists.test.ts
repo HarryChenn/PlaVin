@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { alone, backs, mates, others, otherName, penNames, singers, voices } from '../src/catalog/artists';
+import { alone, backs, houseFirst, mates, others, otherName, penNames, singers, voices } from '../src/catalog/artists';
 import type { Album } from '../src/catalog/types';
 import { aka } from '../src/catalog/words';
 
 let id = 0; const al = (artist: string, title = 'T' + id) => ({ id: String(++id), source: 'discogs', title, artist, year: '', genre: '', pressings: [] }) as Album, raws = (q: string, l: Album[]) => singers(q, l).map(x => x.raw);
 describe('搜索里的歌手', () => {
+  it('大厂牌排在同名的小歌手前面；就叫这个名字又有名的还是人在前', () => {
+    const star = (raw: string) => [{ raw, top: al(raw), n: 1 }], at = (n: number) => () => n;
+    expect(houseFirst('blue note', { name: 'Blue Note', total: 2299 }, star('Blue Note'), at(-1))).toBe(true);
+    expect(houseFirst('ecm', { name: 'ECM Records', total: 1500 }, [], at(-1))).toBe(true);
+    expect(houseFirst('verve', { name: 'Verve Records', total: 5000 }, star('The Verve'), at(300))).toBe(false);
+    expect(houseFirst('queen', { name: 'Queen', total: 12 }, star('Queen'), at(10))).toBe(false);
+    expect(houseFirst('harvest', { name: 'Harvest', total: 1295 }, [{ raw: 'Neil Young', top: al('Neil Young', 'Harvest'), n: 1 }], at(40))).toBe(false);
+    expect(houseFirst('apple', { name: 'Apple Records', total: 521 }, star('Fiona Apple'), at(900))).toBe(true); expect(houseFirst('apple', { name: 'Apple Records', total: 521 }, star('Fiona Apple'), at(900), true)).toBe(false);
+    expect(houseFirst('miles davis', undefined, star('Miles Davis'), at(3))).toBe(false);
+  });
   it('名字对上的排第一，合写的署名不另算一位', () => {
     const l = [al('Nujabes / Fat Jon', 'Departure'), al('Nujabes'), al('Nujabes, L-Universe'), al('Nujabes Feat. Shing02')];
     expect(raws('nujabes', l)).toEqual(['Nujabes']); expect(singers('nujabes', l)[0].n).toBe(4);
