@@ -11,7 +11,8 @@ import { arrange, inLink, item, missing, openShelf, type Order, packShelf, readS
 import { lookText } from '../catalog/terms';
 import type { Album } from '../catalog/types';
 import { getLang, L } from '../i18n';
-import { albumOf, errText, IconBtn, Nav, Sleeve, useMore } from './bits';
+import { albumOf, errText, IconBtn, Sleeve, useMore } from './bits';
+import { Nav } from './Nav';
 import { useTitle } from './media';
 // 只替前几张找备用封面，Apple 那边一分钟只让问二十来次
 /** 点开先到专辑页，停在收藏的那个版本上。收藏的是哪一版要看得出来：彩胶露一点边，写上颜色 */

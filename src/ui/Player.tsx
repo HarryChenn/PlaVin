@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Armchair, ChevronLeft, ExternalLink, Heart, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Music, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Unlink, Volume2, X } from 'lucide-react';
 import { getAlbum, getPressing, leadOf, queueCover, type Source } from '../catalog';
 import { fold } from '../catalog/all';
-import { type Found, noBarcode, searchAll, ready, sift } from '../catalog/seek';
+import { type Found, searchAll, ready, sift } from '../catalog/seek';
 import { plainAsk } from '../catalog/plain';
 import type { Album, Pressing, Track } from '../catalog/types';
 import { Head } from './Head';
@@ -26,7 +26,8 @@ import { caa } from '../catalog/all';
 import { nobody, tongues } from '../catalog/words';
 import { L, tr, useLang } from '../i18n';
 import { useMedia } from './media';
-import { albumOf, Cover, errText, IconBtn, Moving, place, rpmText, useMore, useOnline } from './bits';
+import { albumOf, Cover, errText, IconBtn, Moving, place, rpmText, useMore, useOnline, useKeyboard } from './bits';
+import { saidOf } from './Finder';
 import { ScanBtn } from './Scan';
 import { leave, settle } from './trail';
 import { frontOf, pic } from '../pics';
@@ -225,8 +226,7 @@ function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱�
   useEffect(() => { let on = true; void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); alive.current = true; const t = setTimeout(ready, 200); return () => { on = alive.current = false; clearTimeout(t); }; }, []);
   useEffect(() => { let on = true; if (cur) rowsFor(cur, label).then(r => { if (on) setLike(r); }, () => {}); return () => { on = false; }; }, [cur?.id, label]);
   useEffect(() => { seeking(typing); return () => seeking(false); }, [typing]);
-  // 手机键盘盖住多高，列表底下就多留多高
-  useEffect(() => { const v = window.visualViewport, e = document.documentElement.style; if (!v) return; const f = () => e.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - v.height - v.offsetTop))}px`); f(); v.addEventListener('resize', f); v.addEventListener('scroll', f); return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f); e.removeProperty('--kb'); }; }, []);
+  useKeyboard();
   useEffect(() => { setBad(''); if (!text) return setGot(undefined); let on = true; const t = setTimeout(() => void searchAll(text, x => { if (on) setGot(x); }, () => on).catch(() => {}), 200); return () => { on = false; clearTimeout(t); }; }, [text]);
   const [held] = useState(() => [...readShelf('saved'), ...readShelf('recent')]), { mine, rest } = useMemo(() => {
     const seen = new Set([text ? '' : now.replace(/^picks\//, 'discogs/')]), once = (k: string) => !seen.has(k) && !!seen.add(k), mark = (a: { artist: string; title: string }) => fold(`${tongues(a.artist)[0]} ${tongues(a.title)[0]}`);
@@ -247,7 +247,7 @@ function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱�
     {!text && like.map(r => <section className="like" key={rowLink(r)}><h3>{rowName(r)}<a href={rowLink(r)}>{L('全部', 'See all')}</a></h3><ul>{r.list.map(({ a }) => <li key={a.id}><a {...open(a)}><Cover a={a} size={240} seek="slow" /><strong>{titleOf(a)}</strong><span>{r.by ? a.year : artistOf(a.artist)}</span></a></li>)}</ul></section>)}
     {!text && <h3>{mine.length ? L('收藏、最近放过的和精选', 'Saved, recent and picks') : L('精选', 'Picks')}<a href="#/">{L('全部唱片', 'All records')}</a></h3>}
     {bad && <p className="bad" role="alert">{bad}</p>}
-    {text && <p role="status">{hit?.of !== text ? L('正在找…', 'Searching…') : hit.guess && hit.fix ? hit.fix.whose ? L(`没有找到“${text}”，下面是${hit.fix.to}的唱片`, `Nothing for “${text}”. Records by ${hit.fix.to}`) : hit.fix.han ? L(`下面是 ${hit.fix.to}`, `Showing ${hit.fix.to}`) : L(`没有“${text}”，下面是 ${hit.fix.to}`, `Nothing for “${text}”. Showing ${hit.fix.to}`) : hit.done && !list.length && !songs.length && !mine.length ? hit.err ? errText(hit.err) : noBarcode(text) || L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.') : !hit.done && !list.length && !songs.length ? L('正在找…', 'Searching…') : ''}</p>}
+    {text && <p role="status">{saidOf(text, hit, !list.length && !songs.length && !mine.length)}</p>}
     <ul className="crates">{racks.slice(0, shown).map(({ a, pid, url }) => <li key={a.source + a.id}><a href={`#/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(pid)}`} onClick={go}><Cover a={a} size={240} url={url} seek="slow" /><strong>{titleOf(a)}</strong><span>{artistOf(a.artist)}</span></a></li>)}
       {songs.map(x => <li key={'s' + x.a.id + x.title}><a {...open(x.a, x.title)}><Cover a={x.a} size={240} seek="slow" /><strong><Music />{songOf(x.title)}</strong><span>{artistOf(x.artist)} · {titleOf(x.a)}</span></a></li>)}
       {list.map(a => <li key={a.source + a.id}><a {...open(a)}><Cover a={a} size={240} seek="slow" /><strong>{titleOf(a)}</strong><span>{artistOf(a.artist)}{no.has(a.id) && ` · ${no.get(a.id)!.no}`}</span></a></li>)}</ul><div ref={end} /></>;

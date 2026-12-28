@@ -1,6 +1,7 @@
 import { OLD_KINDS } from '../catalog/old';
 import { split } from '../catalog/words';
-import { L } from '../i18n';
+import { GENRES } from '../catalog/all';
+import { L, tr } from '../i18n';
 
 /** 找唱片那页的地址。搜索词、分类、年代都写在里面：刷新、存书签、发给别人，打开还是这些唱片 */
 export type Tab = 'all' | 'picks' | 'old' | number;
@@ -10,6 +11,9 @@ const SLUG = ['rock', 'pop', 'electronic', 'jazz', 'soul', 'hiphop', 'classical'
 /** “整首”里的流派在地址里的写法，次序和 OLD_KINDS 一样 */
 const AGED = ['blues', 'jazz', 'opera', 'classical', 'dance', 'hawaiian', 'band', 'folk', 'sacred', 'comedy'];
 const seg = encodeURIComponent;
+const SHORT: Partial<Record<number, [string, string]>> = { 15: ['华语', 'Chinese'], 16: ['日本', 'Japanese'], 4: ['灵魂乐', 'Soul'], 7: ['民谣', 'Folk'], 11: ['影视', 'Screen'] };
+/** 分类的叫法，栏目上写短的 */
+export const kindName = (t: number) => SHORT[t] ? L(...SHORT[t]) : tr(GENRES[t]);
 export const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
 /** 厂牌页、风格页的地址；dec：直接看哪个年代 */
 export const listAt = (kind: 'label' | 'style', name: string, dec = '') => `#/${kind}/${seg(name)}${dec ? `/${dec}` : ''}`;
