@@ -24,6 +24,8 @@ export async function searchDiscogs(q: string, put: (l: Album[]) => boolean = ()
   const ask = (type: string, n: number) => get<{ results: Hit[] }>(`/database/search?q=${encodeURIComponent(q)}&type=${type}&format=Vinyl&per_page=${n}`).then(r => r.results);
   for (const h of await ask('release', 100)) add(h, false); if (!put(all())) return all(); for (const h of await ask('master', 50)) add(h, true); put(all()); return all();
 }
+/** 印着这个条码的版本：专辑号和发行号 */
+export const listBarcode = (code: string) => get<{ results: Hit[] }>(`/database/search?barcode=${code}&type=release&format=Vinyl&per_page=20`).then(r => r.results.map(h => ({ album: h.master_id ? String(h.master_id) : `r${h.id}`, id: String(h.id) })));
 /** 目录里没有封面的，按同样的条件翻 Discogs 的榜，一次一百张 */
 export const listCovers = (q: string, page: number) => get<{ results: Hit[] }>(`/database/search?type=master&format=Vinyl&sort=have&sort_order=desc&per_page=100&page=${page}&${q}`).then(r => r.results.map((h): [string, string] => [String(h.id), /spacer\.gif/.test(h.cover_image ?? '') ? '' : h.cover_image ?? '']));
 /** 搜索结果或名单里的一条发行 → 版本 */

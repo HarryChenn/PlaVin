@@ -1,9 +1,11 @@
 import { type Entry, find, fold, isBy, keep, loadAll, state } from './all';
 import { type Coded, deepMeta, findCodes, findDeep, findSongs, type Song } from './deep';
+import { barcodeOf, findBarcode } from './barcode';
+import { discogsToken } from './discogs';
 import { matchPick, searchOnline } from './index';
 import { joined, sounded, spelled, warm } from './near';
 import { nicked, spelt } from './nick';
-import { getLang } from '../i18n';
+import { getLang, L } from '../i18n';
 import { matchOld, oldRecords } from './old';
 import { picks } from './picks';
 import type { Album } from './types';
@@ -41,18 +43,22 @@ export function merge(text: string, { pk, all, deep, more, old, fix, nos = [] }:
   const list = (f?.also ? got.filter(x => isBy(x, text)).length > (f.han ? 3 : 0) ? [...got, ...near] : [...near, ...got] : got.length ? got : near).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }); return { list, guess: !!f && !got.length && !!near.length };
 }
 
+/** 条码没找到时怎么说；打的不是条码就是空的 */
+export const noBarcode = (text: string) => { const b = barcodeOf(text); return !b ? '' : b.ok ? discogsToken.get() ? L('没有找到这个条码。试试书脊上的编号，或者搜艺人和专辑名。', 'No record found for this barcode. Try the catalog number on the spine, or search by artist and title.') : L('没有找到这个条码。试试书脊上的编号；连接 Discogs 后，能查到的条码更多。', 'No record found for this barcode. Try the catalog number on the spine. Connecting Discogs covers more barcodes.') : L('条码的最后一位对不上，可能打错了一位。', 'The last digit does not match, so one digit may be wrong.'); };
 /** 先把搜索要用的名单取好，打字时就不用等 */
 export const ready = () => { if (getLang() === 'zh') warm(); void picks(); void loadAll(deepMeta()).catch(() => {}); };
-export interface Found { of: string; list: Album[]; songs: Song[]; fix?: Fix; guess: boolean; nos: Coded[]; /** 都找过了 */ done: boolean }
+export interface Found { of: string; list: Album[]; songs: Song[]; fix?: Fix; guess: boolean; nos: Coded[]; /** 都找过了 */ done: boolean; /** 网上的数据库没问到 */ err?: unknown }
 /** 唱片柜里的搜索：有多少先给多少，live 变成假就停。自己的名单里一张都没有时，才去网上的数据库问 */
 export async function searchAll(text: string, put: (f: Found) => void, live: () => boolean): Promise<void> {
-  const p: Piles = { pk: [], all: [], deep: [], more: [], old: [] }, meta = deepMeta(), tunes = findTunes(text).catch(() => []); let songs: Song[] = [], n = 0;
-  const show = (done = false) => { if (!live()) return; const { list, guess } = merge(text, { ...p, all: state.list }); n = list.length; if (n || songs.length || done) put({ of: text, list, songs, fix: p.fix, guess, nos: p.nos ?? [], done }); };
+  const p: Piles = { pk: [], all: [], deep: [], more: [], old: [] }, meta = deepMeta(), tunes = findTunes(text).catch(() => []); let songs: Song[] = [], n = 0, err: unknown;
+  const show = (done = false) => { if (!live()) return; const { list, guess } = merge(text, { ...p, all: state.list }); n = list.length; if (n || songs.length || done) put({ of: text, list, songs, fix: p.fix, guess, nos: p.nos ?? [], done, err }); };
   const nos = findCodes(text).then(l => { p.nos = l; if (l.length) { keep(l.map(x => x.e)); show(); } return l.length; }).catch(() => 0);
   const rows = findDeep(text, undefined, l => { p.deep = keep(l); void tunes.then(() => show()); }).then(keep).catch(() => []), old = text.length > 1 ? oldRecords().then(l => { p.old = l; }, () => {}) : undefined;
   const deeper: Deeper = async (t, put) => keep(await findDeep(t, undefined, put && (l => put(keep(l)))).catch(() => [])); let sure = false;
   void rows.then(async l => await nos ? undefined : heard(text, l, deeper, f => { if (!sure) { p.deep = l; p.fix = f; show(); } })).catch(() => {});
-  [p.pk, songs] = await Promise.all([picks(), tunes]); show(); p.deep = await rows; show(); await Promise.all([loadAll(meta).catch(() => {}), old]); if (!live()) return;
+  [p.pk, songs] = await Promise.all([picks(), tunes]); show(); p.deep = await rows; show();
+  const bar = barcodeOf(text); if (bar && !await nos && !p.deep.length) { if (bar.ok && live()) await findBarcode(bar.code).then(r => { p.nos = r.l; p.more = r.more; }, e => { err = e; }); return show(true); }
+  await Promise.all([loadAll(meta).catch(() => {}), old]); if (!live()) return;
   if (!await nos) p.fix = await mend(text, p.deep, p.pk, deeper).catch(() => p.fix); sure = true; show(); if (n || !live() || text.length < 2 && !/[^\x00-\x7f]/.test(text)) return show(true);
-  await searchOnline(text, l => { p.more = l; show(); return live(); }, p.deep).catch(() => {}); show(true);
+  await searchOnline(text, l => { p.more = l; show(); return live(); }, p.deep).catch(e => { err = e; }); show(true);
 }

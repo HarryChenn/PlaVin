@@ -54,6 +54,12 @@ export async function searchMusicBrainz(q: string, put: (l: Album[], who?: MbArt
   // 7 寸、12 寸的格式写作 7" Vinyl，要用通配才搜得到
   add((await releases(`${w.split(' ').map(x => `(release:"${x}" OR artist:"${x}")`).join(' AND ')} AND format:*vinyl*`)).flatMap(r => r['release-group'] ? [toAlbum(r['release-group'], credit(r['artist-credit']))] : [])); put(all(), hit?.who, hit?.names); return all();
 }
+/** 印着这个条码的唱片：哪张专辑、登记了哪些编号。有黑胶就只要黑胶（同一家厂的 CD 条码不同，多半不会混）。开头的 0 有的登记、有的没登记 */
+export async function listed(code: string): Promise<{ a: Album; nos: string[]; vinyl: boolean }[]> {
+  const l = (await releases(`barcode:(${[code, code.length === 12 ? '0' + code : code.replace(/^0/, '')].filter((x, i, all) => all.indexOf(x) === i).map(x => `"${x}"`).join(' OR ')})`)).filter(r => r['release-group']), disc = l.filter(r => r.media?.some(isVinyl)), out = new Map<string, { a: Album; nos: string[]; vinyl: boolean }>();
+  for (const r of disc.length ? disc : l) { const g = r['release-group']!, nos = (r['label-info'] ?? []).map(x => x['catalog-number'] ?? '').filter(x => /\d/.test(x)), had = out.get(g.id); if (had) had.nos.push(...nos.filter(n => !had.nos.includes(n))); else out.set(g.id, { a: toAlbum(g, credit(r['artist-credit'])), nos: [...new Set(nos)], vinyl: disc.length > 0 }); }
+  return [...out.values()];
+}
 /** 一张唱片署的艺人：登记的名字，加上按姓氏排序用的罗马字（“Gushima, Naoko”）倒回来的写法 */
 const signed = (c?: Credit[]) => [credit(c), ...(c ?? []).flatMap(x => [x.artist?.name ?? '', x.artist?.['sort-name']?.split(', ').reverse().join(' ') ?? ''])].filter(x => fold(x));
 /** 目录里没有对应编号的唱片，按专辑名和艺人找；名字对得上才算。艺人写成别国文字的搜不到，再只按专辑名找一遍 */
