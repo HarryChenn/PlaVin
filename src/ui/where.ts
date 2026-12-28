@@ -1,5 +1,4 @@
 import { OLD_KINDS } from '../catalog/old';
-import { fold } from '../catalog/all';
 import { split } from '../catalog/words';
 import { L } from '../i18n';
 
@@ -8,11 +7,6 @@ export type Tab = 'all' | 'picks' | 'old' | number;
 export interface Where { tab: Tab; q: string; dec: string; /** “整首”里选的流派 */ kind: string }
 /** 流派在地址里的写法，次序和 GENRES 一样；没有单独一类的留空 */
 const SLUG = ['rock', 'pop', 'electronic', 'jazz', 'soul', 'hiphop', 'classical', 'folk', 'latin', 'reggae', 'blues', 'screen', '', '', '', 'chinese', 'japanese'];
-/** 搜的是一整类唱片时会打的字，次序和 GENRES 一样 */
-const SAID = ['rock 摇滚 摇滚乐', 'pop 流行 流行乐 流行音乐', 'electronic electronica 电子 电子乐 电子音乐', 'jazz 爵士 爵士乐 ジャズ', 'soul funk 灵魂乐 灵魂 放克 ソウル', 'hip-hop rap 嘻哈 说唱', 'classical 古典 古典乐 古典音乐 クラシック', 'folk 民谣 民乐 世界音乐 フォーク', 'latin 拉丁 拉丁乐 拉丁音乐', 'reggae 雷鬼 雷鬼乐 レゲエ', 'blues 蓝调 布鲁斯 ブルース', 'soundtrack soundtracks ost 影视 影视音乐 电影原声 原声 サントラ', '', '', '', 'chinese c-pop mandopop 华语 华语流行 华语音乐 中文 国语', 'japanese 日本 日本流行 日语 邦楽'];
-const KINDS = SAID.map((s, i) => new Set([...s.split(' '), SLUG[i]].map(w => fold(w).replace(/ /g, '')).filter(Boolean)));
-/** 搜的是不是一整类唱片：“爵士”“摇滚 70年代”“jazz 1959” */
-export const kindIn = (q: string): number | undefined => { const t = fold(split(q).name).replace(/ /g, ''), i = t ? KINDS.findIndex(l => l.has(t)) : -1; return i < 0 ? undefined : i; };
 /** “整首”里的流派在地址里的写法，次序和 OLD_KINDS 一样 */
 const AGED = ['blues', 'jazz', 'opera', 'classical', 'dance', 'hawaiian', 'band', 'folk', 'sacred', 'comedy'];
 const seg = encodeURIComponent;

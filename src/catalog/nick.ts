@@ -71,8 +71,12 @@ let main: (readonly [string, string])[] | undefined, along: typeof main;
 /** 打的是中文叫法，换成原名；认不全的返回空，照原样搜 */
 export function nicked(q: string): string {
   if (!/[\u4e00-\u9fff]/.test(q)) return ''; main ??= read([WHO, COMPOSERS, TITLES, SONGS].join('\n')); along ??= read(ALONG);
+  // 不说是谁的，就是贝多芬那首
+  if (/^第? ?九(交响曲|交響曲)$/.test(fold(q))) return 'Beethoven Symphony 9';
   let s = fold(q).replace(/(?<=[\u4e00-\u9fff]) (?=[\u4e00-\u9fff])/g, ''), hit = false; const got: string[] = []; const swap = (l: typeof main, first: boolean) => { for (const [k, to] of l!) if (s.includes(k)) { s = s.replace(k, to ? ` \x01${got.push(to) - 1}\x01 ` : ' '); hit ||= first; } };
   swap(main, true); if (!hit) return '';
+  // 人名后面只写了第几的，说的是交响曲：贝多芬 第五
+  s = s.replace(/(\x01 ?第 ?(?:[一二三四五六七八九]|\d{1,2}))(?: ?号)?(?= *$)/, '$1交响曲');
   // 第九交响曲、第 2 号钢琴协奏曲 → Symphony 9、Piano Concerto 2
   s = s.replace(/第 ?([一二三四五六七八九]|\d{1,2}) ?号?((?:大|小)?提?琴?钢?琴?(?:交响曲|协奏曲|奏鸣曲))/g, (_, n, w) => `${w} \x02${'一二三四五六七八九'.indexOf(n) + 1 || n} `); swap(along, false); if (/[\u4e00-\u9fff]/.test(s)) return '';
   // “披头士白色专辑”：后一个里已经带着乐队名，前面那个就不用了

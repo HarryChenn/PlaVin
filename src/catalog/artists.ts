@@ -6,7 +6,7 @@ import { aka, credits, east, nobody, tightHan } from './words';
 export interface Artist { raw: string; top: Album; n: number }
 const bare = (s: string) => tightHan(fold(s)).replace(/^the /, ''), forms = (raw: string) => [...new Set([raw, ...aka(raw)].map(bare))].filter(Boolean);
 /** 署名里的一个个名字；“群星”“佚名”不算人 */
-const names = (a: Album) => credits(a.artist).filter((x, i) => i % 2 === 0 && !nobody(x)).map(x => x.trim());
+const names = (a: Pick<Album, 'artist'>) => credits(a.artist).filter((x, i) => i % 2 === 0 && !nobody(x)).map(x => x.trim());
 
 /** 名单里有写着两种名字的（宇多田ヒカル = Utada Hikaru），只写其中一种的也算同一个人 */
 function ties(l: Album[]): (raw: string) => Set<string> {
@@ -65,4 +65,8 @@ export function mates(who: string, list: Album[], max = 8): Artist[] {
 /** 一串唱片里出现的不同歌手，给“同样风格的歌手”用 */
 export function others(who: string, list: Album[], max = 8): Artist[] {
   const out: Artist[] = [], had = new Set(forms(who)); for (const a of list) { const x = names(a); if (x.length !== 1 || out.length >= max) continue; const f = forms(x[0]); if (f.some(y => had.has(y)) || isBy(a, who)) continue; f.forEach(y => had.add(y)); out.push({ raw: x[0], top: a, n: 1 }); } return out;
+}
+/** 歌名和人一起打的（晴天 周杰伦）：唱这首歌的那位 */
+export function voices(q: string, songs: { artist: string; a: Album }[]): Artist[] {
+  const t = ` ${fold(q)} `; for (const x of songs) for (const raw of names({ artist: x.artist })) if (forms(raw).some(f => f && (/^[\x00-\u024f]+$/.test(f) ? t.includes(` ${f} `) : t.includes(f)))) return [{ raw, top: x.a, n: 0 }]; return [];
 }
