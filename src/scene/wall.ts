@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { ShelfItem } from '../catalog/shelf';
+import type { Album } from '../catalog/types';
 import { canvas, drawBag, drawCover, loadArtFont } from './art';
+import { bagged, drawBagged } from './house';
+import { drawLabel } from './label';
 import { cover, first, pic } from '../pics';
 import { tile } from './models';
 import type { Room } from './room';
@@ -46,9 +49,10 @@ export class Wall {
     const show = async (s: CanvasImageSource) => { for (const k of [0.2, 0.3, 0.45, 0.65, 1]) { if (this.dead || !this.art.has(keyOf(x))) return; g.globalAlpha = k; g.drawImage(s, 0, 0, N, N); g.globalAlpha = 1; t.needsUpdate = true; this.done(); await new Promise(r => setTimeout(r, 50)); } };
     const square = (i: HTMLImageElement) => { const [q, h] = canvas(N), k = Math.min(i.naturalWidth, i.naturalHeight); h.drawImage(i, (i.naturalWidth - k) / 2, (i.naturalHeight - k) / 2, k, k, 0, 0, N, N); return q; };
     void (async () => {
+      const al = { ...x, source: x.src } as unknown as Album, bag = bagged(al, x.pressing, false), hang = async () => { await loadArtFont(x.title + x.artist + x.pressing.label); const [q, h] = canvas(N), s = x.pressing.sides[0]; if (bag) drawBagged(h, N, al, x.pressing, s && drawLabel(al, x.pressing, s)); else drawCover(h, N, x); return show(q); }; if (bag === 'said') return void hang();
       const urls = [...new Set([x.pressing.coverUrl, x.coverUrl, x.spareUrl])].filter(u => !!u), got = await cover(urls[0], async () => urls[1]); let i = got.now ?? (got.soon || !urls[2] ? undefined : await pic(urls[2]));
       if (x.src === 'archive') { const bag = (i?: HTMLImageElement) => { const [q, h] = canvas(N); drawBag(h, N, i); return show(q); }; await bag(i); i = await got.soon; if (i) await bag(i); return; } if (i) return show(square(i));
-      await loadArtFont(x.title + x.artist); const [q, h] = canvas(N); drawCover(h, N, x); await show(q); i = await first([...got.soon ? [got.soon] : [], this.seek(x).then(pic, () => undefined)]); if (i) await show(square(i));
+      await hang(); i = await first([...got.soon ? [got.soon] : [], this.seek(x).then(pic, () => undefined)]); if (i) await show(square(i));
     })(); return t;
   }
   private lay() {

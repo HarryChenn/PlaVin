@@ -4,6 +4,7 @@ import { Heart, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Album, Packaging, Pressing, VinylStyle } from '../catalog/types';
 import { DIMS, dimsOf } from '../audio/groove';
+import { bagged, drawBagged } from '../scene/house';
 import { drawCover, drawDiscIcon, drawDiscPair, kraftSheet, loadArtFont } from '../scene/art';
 import { getLang, L, setLang, tr } from '../i18n';
 import { queueCover, spareCover } from '../catalog';
@@ -16,26 +17,32 @@ export const place = { y: 0, /** 上次在找什么：放大镜回到那里，�
 /** 已经显示出来的封面：画胶的盘面就是这张图 */
 const faces = new WeakMap<Album, HTMLImageElement>(), waiting = new Set<(a: Album) => void>();
 /** seek：封面库里没有图时去 Apple 找一张；slow 用在长列表里，看得见的才排队慢慢问 */
-type CoverProps = { a: Album; size?: number; url?: string; seek?: boolean | 'slow' };
+type CoverProps = { a: Album; size?: number; url?: string; seek?: boolean | 'slow'; /** 哪一版：没有封面图时，装在厂牌纸袋里的照着画 */ p?: Pressing };
+/** 没有封面图时画一张。大图上的标芯要带字，画标芯的那份代码用到再取 */
+const turn = new WeakMap<HTMLCanvasElement, object>();
+async function paint(c: HTMLCanvasElement, size: number, a: Album, p?: Pressing) {
+  const me = {}; turn.set(c, me); c.width = c.height = size; const g = c.getContext('2d')!, bag = p && bagged(a, p, false); if (!bag) return drawCover(g, size, a); drawBagged(g, size, a, p); if (size < 500 || !p.sides[0]) return;
+  const m = await import('../scene/label').catch(() => undefined); if (m && turn.get(c) === me) drawBagged(g, size, a, p, m.drawLabel(a, p, p.sides[0]));
+}
 export const Cover = (x: CoverProps) => x.a.source === 'archive' ? <Bag a={x.a} url={x.url} /> : <Art {...x} />;
 /** 老唱片没有封面，是一只中间开孔的牛皮纸套，孔里露出真标芯的照片 */
 function Bag({ a, url }: { a: Album; url?: string }) {
   const [bad, setBad] = useState<string[]>([]), src = [url, a.coverUrl].find(u => u && !bad.includes(u)); useEffect(kraftSheet, []);
   return <div className="cover bag"><span>{src && <img src={src} alt={L(`${titleOf(a)} 的标芯`, `${titleOf(a)} label`)} loading="lazy" onError={() => setBad(l => [...l, src])} />}</span></div>;
 }
-function Art({ a, size = 480, url, seek }: CoverProps) {
-  const [waited, setWaited] = useState<Album>(), /** 整屏的封面地址正在一起取，先空着 */ hold = !url && waited !== a && pending(a), ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = [url, a.coverUrl, a.spareUrl].filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
+function Art({ a, size = 480, url, seek, p }: CoverProps) {
+  const /** 写明装纸袋的，不拿专辑的图当它的封套；长列表里认封面，还是用图 */ bag = !!p && seek !== 'slow' && bagged(a, p, false) === 'said', [waited, setWaited] = useState<Album>(), /** 整屏的封面地址正在一起取，先空着 */ hold = !bag && !url && waited !== a && pending(a), ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement>(null), [bad, setBad] = useState<string[]>([]), /** 迟迟没到的几张 */ [late, setLate] = useState<string[]>([]), [stand, setStand] = useState(''), [got, setGot] = useState(''), good = (bag ? [] : [url, a.coverUrl, a.spareUrl]).filter(u => u && !bad.includes(u)), src = good.find(u => u === got || !late.includes(u!)) ?? good.at(-1), slow = !!src && src !== got && late.includes(src), alt = L(`${a.title} 封面`, `${a.title} cover`), [, redraw] = useState(0);
   useEffect(() => { if (!hold) return; let on = true; const go = () => { if (on) setWaited(a); }, t = setTimeout(go, 2500); void quickCover(a).then(go); return () => { on = false; clearTimeout(t); }; }, [hold, a]);
   useEffect(() => {
-    if (hold || !seek || src && !slow || a.spareUrl) return; let on = true, leave = () => {}; const done = () => { if (on) redraw(n => n + 1); }; if (seek !== 'slow') { leave = spareCover(a, done); return () => { on = false; leave(); }; }
+    if (hold || bag || !seek || src && !slow || a.spareUrl) return; let on = true, leave = () => {}; const done = () => { if (on) redraw(n => n + 1); }; if (seek !== 'slow') { leave = spareCover(a, done); return () => { on = false; leave(); }; }
     const o = new IntersectionObserver(e => { leave(); if (e.some(x => x.isIntersecting)) leave = queueCover(a, done); }); const e = ref.current ?? img.current; if (e) o.observe(e); return () => { on = false; leave(); o.disconnect(); };
-  }, [hold, seek, !src, slow, a]);
+  }, [hold, bag, seek, !src, slow, a]);
   // 看得见了还迟迟不到（archive.org 常这样）：先画一张垫着，再去 Apple 找；哪张先到用哪张
   useEffect(() => {
-    const e = img.current; if (!e || !src || src === got || slow) return; let t = 0; const o = new IntersectionObserver(l => { clearTimeout(t); if (l.some(x => x.isIntersecting)) t = window.setTimeout(() => { if (e.complete) return; note(src, false); setLate(l => [...l, src]); void loadArtFont(a.title + a.artist).then(() => { const c = document.createElement('canvas'); c.width = c.height = Math.min(size, 480); drawCover(c.getContext('2d')!, c.width, a); setStand(c.toDataURL('image/jpeg', 0.85)); }); }, patience(src)); });
+    const e = img.current; if (!e || !src || src === got || slow) return; let t = 0; const o = new IntersectionObserver(l => { clearTimeout(t); if (l.some(x => x.isIntersecting)) t = window.setTimeout(() => { if (e.complete) return; note(src, false); setLate(l => [...l, src]); void loadArtFont(a.title + a.artist).then(() => { const c = document.createElement('canvas'); void paint(c, Math.min(size, 480), a, p); setStand(c.toDataURL('image/jpeg', 0.85)); }); }, patience(src)); });
     o.observe(e); return () => { clearTimeout(t); o.disconnect(); };
   }, [src, got, slow, a, size]);
-  useEffect(() => { const c = ref.current; if (!c) return; const go = () => { c.width = c.height = size; drawCover(c.getContext('2d')!, size, a); }; go(); void loadArtFont(a.title + a.artist).then(go); }, [a, size, src]);
+  useEffect(() => { const c = ref.current; if (!c) return; const go = () => void paint(c, size, a, p); go(); void loadArtFont(a.title + a.artist + (p?.label ?? '')).then(go); }, [a, size, src, p]);
   if (hold) return <div className="cover" role="img" aria-label={alt} />;
   return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => setBad(l => [...l, src])} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
 }
@@ -47,7 +54,7 @@ export function DiscIcon({ p, a, size = 56, pair }: { p: Pressing; a: Album; siz
 }
 const STYLE: Record<VinylStyle, [string, string]> = { black: ['黑胶', 'Black'], solid: ['纯色', 'Solid'], translucent: ['半透明', 'Translucent'], clear: ['透明', 'Clear'], marble: ['大理石纹', 'Marble'], splatter: ['泼溅', 'Splatter'], swirl: ['漩涡', 'Swirl'], half: ['双拼', 'Split'], tri: ['三色', 'Tri-color'], colorInColor: ['套色', 'Color in color'], smoke: ['烟雾', 'Smoke'], picture: ['画胶', 'Picture disc'], glow: ['夜光', 'Glow'], galaxy: ['星云', 'Galaxy'], merge: ['交融', 'Merge'], pinwheel: ['风车', 'Pinwheel'], burst: ['放射', 'Burst'], quad: ['四拼', 'Quad'], sides: ['两面异色', 'A-side/B-side'] };
 const PACK: Record<Packaging, [string, string]> = { single: ['单封套', 'Single sleeve'], gatefold: ['折门封套', 'Gatefold'], paper: ['开窗纸套', 'Paper sleeve'], box: ['盒装', 'Box set'] };
-export const styleName = (s: VinylStyle) => L(...STYLE[s]), packName = (s: Packaging) => L(...PACK[s]);
+export const styleName = (s: VinylStyle) => L(...STYLE[s]), /** 装在厂牌纸袋里的写纸套；只是照年代和国家猜的不写 */ packOf = (a: Album, p: Pressing) => { const b = bagged(a, p, false); return b === 'likely' ? '' : L(...PACK[b ? 'paper' : p.packaging]); };
 export { rpmText } from '../scene/turntables';
 /** 没取到的，网一通自己再取 */
 export const useOnline = (on: boolean, f: () => void) => useEffect(() => { if (!on) return; addEventListener('online', f); return () => removeEventListener('online', f); }, [on]);
@@ -60,7 +67,7 @@ export function IconBtn({ label, on, children, ...x }: { label: string; on?: boo
 
 /** 封套里露出半张唱片；胶色跟着版本走 */
 export function Sleeve({ a, p, out = 0, size = 480, seek }: { a: Album; p?: Pressing; out?: number; size?: number; seek?: boolean | 'slow' }) {
-  return <div className="sleeve" style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<Cover a={a} size={size} url={a.source === 'archive' ? p?.sides[0]?.label : p?.coverUrl} seek={seek} /></div>;
+  return <div className="sleeve" style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<Cover a={a} size={size} url={a.source === 'archive' ? p?.sides[0]?.label : p?.coverUrl} seek={seek} p={p} /></div>;
 }
 export function Nav({ on }: { on?: 'find' | 'shelf' }) {
   const zh = getLang() === 'zh', find = L('找唱片', 'Find records'), shelf = L('收藏', 'Collection');

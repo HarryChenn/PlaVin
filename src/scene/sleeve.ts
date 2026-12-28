@@ -8,6 +8,7 @@ import { fold, lay, type Lift, lip, panel, rimOf } from './card';
 import { rng } from '../rng';
 import { bagsOf, LEAF } from './ritual';
 import { buildBox, sticker } from './box';
+import { bagSize, drawHouse } from './house';
 import { canvas, drawBack, drawCover, drawGate, FONT, lum, paletteOf, trim } from './art';
 
 const paper = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.62, ...o }), ease = THREE.MathUtils.smoothstep;
@@ -22,12 +23,12 @@ function fibre() {
 /** 侧标的宽度 */
 const OBI = 0.46;
 /** 封套：右侧开口，正面朝 +z，中心在原点。前后两片卡纸，上下和书脊是包过去的折边 */
-export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, back?: CanvasImageSource) {
+export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, back?: CanvasImageSource, /** 厂牌自己的开窗纸袋 */ house = false) {
   if (p.packaging === 'box') return buildBox(a, p, fibre(), cover, back);
-  const raw = p.packaging === 'paper', root = new THREE.Group(), w = dimsOf(p).far * 2 + (raw ? 0.06 : 0.13), h = w / 2, T = raw ? 0.006 : 0.01, /** 碟越多越厚 */ gap = Math.max(0.021, thickOf(p) + 0.009) + LEAF / 2 * (bagsOf(p.sides.length) - 1), die = raw ? dimsOf(p).label + 0.05 : 0;
+  const raw = house || p.packaging === 'paper', root = new THREE.Group(), w = raw ? bagSize(p).w : dimsOf(p).far * 2 + 0.13, h = w / 2, T = raw ? 0.006 : 0.01, /** 碟越多越厚 */ gap = Math.max(0.021, thickOf(p) + 0.009) + LEAF / 2 * (bagsOf(p.sides.length) - 1), die = raw && (house || a.plain) ? bagSize(p).r : 0;
   const obi = /日本|japan|^JP$/i.test(p.country) && !raw, tex = (draw: (g: CanvasRenderingContext2D) => void) => { const [c, g] = canvas(1400); draw(g); return canvasTex(c); };
-  const front = tex(g => cover ? g.drawImage(cover, 0, 0, 1400, 1400) : drawCover(g, 1400, a, false, obi ? OBI / w * 1000 : 0));
-  const rear = tex(g => back ? g.drawImage(back, 0, 0, 1400, 1400) : drawBack(g, 1400, a, p, cover));
+  const front = tex(g => house ? drawHouse(g, 1400, a, p, die / w) : cover ? g.drawImage(cover, 0, 0, 1400, 1400) : drawCover(g, 1400, a, false, obi ? OBI / w * 1000 : 0));
+  const rear = house ? front : tex(g => back ? g.drawImage(back, 0, 0, 1400, 1400) : drawBack(g, 1400, a, p, cover));
   const skin = (map: THREE.Texture) => raw ? paper({ map, roughness: 0.88, bumpMap: fibre(), bumpScale: 2 }) : new THREE.MeshPhysicalMaterial({ map, roughness: 0.55, bumpMap: fibre(), bumpScale: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.32, specularIntensity: 0.7 });
   const bare = paper({ color: raw ? '#b99b6b' : '#dcd6c8', roughness: 0.95, bumpMap: fibre(), bumpScale: 2 }), rim = rimOf(w, [0.012, 0.012, 0.008, 0.008]);
   // 里面有东西，中间微微鼓起；上下和书脊被折边拉住；书脊旁有一道压痕
@@ -51,7 +52,7 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
     root.add(board(notes, (x, y) => gap + T / 2 + swell(x, y))); flap = new THREE.Group(); const b = board(front, level, 0, words); b.position.x = h; flap.add(b); flap.position.set(-h, 0, gap + T * 1.5 + 0.02); root.add(flap);
   } else root.add(board(front, face, die));
   const lid: THREE.Object3D = flap ? flap.children[0] : root, over: Lift = flap ? level : (x, y) => gap + T / 2 + swell(x, y);
-  if (p.packaging !== 'paper' && p.look.style !== 'black') {
+  if (!raw && p.look.style !== 'black') {
     // 封面上的胶色贴纸；比 7 寸小的封套，贴纸跟着小
     const q = Math.min(1, w / 1.87), at = h - 0.36 * q;
     lid.add(new THREE.Mesh(lay(new THREE.CircleGeometry(0.25 * q * q, 40), over, at, -at, 0.0022), paper({ map: sticker(p), roughness: 0.3 })));
@@ -62,7 +63,7 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
     const f = strip(over, -h + ow / 2 - 0.004, 1, paper({ map: canvasTex(obiCanvas(a, p, L / ow)), roughness: 0.7 })), b = strip((x, y) => gap + T / 2 + swell(-x, y), h - ow * 0.35 + 0.004, 0.7, blank), e = new THREE.Mesh(fold(L, 'left', (x, y) => -tail(-x, y) - 0.0035, (x, y) => face(x, y) + 0.0035 + (flap ? 0.02 + T : 0), T * 1.5 + 0.004), blank);
     e.position.x = -h + L / 2; b.rotation.y = Math.PI; for (const o of [f, b, e]) o.castShadow = o.receiveShadow = true; lid.add(f); root.add(b, e);
   }
-  root.userData = { w, flap, depth: depth + (flap ? 0.07 : 0.04) }; return root;
+  root.userData = { w, die, flap, depth: depth + (flap ? 0.07 : 0.04) }; return root;
 }
 
 /** 纸边这种极窄的面，正好和视线平行时深度算不准，会隔着封面透出一条细线：越斜的面越往后推 */
