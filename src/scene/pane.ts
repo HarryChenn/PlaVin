@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+
+/**
+ * Discogs 的图不让跨站读像素，贴不进 3D。画面上该是封面的那一块挖空，图垫在画布后面，照同样的透视摆好，从洞里露出来。
+ * 洞的不透明度是那一处的明暗：影子、灯光照样落在封面上。
+ */
+export interface Hole { /** 这一面的网格；位置、朝向、大小都照它 */ mesh: THREE.Mesh; /** 网格有好几种材质时，是第几种 */ part?: number; /** 边长，和这一面在网格自己坐标里的中心、前后 */ w: number; at?: THREE.Matrix4; url: string; /** 越大越靠前 */ level?: number; /** 挖空以后用的材质 */ skin: () => THREE.Material; /** 照在上面的光是什么颜色，最亮的一路是 1 */ tone?: () => [number, number, number] }
+/** 封套的一面 */
+export type Side = Omit<Hole, 'url'>;
+interface Pane extends Hole { box: HTMLElement; wash: HTMLElement; img: HTMLImageElement; ok: boolean; was: THREE.Material; own?: THREE.Material }
+/** 图比洞大出这一圈，边上不露缝 */
+const N = 600, OVER = 1.012;
+
+/** 把材质改成洞：不画颜色，只留明暗。gloss：上面还有一层反光 */
+export function pierce<T extends THREE.Material>(m: T, gloss = false): T {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.blending = THREE.NoBlending;
+  m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `
+    { vec3 lit = gl_FragColor.rgb, shine = vec3(0.);
+    ${gloss ? `vec3 sp = totalSpecular;
+    #ifdef USE_CLEARCOAT
+      sp += (clearcoatSpecularDirect + clearcoatSpecularIndirect) * material.clearcoat;
+    #endif
+    shine = linearToOutputTexel(vec4(toneMapping(sp), 1.)).rgb * .5; lit = linearToOutputTexel(vec4(toneMapping(totalDiffuse), 1.)).rgb;` : ''}
+    float k = max(lit.r, max(lit.g, lit.b)), g = dot(shine, vec3(.2126, .7152, .0722)); gl_FragColor = vec4(shine, 1. - clamp(k * (1. - g), 0., 1.)); }`); };
+  m.customProgramCacheKey = () => key + 'hole' + gloss; return m;
+}
+
+const worn = (h: Hole) => (Array.isArray(h.mesh.material) ? h.mesh.material[h.part ?? 0] : h.mesh.material) as THREE.Material, wear = (h: Hole, m: THREE.Material) => { if (Array.isArray(h.mesh.material)) h.mesh.material = h.mesh.material.map((x, i) => i === (h.part ?? 0) ? m : x); else h.mesh.material = m; };
+
+export class Panes {
+  readonly el = document.createElement('div'); private all = new Map<string, Pane>(); private m = new THREE.Matrix4(); private v = new THREE.Matrix4();
+  constructor(/** 图到了，这一面换了材质，要重画 */ private worn: (o: THREE.Object3D) => void) { this.el.className = 'under'; this.el.setAttribute('aria-hidden', 'true'); }
+  /** 换上一张，不给就是拿掉。图没到之前照旧是原来的材质 */
+  set(key: string, h?: Hole) {
+    const old = this.all.get(key); if (old) { if (h && old.mesh === h.mesh && old.url === h.url) return; this.all.delete(key); if (old.own) { if (worn(old) === old.own) wear(old, old.was); old.own.dispose(); if (h) old.was.dispose(); } } if (!h) { old?.box.remove(); return; }
+    // 图上面盖一层灯光的颜色，正片叠底
+    const same = old?.url === h.url, make = <K extends 'div' | 'i' | 'img'>(k: K) => document.createElement(k), box = same ? old.box : make('div'), img = same ? old.img : make('img'), wash = same ? old.wash : make('i'), p: Pane = { ...h, box, img, wash, ok: false, was: worn(h) }; if (old && !same) old.box.remove(); this.all.set(key, p); box.style.zIndex = String(h.level ?? 0);
+    const on = () => { if (this.all.get(key) !== p || p.ok) return; p.ok = true; p.own = p.skin(); wear(p, p.own); this.worn(p.mesh); }; img.onload = on; if (!same) { img.alt = ''; img.draggable = false; box.style.display = 'none'; img.src = h.url; box.append(img, wash); this.el.append(box); } else if (img.complete && img.naturalWidth) on();
+  }
+  /** 只留这些 */
+  keep(prefix: string, keys: Set<string>) { for (const k of [...this.all.keys()]) if (k.startsWith(prefix) && !keys.has(k)) this.set(k); }
+  has(key: string) { return !!this.all.get(key)?.ok; }
+  /** 每画一帧就跟着摆一次；blur：离镜头这么远的东西虚化多少像素 */
+  follow(cam: THREE.PerspectiveCamera, w: number, h: number, blur: (far: number) => number) {
+    if (!this.all.size) return; this.v.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    for (const p of this.all.values()) {
+      if (!p.ok) continue; this.m.copy(p.mesh.matrixWorld); if (p.at) this.m.multiply(p.at); const n = this.m.elements;
+      // 背对着镜头，或者不在场景里
+      const back = (cam.position.x - n[12]) * n[8] + (cam.position.y - n[13]) * n[9] + (cam.position.z - n[14]) * n[10] <= 0; let seen = !back; for (let o: THREE.Object3D | null = p.mesh; o && seen; o = o.parent) seen = o.visible; p.box.style.display = seen ? '' : 'none'; if (!seen) continue;
+      const e = this.m.premultiply(this.v).elements, s = p.w * OVER / N, o = p.w * OVER / 2, col = (i: number) => [e[i], e[i + 1], e[i + 3]], X = col(0), Y = col(4), O = col(12), at = (a: number[]) => [(a[0] + a[2]) * w / 2, (a[2] - a[1]) * h / 2, a[2]];
+      const hue = p.tone ? `rgb(${p.tone().map(v => Math.round(v * 255)).join(',')})` : ''; if (hue !== p.wash.style.backgroundColor.replace(/ /g, '')) p.wash.style.backgroundColor = hue;
+      const x = at(X.map(v => v * s)), y = at(Y.map(v => -v * s)), t = at(O.map((v, i) => v - X[i] * o + Y[i] * o)), f = (v: number) => v.toPrecision(9);
+      p.box.style.transform = `matrix3d(${f(x[0])},${f(x[1])},0,${f(x[2])},${f(y[0])},${f(y[1])},0,${f(y[2])},0,0,1,0,${f(t[0])},${f(t[1])},0,${f(t[2])})`; const soft = blur(t[2]); p.box.style.filter = soft > 0.5 ? `blur(${soft.toFixed(1)}px)` : '';
+    }
+  }
+  dispose() { for (const k of [...this.all.keys()]) this.set(k); this.el.remove(); }
+}

@@ -21,13 +21,15 @@ export class Focus {
       gl_FragColor = vec4(sum / n, min(1., near / 20.));
     }`);
   private mix = this.pass(`uniform sampler2D shot, depth, soft; uniform float h; ${COC}
-    void main() { vec4 s = texture2D(soft, u); gl_FragColor = vec4(mix(texture2D(shot, u).rgb, s.rgb, max(s.a, smoothstep(.6, 2.2, coc(texture2D(depth, u).r) * h))), 1.); }`);
+    void main() { vec4 s = texture2D(soft, u); gl_FragColor = vec4(mix(texture2D(shot, u).rgb, s.rgb, max(s.a, smoothstep(.6, 2.2, coc(texture2D(depth, u).r) * h))), /* 挖空的封面照旧透着 */ texture2D(shot, u).a); }`);
   private pass(fragment: string) { return new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec2 u;' + fragment, uniforms: this.u, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false }); }
   constructor() { this.flat.add(this.quad); this.quad.frustumCulled = false; }
 
+  /** 离镜头 far 远的东西虚化多少（占画面高度的比例）；没在虚化是 0 */
+  haze = (far: number) => this.on ? Math.min(this.u.open.value * Math.abs(1 - this.u.focus.value / far) / this.u.focus.value, MAX) : 0; private on = false;
   /** 主画面画完后调用。tip 是对焦的位置（针尖） */
   apply(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, tip: THREE.Vector3) {
-    const d = -this.at.copy(tip).applyMatrix4(cam.matrixWorldInverse).z, k = 1 - THREE.MathUtils.smoothstep(this.at.length(), 2.4, 3.4); if (k <= 0 || d <= 0) return;
+    const d = -this.at.copy(tip).applyMatrix4(cam.matrixWorldInverse).z, k = 1 - THREE.MathUtils.smoothstep(this.at.length(), 2.4, 3.4); this.on = k > 0 && d > 0; if (!this.on) return;
     const { x: w, y: h } = r.getDrawingBufferSize(new THREE.Vector2()), hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
     if (this.shot?.image.width !== w || this.shot.image.height !== h) { this.shot?.dispose(); this.shot = new THREE.FramebufferTexture(w, h); this.shot.minFilter = this.shot.magFilter = THREE.LinearFilter; this.u.shot.value = this.shot; this.depth.setSize(hw, hh); this.soft.setSize(hw, hh); }
     Object.assign(this.u.focus, { value: d }); this.u.open.value = APERTURE * k / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)); this.u.asp.value = w / h; this.u.h.value = h;

@@ -9,6 +9,7 @@ import { fold, lay, type Lift, lip, panel, rimOf } from './card';
 import { rng } from '../rng';
 import { bagsOf, LEAF } from './ritual';
 import { buildBox, sticker } from './box';
+import { pierce, type Side } from './pane';
 import { bagSize, drawHouse } from './house';
 import { canvas, drawBack, drawCover, drawGate, FONT, lum, paletteOf, trim } from './art';
 
@@ -37,8 +38,8 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
   const level: Lift = (x, y) => 0.004 * Math.sin((x / w + 0.5) * Math.PI) * Math.sin((y / w + 0.5) * Math.PI);
   /** 一片卡纸，外面朝 +z */
   const board = (outside: THREE.Texture, z: Lift, hole = 0, inside?: THREE.Texture) => {
-    const g = new THREE.Group(), m = skin(outside), put = (geo: THREE.BufferGeometry, mat: THREE.Material) => { const o = new THREE.Mesh(geo, mat); o.castShadow = o.receiveShadow = true; g.add(o); };
-    put(panel(rim, w, z, { hole }), m); put(panel(rim, w, z, { hole, back: true, inset: T }), inside ? skin(inside) : bare); put(lip(rim, w, z, T), m); return g;
+    const g = new THREE.Group(), m = skin(outside), put = (geo: THREE.BufferGeometry, mat: THREE.Material) => { const o = new THREE.Mesh(geo, mat); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    g.userData.face = put(panel(rim, w, z, { hole }), m); put(panel(rim, w, z, { hole, back: true, inset: T }), inside ? skin(inside) : bare); put(lip(rim, w, z, T), m); return g;
   };
   const face: Lift = (x, y) => gap + T / 2 + belly(x, y), tail: Lift = (x, y) => gap + T / 2 + belly(-x, y);
   const depth = gap * 2 + T, spineHex = paletteOf(a)[0], spineTex = (() => { const H = Math.round(40 * depth / 0.052), [c, g] = canvas(1400, H); g.fillStyle = spineHex; g.fillRect(0, 0, 1400, H); g.fillStyle = lum(spineHex) < 0.5 ? '#f3efe4' : '#171717'; g.font = `700 ${Math.round(24 * Math.min(1.5, depth / 0.052))}px ${FONT}`; const room = 1220 - g.measureText(p.catno).width, who = trim(g, printedBy(a.artist), room * Math.max(0.45, 1 - g.measureText(`   ${printed(a.title)}`).width / room)) + '   '; g.fillText(who + trim(g, printed(a.title), room - g.measureText(who).width), 60, H / 2 + 9); g.textAlign = 'right'; g.fillText(p.catno, 1340, H / 2 + 9); return canvasTex(c); })();
@@ -47,11 +48,11 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
     const o = new THREE.Mesh(geo, mat); o.castShadow = o.receiveShadow = true; root.add(o);
   };
   const wrap = skin(front); seam('left', raw ? wrap : skin(spineTex)); seam('top', wrap); seam('bottom', wrap);
-  let flap: THREE.Group | null = null; const hind = board(rear, tail, die); hind.rotation.y = Math.PI; root.add(hind);
+  let flap: THREE.Group | null = null, lead: THREE.Group; const hind = board(rear, tail, die); hind.rotation.y = Math.PI; root.add(hind);
   if (p.packaging === 'gatefold') {
     const words = tex(g => drawGate(g, 1400, a, p, true, cover)), notes = tex(g => drawGate(g, 1400, a, p, false));
-    root.add(board(notes, (x, y) => gap + T / 2 + swell(x, y))); flap = new THREE.Group(); const b = board(front, level, 0, words); b.position.x = h; flap.add(b); flap.position.set(-h, 0, gap + T * 1.5 + 0.02); root.add(flap);
-  } else root.add(board(front, face, die));
+    root.add(board(notes, (x, y) => gap + T / 2 + swell(x, y))); flap = new THREE.Group(); const b = board(front, level, 0, words); lead = b; b.position.x = h; flap.add(b); flap.position.set(-h, 0, gap + T * 1.5 + 0.02); root.add(flap);
+  } else { lead = board(front, face, die); root.add(lead); }
   const lid: THREE.Object3D = flap ? flap.children[0] : root, over: Lift = flap ? level : (x, y) => gap + T / 2 + swell(x, y);
   if (!raw && p.look.style !== 'black') {
     // 封面上的胶色贴纸；比 7 寸小的封套，贴纸跟着小
@@ -64,7 +65,9 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
     const f = strip(over, -h + ow / 2 - 0.004, 1, paper({ map: canvasTex(obiCanvas(a, p, L / ow)), roughness: 0.7 })), b = strip((x, y) => gap + T / 2 + swell(-x, y), h - ow * 0.35 + 0.004, 0.7, blank), e = new THREE.Mesh(fold(L, 'left', (x, y) => -tail(-x, y) - 0.0035, (x, y) => face(x, y) + 0.0035 + (flap ? 0.02 + T : 0), T * 1.5 + 0.004), blank);
     e.position.x = -h + L / 2; b.rotation.y = Math.PI; for (const o of [f, b, e]) o.castShadow = o.receiveShadow = true; lid.add(f); root.add(b, e);
   }
-  root.userData = { w, die, flap, depth: depth + (flap ? 0.07 : 0.04) }; return root;
+  // 正面、背面各是哪一片：贴不进来的封面从这里挖空露出来
+  const bareSkin = () => pierce(new THREE.MeshPhysicalMaterial({ roughness: 0.55, bumpMap: fibre(), bumpScale: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.32, specularIntensity: 0.7 }), true), side = (g: THREE.Group, z: number): Side => ({ mesh: g.userData.face as THREE.Mesh, w, at: new THREE.Matrix4().makeTranslation(0, 0, z), skin: bareSkin });
+  root.userData = { w, die, flap, depth: depth + (flap ? 0.07 : 0.04), front: side(lead, flap ? 0.004 : gap + T / 2 + 0.011), rear: side(hind, gap + T / 2 + 0.011) }; return root;
 }
 
 /** 纸边这种极窄的面，正好和视线平行时深度算不准，会隔着封面透出一条细线：越斜的面越往后推 */

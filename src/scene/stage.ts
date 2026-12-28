@@ -9,7 +9,7 @@ import { buildInner, buildSleeve } from './sleeve';
 import { buildRecord, disposeTree, HALF } from './record';
 import { buildTurntable, type TurntableRig } from './turntable';
 import { L } from '../i18n';
-import { cover, frontOf, pic } from '../pics';
+import { aloof, cover, frontOf, opens, pic } from '../pics';
 import { bagged } from './house';
 import { Sharp } from './sharp';
 import { beat } from './beat';
@@ -23,6 +23,7 @@ import { INSIDE, loadRoom, roomSpots, shy, type Room } from './room';
 import { ROOMS, savedRoom, saveRoom, type RoomSpec } from './rooms';
 import { laid } from './models';
 import { Wall } from './wall';
+import { Panes, type Side } from './pane';
 import type { ShelfItem } from '../catalog/shelf';
 import { discOf } from '../catalog/discogs';
 import { daylight, hourGap, hourNow, wrapHour, type Light } from './day';
@@ -55,8 +56,8 @@ export class Stage {
   private drag: { id: string; x: number; y: number; T: number; yaw: number; pitch: number; moved: boolean; dp: number; gate: number; off: number; /** 抽的时候：从哪一步开始、已经抽出几成、往哪边抽 */ base: number; a0: number; dir: number; /** 抓起唱片时它已经偏了多少 */ sx: number; sy: number; /** 手指此刻在哪、抓的时候镜头在哪 */ px: number; py: number; cx: number } | null = null; private hitX = 0; private shift = new THREE.Vector2(); private tapDeck = false; private ray = new THREE.Raycaster(); private camGoal = { p: new THREE.Vector3(), t: new THREE.Vector3() }; private camInit = false;
 
   constructor(private el: HTMLElement) {
-    const r = this.r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = GRADE; r.toneMappingExposure = 1.22; el.appendChild(r.domElement);
+    const r = this.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = GRADE; r.toneMappingExposure = 1.22; el.append(this.panes.el, r.domElement);
     this.room(); r.localClippingEnabled = true; this.spec = turntable(this.place.deck); this.audio.volume = savedVolume(); this.rig = buildTurntable(this.spec); this.scene.add(this.rig.root); this.hifi = this.wire(buildHifi(this.place)); this.lay(this.rig); this.tune();
     this.staged = Promise.allSettled([this.ready, this.rig.ready, this.hifi.ready]).then(() => Promise.race([laid(), wait(6000)])).then(() => new Promise<void>(ok => { requestAnimationFrame(() => requestAnimationFrame(() => ok())); setTimeout(ok, 1500); })).then(() => { this.shownUp = true; if (!this.dead) this.emit(); });
     this.ctl = new OrbitControls(this.cam, r.domElement); this.ctl.enableDamping = true; this.ctl.enablePan = false; this.ctl.minDistance = 1.4; this.ctl.maxDistance = 21; this.ctl.maxPolarAngle = 1.5; this.ctl.enabled = false;
@@ -112,7 +113,9 @@ export class Stage {
   private now() { return this.place.night ? 21.5 : hourNow(); }
   private stain = new Stain(); private space?: Room;
   /** 墙上挂着的收藏。seek：存下来的封面地址打不开时去找一张 */
-  readonly wall = new Wall(x => this.seekCover?.(x) ?? Promise.resolve(undefined), () => { this.stir(); }); seekCover?: (x: ShelfItem) => Promise<string | undefined>; onWall?: (x: ShelfItem) => void;
+  /** 贴不进 3D 的封面垫在画布后面 */
+  private panes = new Panes(o => { this.stain.on(o); this.stir(); });
+  readonly wall = new Wall(x => this.seekCover?.(x) ?? Promise.resolve(undefined), () => { this.stir(); }, this.panes); seekCover?: (x: ShelfItem) => Promise<string | undefined>; onWall?: (x: ShelfItem) => void;
   /** 房间没下载完之前不开场；下载不了就只剩一块素桌面 */
   private ready = loadRoom(this.stain, this.place).then(m => { if (this.dead) return; this.space = m; this.wall.dress(m, this.place); this.cast = []; this.scene.add(m.root); this.mood(); this.reflect(true); }, e => { console.warn('房间没能加载', e); const t = new THREE.Mesh(new THREE.PlaneGeometry(44, 26), new THREE.MeshStandardMaterial({ color: '#cdb491', roughness: 0.6 })); t.rotation.x = -Math.PI / 2; t.position.z = WALL_Z + 13; t.receiveShadow = true; this.scene.add(t); });
   /** 房间、唱机、音箱、钟连同贴图都摆好，先画过一帧，才拉开幕布；贴图迟迟不来就不等了 */
@@ -139,10 +142,11 @@ export class Stage {
   /** spare：版本自己的封面贴不上时改用的图，比如没有图片转发的静态托管 */
   async load(a: Album, p: Pressing, spare?: Promise<string | undefined>) {
     const id = ++this.loadId, swap = !!this.record; this.stopAuto(); if (swap) this.held = this.heldGoal = 0; this.album = a; this.pressing = p; this.T = this.Tgoal = 0; this.flip = this.flipGoal = 0; this.shift.set(0, 0); this.gate = this.gateGoal = 0; this.yaw = this.yawGoal = 0; this.discIndex = this.side = 0; this.cont = this.wish = false; this.told = ''; this.deck.ended = false; this.deck.groove = null; this.deck.motor = false; this.deck.armR = REST_R; this.deck.cueUp = true; this.deck.job = null; this.camInit = false; const fit = this.fit();
-    const [art, rear] = await Promise.all([cover(frontOf(a, p), async () => a.plain ? spare : a.spareUrl ?? spare), cover(p.backUrl, async () => undefined, 0), this.staged, fit]); if (id !== this.loadId || this.dead) return; this.cover = art.now; let back = rear.now; this.photos = []; const shots = Promise.all(p.sides.map(s => pic(s.label))), put = (l: (HTMLImageElement | undefined)[]) => { this.photos = l; }, soon = await Promise.race([shots, wait(2500)]); if (id !== this.loadId || this.dead) return; if (Array.isArray(soon)) put(soon); else void shots.then(l => { if (id === this.loadId && !this.dead && l.some(Boolean)) { put(l); this.makeRecord(); } });
+    const own = frontOf(a, p), pane = aloof(own) ? own : undefined, tex = [own, ...a.plain ? [] : [a.coverUrl, a.spareUrl]].find(u => u && !aloof(u)), more = a.plain || tex === a.spareUrl || aloof(a.spareUrl) ? undefined : a.spareUrl;
+    const [art, rear] = await Promise.all([cover(tex, async () => more ?? spare, pane ? 400 : undefined), cover(p.backUrl, async () => undefined, 0), this.staged, fit, pane && Promise.race([opens(pane), wait(2500)])]); if (id !== this.loadId || this.dead) return; this.cover = art.now; let back = rear.now; this.photos = []; const shots = Promise.all(p.sides.map(s => pic(s.label))), put = (l: (HTMLImageElement | undefined)[]) => { this.photos = l; }, soon = await Promise.race([shots, wait(2500)]); if (id !== this.loadId || this.dead) return; if (Array.isArray(soon)) put(soon); else void shots.then(l => { if (id === this.loadId && !this.dead && l.some(Boolean)) { put(l); this.makeRecord(); } });
     const tint = () => { if (!this.cover || a.palette) return; const [, g] = canvas(48); g.drawImage(this.cover, 0, 0, 48, 48); try { a.palette = paletteFrom(g.getImageData(0, 0, 48, 48).data); } catch { /* 跨域图片读不了像素 */ } }; tint();
     await loadArtFont([a.title, a.artist, p.label, p.catno, p.country, p.look.text, ...p.sides.flatMap(s => s.tracks.map(t => t.title + (t.head ?? '')))].join('')); if (id !== this.loadId || this.dead) return;
-    const wrap = () => { if (this.sleeve) disposeTree(this.sleeve); this.sleeve = buildSleeve(a, p, this.cover, back, !!bagged(a, p, !!this.cover)); this.tag(this.sleeve, 'sleeve'); this.scene.add(this.sleeve); this.stain.on(this.sleeve); };
+    const wrap = () => { const was = this.sleeve, s = this.sleeve = buildSleeve(a, p, this.cover, back, !!bagged(a, p, !!this.cover || !!pane)), put = (k: 'front' | 'rear', url?: string) => { const side = s.userData[k] as Side | undefined; this.panes.set(k, side && aloof(url) ? { ...side, url: url!, level: 2, tone: () => this.space?.tone(0, 5) ?? [1, 1, 1] } : undefined); }; put('front', pane); put('rear', p.backUrl); if (was) disposeTree(was); this.tag(s, 'sleeve'); this.scene.add(s); this.stain.on(s); };
     for (const o of this.bags) disposeTree(o); wrap();
     // 封面还在路上：先用自动画的开场，到了再换上
     const swapIn = (x: typeof art.soon, put: (i: HTMLImageElement) => void) => void x?.then(i => { if (!i || id !== this.loadId || this.dead) return; put(i); wrap(); this.makeRecord(); this.stir(); }); swapIn(art.soon, i => { this.cover = i; tint(); }); swapIn(rear.soon, i => { back = i; });
@@ -502,8 +506,11 @@ export class Stage {
     if (this.dead) return; this.raf = requestAnimationFrame(this.frame); const calm = this.calmFor > 1.5 && !this.debug; if (calm && now - this.last < 80) return; const rest = calm && this.keen.quality < 1, dt = Math.min(0.5, (now - this.last) / 1000 || 0.016); this.last = now; if (!calm) this.adapt(dt * 1000); this.run(dt); this.idle(dt);
     // 画不动的机器平时画得粗，停下来就补一张清楚的，不再一直画（隔几秒看一眼有没有后到的东西）；一动又回到粗的
     if (rest && this.calmFor > 0) { if (this.frozen && now - this.frozen < 5000) return; if (!this.frozen) this.resize(1); this.frozen = now; } else if (this.frozen) { this.frozen = 0; this.resize(); }
-    this.hifi.update(this.audio.meter(), this.audio.volume, dt); this.reflect(); this.stain.follow(this.record, this.light, THREE.MathUtils.smoothstep(this.T, 1, 1.4)); this.shade(); this.r.render(this.scene, this.cam); if (this.lens) this.focus.apply(this.r, this.scene, this.cam, this.view === 'free' ? this.ctl.target : this.rig.stylus.getWorldPosition(this.tip)); this.onFrame?.();
+    this.hifi.update(this.audio.meter(), this.audio.volume, dt); this.reflect(); this.stain.follow(this.record, this.light, THREE.MathUtils.smoothstep(this.T, 1, 1.4)); this.paint(); this.onFrame?.();
   };
+  private paint() {
+    this.shade(); this.r.render(this.scene, this.cam); if (this.lens) this.focus.apply(this.r, this.scene, this.cam, this.view === 'free' ? this.ctl.target : this.rig.stylus.getWorldPosition(this.tip)); const { x: w, y: h } = this.span; this.panes.follow(this.cam, w, h, d => this.lens ? this.focus.haze(d) * h * 0.6 : 0);
+  }
   /** 走过真实的一小段时间：以正在放的声音为准，唱针跟着它 */
   private run(dt: number) { this.audio.live = true; this.warp(dt); this.audio.live = false; this.audio.align(this.deck); }
   /** 切到别的标签页，浏览器就不再叫人画了：不画，唱机照走，一首首接着放。没东西在动就歇着 */
@@ -619,5 +626,5 @@ export class Stage {
   state(): StageState {
     const d = this.deck, aim = this.audio.ahead(d); /* 手里捏着唱针挪来挪去时先不动它 */ if (!d.held) this.screen = this.T >= 2.98 && !!this.audio.tube && (aim < 0 ? this.screen : this.audio.viaTube(this.songs[aim])); return { T: this.T, busy: this.T !== this.Tgoal || this.flip !== this.flipGoal, auto: this.auto, sideIndex: this.side, disc: this.discIndex, gate: this.gateGoal > 0.5, gatefold: this.pressing?.packaging === 'gatefold', power: this.power, motor: d.motor, speed: d.speed, /* 朝上的这一面要的转速 */ want: this.plate?.rpm ?? 33, rpm: d.rpm, cueUp: d.cueUp, down: d.down, atRest: d.atRest, moving: !!d.job || d.held, overDisc: d.overDisc, spot: d.spot, plays: (d.groove?.bands ?? []).map(b => b.play), view: this.view, message: this.message, held: d.held, dark: this.darkGoal > 0, glow: this.pressing?.look.style === 'glow', table: this.spec, room: this.newPlace ?? this.place, arranging: !!this.newPlace, volume: this.audio.volume, hour: this.hourGoal, tube: !!this.audio.tube, screen: this.screen, waiting: this.audio.waiting, hush: this.hush, offer: this.choice(), clip: this.audio.heard(d), aim, more: !d.atRest && (this.after(aim) >= 0 || this.onward >= 0), staged: this.shownUp, buffering: this.audio.buffering, fetching: this.changing };
   }
-  dispose() { this.dead = true; this.stopAuto(); cancelAnimationFrame(this.raf); this.back?.(); document.removeEventListener('visibilitychange', this.hide); this.ro.disconnect(); removeEventListener('keydown', this.stir); removeEventListener('pointerup', this.onUp); removeEventListener('pointercancel', this.onUp); this.audio.dispose(); this.ctl.dispose(); this.focus.dispose(); this.envRT?.dispose(); this.pm?.dispose(); this.wall.dispose(); disposeTree(this.env); disposeTree(this.scene); this.r.dispose(); this.r.domElement.remove(); }
+  dispose() { this.dead = true; this.stopAuto(); cancelAnimationFrame(this.raf); this.back?.(); document.removeEventListener('visibilitychange', this.hide); this.ro.disconnect(); removeEventListener('keydown', this.stir); removeEventListener('pointerup', this.onUp); removeEventListener('pointercancel', this.onUp); this.audio.dispose(); this.ctl.dispose(); this.focus.dispose(); this.envRT?.dispose(); this.pm?.dispose(); this.wall.dispose(); this.panes.dispose(); disposeTree(this.env); disposeTree(this.scene); this.r.dispose(); this.r.domElement.remove(); }
 }

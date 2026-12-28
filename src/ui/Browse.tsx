@@ -1,7 +1,7 @@
 import { artistOf, songOf, titleOf } from '../catalog/named';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { searchOnline, spareCovers } from '../catalog';
-import { addCovers, discogsQuery, type Entry, fold, GENRES, isBy, keep, loadAll, loadMore, state, useAll } from '../catalog/all';
+import { discogsQuery, type Entry, fold, freshen, GENRES, isBy, keep, loadAll, loadMore, state, useAll } from '../catalog/all';
 import { loadCovers } from '../catalog/apple';
 import { type Coded, deepBy, deepMeta, findCodes, findDeep, findLabel, findStyle, type Label, stylesIn, type Song } from '../catalog/deep';
 import { discogsToken, listCovers } from '../catalog/discogs';
@@ -87,7 +87,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
   // 搜完以后，排在前面还没有封面的再去补一次
   useEffect(() => { if (!fin || fin !== text || tok) return; void spareCovers(list.slice(0, 24)).then(ok => { if (ok) setMore(l => [...l]); }, () => {}); }, [fin]);
   // 连了 Discogs 时，翻到哪里就把那一段的备用封面取来
-  useEffect(() => { if (!tok || text || typeof tab !== 'number' || !all.done) return; for (let p = 1; p <= Math.ceil(n / 100); p++) for (const c of discogsQuery(tab)) { const k = `${c}/${p}`; if (asked.has(k)) continue; asked.add(k); listCovers(c, p).then(addCovers, () => asked.delete(k)); } }, [tok, text, tab, all.done, n]);
+  useEffect(() => { if (!tok || text || typeof tab !== 'number' && tab !== 'all' || !all.done) return; for (let p = 1; p <= Math.ceil(n / 100); p++) for (const c of discogsQuery(tab)) { const k = `${c}/${p}`; if (asked.has(k)) continue; asked.add(k); listCovers(c, p).then(freshen, () => asked.delete(k)); } }, [tok, text, tab, all.done, n]);
   useEffect(() => { const el = end.current; if (!el || n >= list.length) return; const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) setN(k => k + STEP); }, { rootMargin: '1400px' }); o.observe(el); return () => o.disconnect(); }, [list, n]);
   // 从眼下这一类里抽；名单按收藏人数排，越靠前越容易抽到
   const lucky = () => { const a = list[Math.floor(list.length * Math.random() ** (list.length > 500 ? 2.2 : 1))]; leave(); location.hash = `#/album/${a.source}/${encodeURIComponent(a.id)}`; };
@@ -105,7 +105,7 @@ export function Browse({ who = '', at }: { who?: string; /** 地址切开的各�
     {text && maker.of === text && maker.l && <p className="note guess">{L('厂牌', 'Label')}<a className="text" href={`#/label/${encodeURIComponent(maker.l.name)}`} onClick={leave}>{maker.l.name} · {L(`${maker.l.total.toLocaleString('zh-CN')} 张`, `${maker.l.total.toLocaleString('en')} records`)}</a></p>}
     {!guess && fix?.also && fix.of === text && <p className="note guess">{L('也列出了', 'Also showing')}<button className="text" onClick={() => setQ(fix.to)}>{fix.to}</button></p>}
     {guess && fix && <p className="note guess">{fix.han ? L('下面是', 'Showing') : L(`没有“${text}”，下面是`, `Nothing for “${text}”. Showing`)}<button className="text" onClick={() => setQ(fix.to)}>{fix.to}</button></p>}
-    <ul className="crate" onClick={leave}>{list.slice(0, n).map(a => <li key={a.source + a.id}><a href={`#/album/${a.source}/${encodeURIComponent(a.id)}${no.has(a.id) ? `/${encodeURIComponent(no.get(a.id)!.p.id)}` : ''}`}><Sleeve seek={tok ? undefined : 'slow'} a={a} p={no.get(a.id)?.p ?? a.pressings.find(p => p.id === a.star) ?? a.pressings.find(p => p.look.style !== 'black') ?? a.pressings[0]} /><strong>{titleOf(a)}</strong><span>{artistOf(a.artist)}{no.has(a.id) ? ` · ${no.get(a.id)!.no}` : a.kind && ` · ${a.kind === 's' ? L('单曲', 'Single') : 'EP'}`}</span></a></li>)}</ul>
+    <ul className="crate" onClick={leave}>{list.slice(0, n).map(a => <li key={a.source + a.id}><a href={`#/album/${a.source}/${encodeURIComponent(a.id)}${no.has(a.id) ? `/${encodeURIComponent(no.get(a.id)!.p.id)}` : ''}`}><Sleeve seek="slow" a={a} p={no.get(a.id)?.p ?? a.pressings.find(p => p.id === a.star) ?? a.pressings.find(p => p.look.style !== 'black') ?? a.pressings[0]} /><strong>{titleOf(a)}</strong><span>{artistOf(a.artist)}{no.has(a.id) ? ` · ${no.get(a.id)!.no}` : a.kind && ` · ${a.kind === 's' ? L('单曲', 'Single') : 'EP'}`}</span></a></li>)}</ul>
     <div ref={end} />
     {aged && lost && <p className="note bad" role="alert">{L('名单没有取到。', 'The list did not load.')}<button className="text" onClick={fetchOld}>{L('再试一次', 'Try again')}</button></p>}
     {all.bad && tab !== 'picks' && !aged && <p className="note bad" role="alert">{L('目录没有取到。', 'The catalog did not load.')}<button className="text" onClick={() => all.part ? loadMore() : void loadAll(deepMeta())}>{L('再试一次', 'Try again')}</button></p>}
