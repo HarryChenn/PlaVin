@@ -1,4 +1,4 @@
-# 黑胶模拟器
+# PlaVin（黑胶模拟器）
 - 进度与规划：`docs/ROADMAP.md`（先读它，做完一项就更新）。
 - 分支（用户 2026-12-28 要求）：`main` 就是线上的版本，合并进去就自动发布；改动都在功能分支上做（`feat/…`、`fix/…`，从 `main` 开出来），本机单测、构建、冒烟都过、推上去 Actions 也绿了，再 `git merge --no-ff` 到 `main` 推送，然后删掉功能分支。不直接在 `main` 上改。`data` 分支只放数据包。
 - `npm run dev` 开发；`npm test` 单元测试；`npm run build` 类型检查+构建；`npm run smoke` 浏览器冒烟（先 build，三十段，最多四段并行，截图写到 `$SMOKE_OUT`）；改了唱机或房间的造型要重跑 `node tests/thumbs.mjs`。

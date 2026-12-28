@@ -1,4 +1,4 @@
-# Vinyl Player Simulator
+# PlaVin
 
 [中文](README.md) · English
 

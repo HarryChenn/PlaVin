@@ -1,4 +1,4 @@
-# 黑胶模拟器
+# PlaVin
 
 中文 · [English](README.en.md)
 
