@@ -1,10 +1,11 @@
 // 构建前确认 public/find 在：整份名单、版本、曲目和曲名索引太大，不进代码分支，打成包（切成几段，按顺序接起来）放在 tools/find.json 的 urls 写的地方，取来解开。
-// 包由 tools/dump（提取）、tools/pack-find.mjs（切片）、tools/pack-songs.mjs（曲名）、tools/pack-codes.mjs（编号）、tools/pack-labels.mjs（厂牌）、tools/pack-styles.mjs（风格）和 tools/pack-videos.mjs（整首视频的补丁）做出来；换新的时候改 find.json。解开哪一包，就在那个文件夹里留下它的校验码，一样就不用再取。
-import { spawn } from 'node:child_process';
+// 包由 tools/dump（提取）、tools/pack-find.mjs（切片）、tools/pack-songs.mjs（曲名）、tools/pack-codes.mjs（编号）、tools/pack-labels.mjs（厂牌）、tools/pack-styles.mjs（风格）、tools/pack-bars.mjs（条码）和 tools/pack-videos.mjs（整首视频的补丁）做出来；换新的时候改 find.json。解开哪一包，就在那个文件夹里留下它的校验码，一样就不用再取。
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { gunzip, gzip } from 'node:zlib';
@@ -28,5 +29,12 @@ for (const [i, { into, urls, sha256, videos }] of packs.entries()) {
   if (code || h.digest('hex') !== sha256) { rmSync(tmp, { recursive: true, force: true }); throw new Error(`${into} 不完整，校验没通过`); }
   if (videos) { rmSync(mark, { force: true }); await patch(tmp, `${into}/a`); rmSync(tmp, { recursive: true, force: true }); } else { rmSync(into, { recursive: true, force: true }); renameSync(tmp, into); fresh.add(into); } writeFileSync(mark, sha256); console.log(`${into}：取来 ${(n / 1e6).toFixed(0)} MB，${((Date.now() - t) / 1000).toFixed(0)} 秒`);
 }
+squeeze(packs.map(p => p.sha256).join('\n'));
+}
+/** 全部重压一遍，压过的不再压。用 Python 的 deflate 包（libdeflate），装在临时环境里；装不上、又大得放不下的，不如停在这里：网站留着上一版 */
+function squeeze(all) {
+  const mark = 'public/find/squeezed.txt', t = Date.now(); if (existsSync(mark) && readFileSync(mark, 'utf8') === all) return; const env = mkdtempSync(`${tmpdir()}/squeeze-`), run = (c, ...a) => spawnSync(c, a, { stdio: 'inherit' }).status === 0;
+  const ok = run('python3', '-m', 'venv', env) && run(`${env}/bin/pip`, 'install', '-q', '--disable-pip-version-check', 'deflate==0.9.0') && run(`${env}/bin/python`, 'tools/squeeze.py', 'public/find'); rmSync(env, { recursive: true, force: true });
+  if (ok) { writeFileSync(mark, all); console.log(`重压用了 ${((Date.now() - t) / 1000).toFixed(0)} 秒`); } else { const size = readdirSync('public/find', { recursive: true, withFileTypes: true }).reduce((n, f) => n + (f.isFile() ? statSync(`${f.parentPath}/${f.name}`).size : 0), 0); if (size > 970e6) throw new Error(`没能重压，数据有 ${(size / 1e6).toFixed(0)} MB，网站会超过 1 GB`); console.warn('没能重压'); }
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();

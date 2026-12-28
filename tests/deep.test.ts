@@ -1,7 +1,8 @@
 // @ts-nocheck 用到 Node 的文件接口，工程里没有装它的类型
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { deepBy, deepRow, findDeep, findSongs, findStyle, labelRows, styleRows, stylesIn, stylesOf } from '../src/catalog/deep';
 import { binOf, Bytes, formsOf, idOf, keyOf, kindFirst, put, wordsOf } from '../src/catalog/words';
@@ -16,8 +17,12 @@ const ROWS = [
 ];
 // 曲名索引：编号是收它的那张唱片
 const SONGS = [[101, 'Feather', 'Nujabes', 0, 0, '', '', 9000, ''], [106, 'Svefn-g-englar', 'Sigur Rós', 0, 0, '', '', 30000, ''], [107, 'Candy', 'Naoko Gushima', 0, 0, '', '', 900, '77'], [105, 'The Feather Song', 'The The', 0, 0, '', '', 9000, ''], [103, '黒船', 'Sadistic Mika Band', 0, 0, '', '', 3000, ''], [104, 'Nujabes', '別人', 0, 0, '', '', 12, ''], [107, '夜曲', '中島みゆき', 0, 0, '', '', 900, ''], [104, '夜曲', '周杰倫', 0, 0, '', '', 12, ''], [106, '小夜曲', 'さだまさし', 0, 0, '', '', 30000, ''], [104, 'A Very Long Title That Has Feather Somewhere', '別人', 0, 0, '', '', 12, '']];
+// 三张专辑五个版本，列的写法见 tools/dump/pack.go
+const CUTS = [['101', '106', '105'], ['3', '1', '1'], ['1', '1', '1'], ['9001', '9002', '9003', '9101', '9201'], ['2005', '2010', '2020', '1999', '1983'], ['JP', 'JP', 'US', 'IS', 'UK'], Array(5).fill('X'), Array(5).fill('Y 1'), Array(5).fill('1||LP'), Array(5).fill('0'), Array(5).fill(''), ['1', '1', '1'], ['A', 'A', 'A'], ['Feather', 'Intro', 'Heartland'], ['', '', ''], ['', '', '']];
+const dir = mkdtempSync(join(tmpdir(), 'find-'));
 beforeAll(() => {
-  const dir = mkdtempSync(join(tmpdir(), 'find-')); pack(ROWS, dir, JSON.parse(readFileSync('src/catalog/t2s.json', 'utf8')), 10, {}, new Map([['77', ['Naoko Gushima', '具島直子']]]));
+  mkdirSync(join(dir, 'a')); writeFileSync(join(dir, 'a/0.z'), gzipSync(CUTS.map(c => c.join('\n')).join('\x02')));
+  pack(ROWS, dir, JSON.parse(readFileSync('src/catalog/t2s.json', 'utf8')), 10, { albums: 1 }, new Map([['77', ['Naoko Gushima', '具島直子']]]));
   pack(SONGS, join(dir, 's'), JSON.parse(readFileSync('src/catalog/t2s.json', 'utf8')), 0, {}, new Map([['77', ['Naoko Gushima', '具島直子']]]));
   styles(dir, ['101\tJazzy Hip-Hop|Instrumental', '102\tJazzy Hip-Hop', 'r555\tJazzy Hip-Hop', '106\tPost Rock|Bossanova|Bossa Nova', '105\tPost-Punk', '9999999\tPost Rock', ...ROWS.slice(11).map(r => `${r[0]}\tPost Rock`)].join('\n'), 1);
   vi.stubGlobal('fetch', async (u: string) => { const f = join(dir, u.replace(/^find\//, '')); return existsSync(f) ? new Response(readFileSync(f)) : new Response('', { status: 404 }); });
@@ -63,6 +68,12 @@ describe('按曲名搜', () => {
     expect(l('ECM 1064/65 ST')).toBe('ecm106465st ecm1064'); expect(l('LO-1201, LO-1202')).toBe('lo1201 lo1202'); expect(l('EAR 104A / 105')).toBe('ear104a ear104'); expect(l('none')).toBe('');
     // 没有数字的长串不能卡住
     const t = performance.now(); codesOf('unofficialreleasewithoutanynumberwhatsoever'.repeat(4)); expect(performance.now() - t).toBeLessThan(50); const [f, m] = slotOf('shvl804'); expect([f, m]).toEqual([Math.floor(f), Math.floor(m)]); expect(f < 4096 && m < 16384).toBe(true);
+  });
+  it('封底的条码：直接到那一版；几版共用一个条码的给最早的，几张专辑共用的热门的在前', async () => {
+    const { bars } = await import('../tools/pack-bars.mjs');
+    await bars(dir, [['101', '9003', '0074643893510'], ['101', '9002', '0074643893510'], ['106', '9101', '5099902987613'], ['105', '9201', '5099902987613'], ['101', '9001', '5099902987613'], ['999999', '1', '0888837168618']]);
+    const { findBars } = await import('../src/catalog/deep'), f = async (c: string) => (await findBars(c)).map(x => `${x.e.a.title} ${x.p.id} ${x.p.sides[0].tracks[0].title}`);
+    expect(await f('0074643893510')).toEqual(['Modal Soul 9002 Feather']); expect(await f('5099902987613')).toEqual(['Ágætis Byrjun 9101 Intro', 'Modal Soul 9001 Feather', 'The The 9201 Heartland']); expect(await f('0888837168618')).toEqual([]); expect(await f('0075678263613')).toEqual([]);
   });
   it('全用汉字打的：歌名一字不差的在前，其中华语唱片又在前', async () => expect((await find('夜曲')).map(x => x.split(' / ')[1])).toEqual(['周杰倫', '中島みゆき', 'さだまさし']));
   it('搜的就是艺人时不列歌', async () => { expect(await find('nujabes')).toEqual([]); expect(await find('sigur ros')).toEqual([]); });

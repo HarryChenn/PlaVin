@@ -1,7 +1,6 @@
 import { type Entry, find, fold, isBy, keep, loadAll, state } from './all';
 import { type Coded, deepMeta, findCodes, findDeep, findSongs, type Song } from './deep';
 import { barcodeOf, findBarcode } from './barcode';
-import { discogsToken } from './discogs';
 import { matchPick, searchOnline } from './index';
 import { joined, sounded, spelled, warm } from './near';
 import { nicked, spelt } from './nick';
@@ -44,7 +43,7 @@ export function merge(text: string, { pk, all, deep, more, old, fix, nos = [] }:
 }
 
 /** 条码没找到时怎么说；打的不是条码就是空的 */
-export const noBarcode = (text: string) => { const b = barcodeOf(text); return !b ? '' : b.ok ? discogsToken.get() ? L('没有找到这个条码。试试书脊上的编号，或者搜艺人和专辑名。', 'No record found for this barcode. Try the catalog number on the spine, or search by artist and title.') : L('没有找到这个条码。试试书脊上的编号；连接 Discogs 后，能查到的条码更多。', 'No record found for this barcode. Try the catalog number on the spine. Connecting Discogs covers more barcodes.') : L('条码的最后一位对不上，可能打错了一位。', 'The last digit does not match, so one digit may be wrong.'); };
+export const noBarcode = (text: string) => { const b = barcodeOf(text); return !b ? '' : b.ok ? L('没有找到这个条码。试试书脊上的编号，或者搜艺人和专辑名。', 'No record found for this barcode. Try the catalog number on the spine, or search by artist and title.') : L('条码的最后一位对不上，可能打错了一位。', 'The last digit does not match, so one digit may be wrong.'); };
 /** 先把搜索要用的名单取好，打字时就不用等 */
 export const ready = () => { if (getLang() === 'zh') warm(); void picks(); void loadAll(deepMeta()).catch(() => {}); };
 export interface Found { of: string; list: Album[]; songs: Song[]; fix?: Fix; guess: boolean; nos: Coded[]; /** 都找过了 */ done: boolean; /** 网上的数据库没问到 */ err?: unknown }

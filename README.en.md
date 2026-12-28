@@ -35,7 +35,7 @@ The keyboard works too:
 
 ## What's in it
 
-**Records.** You can search 4.39 million albums released on vinyl, in 8.6 million pressings, from the [monthly Discogs data release](https://data.discogs.com/). Search by artist, album, song title, label, style (City Pop, Shoegaze) or the catalog number on the sleeve (SHVL 804). Chinese artists can also be found by pinyin. Type the barcode from the back cover to go straight to the pressing you own, or on a phone tap the icon next to the search box and scan it with the camera; the picture never leaves the device (barcodes are looked up on MusicBrainz, so some are missing; connecting Discogs covers more).
+**Records.** You can search 4.39 million albums released on vinyl, in 8.6 million pressings, from the [monthly Discogs data release](https://data.discogs.com/). Search by artist, album, song title, label, style (City Pop, Shoegaze) or the catalog number on the sleeve (SHVL 804). Chinese artists can also be found by pinyin. Type the barcode from the back cover to go straight to the pressing you own, or on a phone tap the icon next to the search box and scan it with the camera; the picture never leaves the device (1.03 million pressings have a barcode on file).
 
 **Pressings.** Each album lists its pressings with year, country, label, catalog number, size, speed, color and sleeve. Colored, clear, marbled, splattered, picture, shaped and holographic discs are drawn from those notes. Where the data says nothing, the page tells you instead of guessing.
 

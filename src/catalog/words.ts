@@ -41,7 +41,10 @@ export const codeOf = (s: string) => { const c = s.normalize('NFKC').toLowerCase
 /** 一个版本的编号能怎么打：几个并写的拆开；“ECM 1064/65 ST”打到 ECM 1064 也认。网页和 tools/pack-codes.mjs 用同一份，改了要重新打包 */
 export const codesOf = (raw: string) => { const out = new Set<string>(); for (const x of raw.split(/,\s+|;\s+|\s\/\s/)) { const c = codeOf(x), r = /^[a-z]+(?:[^\p{L}\p{N}]+[a-z]+)*[^\p{L}\p{N}]*\d{3,}/iu.exec(x.trim()); if (c) out.add(c); if (r) out.add(codeOf(r[0])); } out.delete(''); return out; };
 /** 编号放在哪个文件里、在文件里记哪个数。只记数不记字，会有少数碰巧撞上的，取到版本以后要核对 */
-export const SLOT = 4096; export function slotOf(c: string): [file: number, mark: number] { let h = 2166136261; for (let i = 0; i < c.length; i++) h = Math.imul(h ^ c.charCodeAt(i), 16777619); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = (h ^ h >>> 13) >>> 0; return [h >>> 20, h & 0x3fff]; }
+export const SLOT = 4096; const stir = (c: string) => { let h = 2166136261; for (let i = 0; i < c.length; i++) h = Math.imul(h ^ c.charCodeAt(i), 16777619); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); return (h ^ h >>> 13) >>> 0; };
+export const slotOf = (c: string): [file: number, mark: number] => { const h = stir(c); return [h >>> 20, h & 0x3fff]; };
+/** 13 位条码在哪个文件、记号是什么。切片里没存条码，取到了没法再核对，所以记号长一些，认错的机会约两千分之一 */
+export const barAt = (code: string): [file: number, mark: number] => { const h = stir(code); return [h >>> 20, h & 0xfffff]; };
 export interface Span { word: string; from: number; to: number }
 /** 把年份、年代从要找的名字里分出来：“beatles 1969”“jazz 80s”“80年代” */
 export function split(q: string): { name: string; years: Span[] } {

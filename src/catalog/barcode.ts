@@ -1,5 +1,5 @@
 import { adopt, type Entry, fold, keep, state } from './all';
-import { type Coded, deepAlbum, deepRow, findCodes, findDeep } from './deep';
+import { type Coded, deepAlbum, deepRow, findBars, findCodes, findDeep } from './deep';
 import { discogsToken, fromDump, listBarcode, searchDiscogs } from './discogs';
 import { listed } from './musicbrainz';
 import { picks } from './picks';
@@ -16,9 +16,9 @@ export function barcodeOf(q: string): { code: string; ok: boolean } | undefined 
 }
 export interface Scanned { /** 对到了哪一版 */ l: Coded[]; /** 只知道是哪张专辑 */ more: Album[] }
 const kept = new Map<string, Promise<Scanned>>();
-/** 整份 Discogs 数据里没存条码：连了 Discogs 就直接问它；没连就问 MusicBrainz 是哪张、什么编号，再拿编号到自己的数据里对出是哪一版 */
+/** 先查自己的索引，不用登录。没有的：连了 Discogs 就问它（可能是这期数据以后才登记的），没连就问 MusicBrainz 是哪张、什么编号，再拿编号到自己的数据里对出是哪一版 */
 export function findBarcode(code: string): Promise<Scanned> {
-  const k = code + !!discogsToken.get(), had = kept.get(k); if (had) return had; const p = byPicks(code).then(l => l.length ? { l, more: [] } : discogsToken.get() ? viaDiscogs(code) : viaMusicBrainz(code)); kept.set(k, p); p.catch(() => kept.delete(k)); return p;
+  const k = code + !!discogsToken.get(), had = kept.get(k); if (had) return had; const p = byPicks(code).then(async l => l.length ? l : findBars(code.padStart(13, '0')).catch(() => [])).then(l => l.length ? { l, more: [] } : discogsToken.get() ? viaDiscogs(code) : viaMusicBrainz(code)); kept.set(k, p); p.catch(() => kept.delete(k)); return p;
 }
 /** 精选唱片自己带着条码，不用上网 */
 async function byPicks(code: string): Promise<Coded[]> {

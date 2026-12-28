@@ -3,7 +3,7 @@ import { own } from '../again';
 import { type Entry, fold, isBy, peekRow, toEntry, type Row } from './all';
 import { fromDump } from './discogs';
 import { STYLES } from './styles';
-import { binOf, Bytes, codeOf, codesOf, formsOf, inYears, keyOf, loose, rawsOf, slotOf, split, tongues, wordsOf } from './words';
+import { barAt, binOf, Bytes, codeOf, codesOf, formsOf, inYears, keyOf, loose, rawsOf, slotOf, split, tongues, wordsOf } from './words';
 // 目录以外的唱片：名单切成小块放在 find/ 里（tools/pack-find.mjs 生成），搜到哪个词才取哪一块，不用登录。
 interface Meta { rows: number; total: number; per: number; bins: number; ids: number; /** 版本和曲目分成几个文件，没有就是没打包 */ albums?: number }
 /** 一个词出现在哪些张里；part 表示太常见，只存了最热门的一部分 */
@@ -105,17 +105,25 @@ export async function findCodes(q: string, max = 12): Promise<Coded[]> {
   const forms = t.slice(0, 5).map((_, i) => ({ code: codeOf(t.slice(i).join('')), rest: t.slice(0, i).map(fold) })).filter(f => f.code && !/^(19|20)\d\d$/.test(f.code));
   for (const [f, l] of await Promise.all(forms.map(async f => [f, await marked(f.code)] as const))) {
     const out = (await Promise.all(l.slice(0, max * 2).map(async i => {
-      const e = await row(m, i), g = e && await part(e.a.id); if (!g) return []; const { c, at, sum } = g, v = sum(c[1], at), l0 = sum(c[2], at);
-      for (let k = v; k < v + +c[1][at]; k++) if (codesOf(c[7][k]).has(f.code)) { const by = fold(`${c[6][k]} ${e.a.artist} ${e.a.title}`); if (!f.rest.every(w => by.includes(w))) continue; const n = l0 + +c[9][k], s = sum(c[11], n); return [{ e, no: c[7][k].split(/,\s+/).find(x => codesOf(x).has(f.code)) ?? c[7][k], p: fromDump(c.slice(3, 11).map(x => x[k]), Array.from({ length: +c[11][n] }, (_, j) => c.slice(12, 16).map(x => x[s + j]))) }]; }
+      const e = await row(m, i), g = e && await part(e.a.id); if (!g) return []; const { c, at, sum } = g, v = sum(c[1], at);
+      for (let k = v; k < v + +c[1][at]; k++) if (codesOf(c[7][k]).has(f.code)) { const by = fold(`${c[6][k]} ${e.a.artist} ${e.a.title}`); if (!f.rest.every(w => by.includes(w))) continue; return [{ e, no: c[7][k].split(/,\s+/).find(x => codesOf(x).has(f.code)) ?? c[7][k], p: version(g, k) }]; }
       return [];
     }))).flat(); if (out.length) return out.slice(0, max);
   }
   return [];
 }
 /** 编号索引里记着的几张，热门的在前 */
-async function marked(code: string): Promise<number[]> {
-  const [s, mark] = slotOf(code), b = await bin(`c/${s}`); if (!b) return []; const r = new Bytes(b), n = r.int(), out: number[] = []; let from = -1, to = 0;
-  for (let i = 0, p = 0; i < n; i++) { p += r.int(); if (p === mark) { if (from < 0) from = i; to = i + 1; } } for (let i = from; i >= 0 && i < to; i++) out.push(b[r.at + i] << 16 | b[r.at + n + i] << 8 | b[r.at + n * 2 + i]); return out;
+const marked = async (code: string): Promise<number[]> => { const [s, mark] = slotOf(code), b = await bin(`c/${s}`); return b ? listed(b, mark).l.map(x => x[1]) : []; };
+/** 一个文件里记号对得上的：文件里的第几条、名单里的第几张；r 停在这几列后面 */
+function listed(b: Uint8Array, mark: number): { l: [at: number, row: number][]; r: Bytes } {
+  const r = new Bytes(b), n = r.int(), l: [number, number][] = []; let from = -1, to = 0;
+  for (let i = 0, p = 0; i < n; i++) { p += r.int(); if (p === mark) { if (from < 0) from = i; to = i + 1; } } for (let i = from; i >= 0 && i < to; i++) l.push([i, b[r.at + i] << 16 | b[r.at + n + i] << 8 | b[r.at + n * 2 + i]]); r.at += n * 3; return { l, r };
+}
+/** 封底印着这个条码（13 位）的是哪几张专辑的哪一版。索引由 tools/pack-bars.mjs 生成；几个版本用同一个条码的给最早的那版 */
+export async function findBars(code: string): Promise<Coded[]> {
+  const [s, mark] = barAt(code), [m, b] = await Promise.all([deepMeta(), bin(`b/${s}`)]); if (!m || !b) return []; const { l, r } = listed(b, mark), nth = new Map<number, number>(); if (!l.length) return [];
+  for (let i = 0; i <= l.at(-1)![0]; i++) { const v = r.int(); if (i >= l[0][0]) nth.set(i, v); }
+  return (await Promise.all(l.map(async ([i, at]) => { const e = await row(m, at), g = e && await part(e.a.id); if (!g) return []; const k = g.sum(g.c[1], g.at) + nth.get(i)!; return [{ e, no: g.c[7][k], p: version(g, k) }]; }))).flat();
 }
 /** 一家厂牌：共出过几张，手里有的是名单里的第几张，热门的在前 */
 export interface Label { name: string; total: number; rows: number[] }
@@ -184,3 +192,5 @@ async function part(id: string) {
   const c = await once('a' + n, async () => { const t = await (await open(`a/${n}`))?.text(); return t?.split('\x02').map(x => x.split('\n')); }), at = c?.[0].indexOf(id) ?? -1; if (!c || at < 0) return;
   return { c, at, sum: (l: string[], n: number) => { let s = 0; for (let i = 0; i < n; i++) s += +l[i]; return s; } };
 }
+/** 切片里的第 k 个版本，带上它那份曲目 */
+function version({ c, at, sum }: NonNullable<Awaited<ReturnType<typeof part>>>, k: number): Pressing { const n = sum(c[2], at) + +c[9][k], s = sum(c[11], n); return fromDump(c.slice(3, 11).map(x => x[k]), Array.from({ length: +c[11][n] }, (_, j) => c.slice(12, 16).map(x => x[s + j]))); }
