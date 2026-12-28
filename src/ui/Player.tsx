@@ -5,6 +5,7 @@ import { Armchair, ChevronLeft, ExternalLink, Heart, Library, Lightbulb, Link2, 
 import { getAlbum, getPressing, leadOf, queueCover, type Source } from '../catalog';
 import { fold } from '../catalog/all';
 import { type Found, noBarcode, searchAll, ready, sift } from '../catalog/seek';
+import { plainAsk } from '../catalog/plain';
 import type { Album, Pressing, Track } from '../catalog/types';
 import { Head } from './Head';
 import { loadCovers, loadPreviews, untitled } from '../catalog/apple';
@@ -220,7 +221,7 @@ async function seekCover(x: ShelfItem): Promise<string | undefined> {
 
 /** 柜子里的唱片：收藏的、最近放过的，再加上精选；打字就在全部唱片里找，点哪张就换哪张 */
 function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱机上这张 */ a?: Album; label?: string; go: () => void; /** 在打字、在看搜索结果：手机上面板要占满，不被键盘挡住 */ seeking: (on: boolean) => void }) {
-  const [pk, setPk] = useState<Album[]>([]), [q, setQ] = useState(''), [got, setGot] = useState<Found>(), [busy, setBusy] = useState(''), [bad, setBad] = useState(''), [like, setLike] = useState<Row[]>([]), [focus, setFocus] = useState(false), field = useRef<HTMLInputElement>(null), alive = useRef(true), text = q.trim(), typing = focus || !!q;
+  const [pk, setPk] = useState<Album[]>([]), [q, setQ] = useState(''), [got, setGot] = useState<Found>(), [busy, setBusy] = useState(''), [bad, setBad] = useState(''), [like, setLike] = useState<Row[]>([]), [focus, setFocus] = useState(false), field = useRef<HTMLInputElement>(null), alive = useRef(true), text = plainAsk(q), typing = focus || !!q;
   useEffect(() => { let on = true; void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); alive.current = true; const t = setTimeout(ready, 200); return () => { on = alive.current = false; clearTimeout(t); }; }, []);
   useEffect(() => { let on = true; if (cur) rowsFor(cur, label).then(r => { if (on) setLike(r); }, () => {}); return () => { on = false; }; }, [cur?.id, label]);
   useEffect(() => { seeking(typing); return () => seeking(false); }, [typing]);
@@ -246,7 +247,7 @@ function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱�
     {!text && like.map(r => <section className="like" key={rowLink(r)}><h3>{rowName(r)}<a href={rowLink(r)}>{L('全部', 'See all')}</a></h3><ul>{r.list.map(({ a }) => <li key={a.id}><a {...open(a)}><Cover a={a} size={240} seek="slow" /><strong>{titleOf(a)}</strong><span>{r.by ? a.year : artistOf(a.artist)}</span></a></li>)}</ul></section>)}
     {!text && <h3>{mine.length ? L('收藏、最近放过的和精选', 'Saved, recent and picks') : L('精选', 'Picks')}<a href="#/">{L('全部唱片', 'All records')}</a></h3>}
     {bad && <p className="bad" role="alert">{bad}</p>}
-    {text && <p role="status">{hit?.of !== text ? L('正在找…', 'Searching…') : hit.guess && hit.fix ? hit.fix.han ? L(`下面是 ${hit.fix.to}`, `Showing ${hit.fix.to}`) : L(`没有“${text}”，下面是 ${hit.fix.to}`, `Nothing for “${text}”. Showing ${hit.fix.to}`) : hit.done && !list.length && !songs.length && !mine.length ? hit.err ? errText(hit.err) : noBarcode(text) || L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.') : !hit.done && !list.length && !songs.length ? L('正在找…', 'Searching…') : ''}</p>}
+    {text && <p role="status">{hit?.of !== text ? L('正在找…', 'Searching…') : hit.guess && hit.fix ? hit.fix.whose ? L(`没有找到“${text}”，下面是${hit.fix.to}的唱片`, `Nothing for “${text}”. Records by ${hit.fix.to}`) : hit.fix.han ? L(`下面是 ${hit.fix.to}`, `Showing ${hit.fix.to}`) : L(`没有“${text}”，下面是 ${hit.fix.to}`, `Nothing for “${text}”. Showing ${hit.fix.to}`) : hit.done && !list.length && !songs.length && !mine.length ? hit.err ? errText(hit.err) : noBarcode(text) || L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.') : !hit.done && !list.length && !songs.length ? L('正在找…', 'Searching…') : ''}</p>}
     <ul className="crates">{racks.slice(0, shown).map(({ a, pid, url }) => <li key={a.source + a.id}><a href={`#/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(pid)}`} onClick={go}><Cover a={a} size={240} url={url} seek="slow" /><strong>{titleOf(a)}</strong><span>{artistOf(a.artist)}</span></a></li>)}
       {songs.map(x => <li key={'s' + x.a.id + x.title}><a {...open(x.a, x.title)}><Cover a={x.a} size={240} seek="slow" /><strong><Music />{songOf(x.title)}</strong><span>{artistOf(x.artist)} · {titleOf(x.a)}</span></a></li>)}
       {list.map(a => <li key={a.source + a.id}><a {...open(a)}><Cover a={a} size={240} seek="slow" /><strong>{titleOf(a)}</strong><span>{artistOf(a.artist)}{no.has(a.id) && ` · ${no.get(a.id)!.no}`}</span></a></li>)}</ul><div ref={end} /></>;
