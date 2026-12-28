@@ -2,9 +2,12 @@ import type { Holo, Shape } from './types';
 
 /** 外形从格式文字里认：只认写明了的；登记为异形却没写是什么形状的，返回 unknown，按圆形显示并注明 */
 const WORDS: [RegExp, Shape][] = [[/heart/, 'heart'], [/saw|\bbuzz/, 'saw'], [/hexagon/, 'hexagon'], [/octagon/, 'octagon'], [/nonagon/, 'nonagon'], [/decagon/, 'decagon'], [/triang/, 'triangle'], [/square/, 'square'], [/pumpkin/, 'pumpkin'], [/flower|daisy/, 'flower'], [/cloud(?!y)/, 'cloud'], [/\begg/, 'egg'], [/\bcross\b/, 'cross'], [/\bstar\b(?! of)/, 'star']];
+/** “Hexagon-Shaped Label”“Shaped Die-Cut Cover”：说的是封套、标芯是什么形状 */
+const SHAPED_ELSE = /[^,;/+&|]*\bshaped\b['"]?(?:[ -](?!vinyl|disc)[\w']+){0,4}[ -]?(?:cover|cv|sleeve|jacket|spine|label|logo|brackets|gatefold|box|blot)\b[^,;/+&|]*|\bnot shaped\b/gi;
 export function parseShape(f: string, text = f): Shape | 'unknown' | undefined {
+  if (/shaped/i.test(text)) text = text.replace(SHAPED_ELSE, ' ');
   // “Shape (1 of 3)” 是套装里只有一部分异形，不能整套都切
-  if (/\bShape \(\d/.test(f) || (!/(^|,\s*)Shape\s*(,|$)/.test(f) && !/[- ]shaped\b/i.test(text))) return undefined;
+  if (/\bShape \(\d/.test(f) || (!/(^|,\s*)Shape\s*(,|$)/.test(f) && !/(?:^|[- ,])shaped\b/i.test(text))) return undefined;
   const t = text.toLowerCase(); return WORDS.find(([re]) => re.test(t))?.[1] ?? 'unknown';
 }
 

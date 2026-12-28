@@ -278,6 +278,9 @@
 - [x] 网站腾出 55 MB（998 → 944 MB，上限 1 GB）：数据取来以后用 libdeflate 重压一遍（`tools/squeeze.py`，由 `get-find.mjs` 在临时环境里装 `deflate` 跑，四核两三分钟，只在换数据包时跑），格式不变，包也不用重推。zopfli 还能再小 2%，但要半小时，不值得
 - [ ] 换下一期数据（每月初出新的）：视频补丁不用再单独打，重跑提取就有；条码跟着取（`go run tools/dump/*.go … barcodes` → `tools/pack-bars.mjs`），备注也是（`… remarks` → `tools/pack-notes.mjs`，要拿没补过的切片来做）
 - [x] 备注里写明、格式里没写的补进来（`src/catalog/remarks.ts` 认，`tools/dump/remarks.go` 粗筛 65 万个版本的句子，`tools/pack-notes.mjs` 收成几个字、写完读回来核对）：26.9 万个版本补准，折门封套 17.5 万（《Paranoid》美国版原来是单片的），装厂牌纸袋或素纸袋的 5.8 万，写明哪一面 33、哪一面 45 的 1.8 万，彩胶 5,700。补丁包 1 MB，构建时由 `get-find.mjs` 的 annotate 合进切片。素纸袋按写的颜色画（白、黑、牛皮纸……），没开窗的不开窗；“别的版本是折门的”“部分是彩胶”这类不算
+- [x] “300 张一盒”：有人把印了多少份填进“几张”那一格，516 个版本因此成了几十上百张的盒装（《18 Strings》）。看曲目只有 A、B 两面、或者比张数还少的，按真正几张（`src/catalog/edition.ts`；数据里约 500 套真的几十张的老套装不动）
+- [x] 没有空格的超长专辑名（《Snuffsaidbutgorblimey…》）不再把专辑页撑宽；画的封面上也从中间断行
+- [x] “Shaped Sleeve”“Hexagon-Shaped Label”说的是封套、标芯的形状，不再当成异形唱片
 - [x] 侧标照资料画：原来凡是日本版都画一条，可十万张日本七寸里只有 0.3% 写了带侧标；日本以外反而有 1.7 万版写明带侧标却没画（《Nevermind》银胶版、《Houses Of The Holy》欧洲版）。现在写明的照写的；没写的，只有日本 1960 年以后的十二寸默认有，九十年代起的十二寸单曲、试压片、私印的默认没有（`remarks.ts` 的 obiOf）
 - [x] 从里往外刻的唱片（约 850 个版本：Jack White《Lazaretto》A 面、Underground Resistance、Basic Channel、Tricky《Ununiform》……）：唱针落在里圈，往外走，放完停在最外沿的锁槽（`groove.ts` 的 way）；专辑页写明是哪一面，唱臂动的时候提示一句，落错在最外沿再提示一次。只有其中一首反着刻的，整面照普通的放
 - [x] “华语”“日本”两栏按艺人是哪里人重新归类（`tools/region.mjs`）：去掉了混进来的 The Salsoul Orchestra、Bruno Mars，补上 Nujabes、久石让、YMO、王家卫的原声。华语 2,203 → 2,522 张，日本 4,677 → 6,174 张。先看唱片多半在哪里发行，说不准的查 MusicBrainz 的国家（记在 `tools/region.json`，不重复查），同名的（日本的 Sugar 和 Bob Mould 的 Sugar）逐张查，还认错的人工定。搜索结果里不在七万张目录内的唱片仍按 Discogs 的风格标签

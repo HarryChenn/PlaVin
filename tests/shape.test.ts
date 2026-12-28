@@ -11,6 +11,8 @@ describe('异形唱片', () => {
   it('外形只认资料写明的', () => {
     const f = (t: string) => parseShape(`${t}, 7", 45 RPM, Shape`);
     expect(['Red Heart', 'Circular Saw Blade', 'Hexagonal', 'Ghost White, Pumpkin-Shaped', 'Yellow Star', 'Cross Shaped, Hot Pink', 'Colored Egg Shape'].map(f)).toEqual(['heart', 'saw', 'hexagon', 'pumpkin', 'star', 'cross', 'egg']);
+    for (const t of ['Shaped Sleeve', 'Shaped Die-Cut Cover', 'Hexagon-Shaped Label', 'Red, Octagon Shaped Sleeve', 'Shaped Spine', 'Not Shaped', 'Gatefold shaped cv', "red-white Studio One 'Trumpet shaped' logo"]) expect(parseShape(`${t}, LP, Album`), t).toBeUndefined();
+    for (const [t, x] of [['Heart-shaped Picture Label, Square Shaped', 'square'], ['Clear, Square Shaped', 'square'], ['Saw blade shaped', 'saw'], ['Pink Burst Heart-Shaped Vinyl', 'heart'], ['Uncut shaped picture disc', 'unknown']]) expect(parseShape(`${t}, 7", 45 RPM`), t).toBe(x);
     expect(f('Pink Marbled')).toBe('unknown'); expect(f('Blue Translucent, Star Of David')).toBe('unknown'); expect(parseShape('LP, Album, Pumpkin Patch Splatter')).toBeUndefined(); expect(parseShape('7" Vinyl', 'heart-shaped picture disc')).toBe('heart');
     const u = fromFormat(b, 'Pink Marbled, 8", Shape', 'Pink Marbled'); expect([u.shape, u.size, u.inch]).toEqual([undefined, 10, '8']); expect(u.assumed).toContain('外形');
     const h = fromFormat({ ...b, country: 'US' }, 'Red Heart, 7", 45 RPM, Shape', 'Red Heart'); expect([h.shape, h.largeHole, h.look.colors[0]]).toEqual(['heart', undefined, '#b9151f']); expect(fromFormat(b, 'LP, 2 x 10"').inch).toBeUndefined();

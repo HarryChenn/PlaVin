@@ -1,4 +1,5 @@
 import { hubOf } from './tag';
+import { discsIn } from './edition';
 import type { Album, Plate, Pressing, Side } from './types';
 import { obiIn, paced, type Remarks, remarksOf, sentences, turned } from './remarks';
 import { getJson } from './musicbrainz';
@@ -164,6 +165,7 @@ export function findHolo(p: Pressing, sides: Side[], notes = ''): Pressing['holo
 }
 /** 整份数据里的一版：规格和曲目都是这一版自己登记的。v 和 list 的写法见 deep.ts 的 Pressed */
 export function fromDump(v: string[], list: string[][] = []): Pressing {
+  const one = /^(\d+)\|([^;]*)$/.exec(v[5] ?? ''), qty = one && discsIn(+one[1], one[2], list.map(t => latin(t[0])).filter(x => x[0] !== '>')); if (qty && qty !== +one[1]) v = v.map((x, i) => i === 5 ? `${qty}|${one[2]}` : x);
   const p = fromRow(v), notes = v[7] ?? '', all: Entry[] = [], any = list.some(t => t[0]);
   for (const [at, title, duration, by] of list) { const e = (position: string): Entry => ({ position, title, duration, type_: position || !any ? 'track' : 'heading', ...(by ? { artists: [{ name: by }] } : {}) }), last = all.at(-1); if (at[0] === '>' && last) { last.type_ = 'index'; (last.sub_tracks ??= []).push(e(latin(at.slice(1)))); } else all.push(e(latin(at))); }
   const discs = Number(/^(\d+) ?×/.exec(p.notes ?? '')?.[1] ?? 1); let sides = discogsSides(all, discs), guessed = false;
@@ -192,6 +194,7 @@ export function fitSides(sides: Side[], p: Pick<Pressing, 'size' | 'plates' | 'i
 }
 /** 版本详情 → 规格、曲目、封面 */
 function detail(b: Base, r: Release, p?: Pressing): Pressing {
+  const f = r.formats?.filter(x => x.name === 'Vinyl') ?? []; if (f.length === 1) { const q = +f[0].qty, n = discsIn(q, [f[0].text, ...f[0].descriptions ?? []].join(','), r.tracklist.filter(t => t.type_ === 'track').map(t => t.position)); if (n !== q) r = { ...r, formats: r.formats!.map(x => x === f[0] ? { ...x, qty: String(n) } : x) }; }
   const { full, text, qty, discs, plates, parts } = readFormats(r.formats ?? []), x = full || !p ? crate(fromFormat(b, full, text, discs, plates), qty, parts) : p, say = remarksOf(r.notes), y = spun(wrapped(noted(x, r.notes), say), fitSides(discogsSides(r.tracklist, qty), x), say);
   return { ...y.p, holo: findHolo(x, y.sides, r.notes), notes: withQty(qty, x.notes), sides: y.sides, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, coverUrl: r.images?.[0]?.uri, backUrl: r.images?.[1]?.uri };
 }

@@ -61,7 +61,7 @@ export function drawBag(g: Ctx, N: number, label?: HTMLImageElement) {
 /** 没有封面图时的占位：纯排版，不假装是真封面。inside 是折门内页，只留底色。坐标系 1000×1000 */
 /** 长名字折成几行：按词断，中日文按字断，“/”“-”这类符号不放在行首；挑字最大的折法 */
 export function wrap(g: Ctx, text: string, w: number, max = 3): { lines: string[]; size: number } {
-  const bits = text.match(/[\u3040-\u30ff\u3400-\u9fff][ー々、。・！？）」』]*|[^\s\u3040-\u30ff\u3400-\u9fff]+|\s+/g) ?? [text]; let best = { lines: [text], size: 0 };
+  const bits = text.match(/[\u3040-\u30ff\u3400-\u9fff][ー々、。・！？）」』]*|[^\s\u3040-\u30ff\u3400-\u9fff]+|\s+/g)?.flatMap(b => /* 一长串没有空格的，从中间断开 */ b.length > 26 ? b.match(/[^]{1,13}/gu)! : b) ?? [text]; let best = { lines: [text], size: 0 };
   g.font = `700 100px ${FONT}`; const at = bits.map(b => g.measureText(b).width), all = at.reduce((s, x) => s + x, 0);
   for (let n = 1; n <= max; n++) for (const k of n === 1 ? [9] : [1, 1.08, 1.18, 1.32]) {
     const cap = all / n * k, lines: string[] = []; let cur = '', cw = 0, wide = 0; const push = () => { const t = cur.trim(); if (t) { lines.push(t); wide = Math.max(wide, g.measureText(t).width); } cur = ''; cw = 0; };
