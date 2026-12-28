@@ -61,3 +61,6 @@ describe('搜索里的歌手', () => {
     expect(others('Nujabes', [al('DJ Shadow'), al('Nujabes'), al('DJ Shadow'), al('Various'), al('Gang Starr')]).map(x => x.raw)).toEqual(['DJ Shadow', 'Gang Starr']);
   });
 });
+it('打的是歌手加专辑名，也给出歌手；名字里只有一半的不算', () => {
+  expect(raws('frank ocean blonde', [al('Frank Ocean', 'Blonde')])).toEqual(['Frank Ocean']); expect(raws('周杰伦 范特西', [al('周杰倫', '范特西')])).toEqual(['周杰倫']); expect(raws('ocean blonde', [al('Oceans', 'Blonde')])).toEqual([]);
+});
