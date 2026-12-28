@@ -15,6 +15,10 @@ test('第二张不一定是封底：拍全了、大小又对得上才用', () =>
   expect(backIn(shots('200x198', '593x600', '589x600', '597x600'))).toBeUndefined(); // 封面是小图，第二张是标芯
   expect(backIn(shots('600x593', '600x597'))).toBeUndefined(); expect(backIn(shots('600x600'))).toBeUndefined(); expect(backIn()).toBeUndefined();
 });
+test('带侧标的：第二张常是拿掉侧标的正面，不当封底；没有侧标的日版七寸照旧', () => {
+  const l = shots('597x600', '597x600', '600x571', '600x520'), jp = { country: 'Japan' }; expect(facesOf(p(l)).backUrl).toBeTruthy(); expect(facesOf(p(l, 'LP, Album', jp)).backUrl).toBeUndefined(); expect(facesOf(p(l, 'LP, Album', { obi: true })).backUrl).toBeUndefined(); expect(facesOf(p(l, '7", 45 RPM, Single', jp)).backUrl).toBeTruthy(); expect(facesOf(p(l, 'LP, Album', { ...jp, obi: false })).backUrl).toBeTruthy();
+  pickFace('p1', 'rear', shotKey(l[2].u)); expect(facesOf(p(l, 'LP, Album', jp)).backUrl).toBe(l[2].u);
+});
 test('只拍了 A、B 两面标芯的单曲：装进纸袋，不把标芯贴成封面', () => {
   const l = shots('600x600', '600x600'), x = p(l, '7", 45 RPM, Single'); expect(labelsOnly(x)).toBe(true); const f = facesOf(x); expect(f).toEqual({ coverUrl: undefined, backUrl: undefined, bare: true }); expect(bagged({ source: 'discogs' }, { ...x, ...f }, true)).toBe('likely');
   for (const [notes, country, want] of [['7", 45 RPM, Single', 'Germany', false], ['7", 45 RPM, Single, Picture Sleeve', 'UK', false], ['LP, Album', 'US', false], ['LP, Album, Test Pressing', 'US', true], ['12", 33 ⅓ RPM, Promo', 'Italy', true]] as const) expect(labelsOnly(p(l, notes, { country })), notes + country).toBe(want);

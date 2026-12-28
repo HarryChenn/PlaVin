@@ -1,4 +1,5 @@
 import { codeOf, ENGLISH } from './country';
+import { wearsObi } from './remarks';
 import type { Pressing, Shot } from './types';
 /**
  * 封面、封底用哪张照片。Discogs 只给照片的先后和大小，不说拍的是什么，图也不让跨站读，认不出内容。
@@ -47,6 +48,6 @@ export function setQuad(u: string, q?: number[]) { const m = read(), k = shotKey
 export function facesOf(p: Pressing): Pick<Pressing, 'coverUrl' | 'backUrl' | 'bare'> {
   const l = p.shots ?? [], find = (k: string | 0) => k ? l.find(s => shotKey(s.u) === k) : undefined, f = pickOf(p.id, 'front'), r = pickOf(p.id, 'rear'), mine = find(f), labels = labelsOnly(p), bare = f === '-' || !mine && f !== '=' && labels;
   // 长宽差得多的多半带着背景，换成专辑的封面
-  const front = mine ?? (bare || f === '=' || !l[0] || off(l[0]) > 0.1 ? undefined : l[0]), back = find(r) ?? (r === '-' || labels && !mine ? undefined : backIn(l));
+  const front = mine ?? (bare || f === '=' || !l[0] || off(l[0]) > 0.1 ? undefined : l[0]), back = find(r) ?? (r === '-' || labels && !mine || /* 带侧标的常常先拍一张带着的、再拍一张拿掉的，都是正面：看过 78 张日版 LP，第二张是封底的只有 50 张 */ wearsObi(p) ? undefined : backIn(l));
   return { coverUrl: front?.u, backUrl: back?.u, bare: bare || undefined };
 }
