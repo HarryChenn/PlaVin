@@ -47,5 +47,11 @@ export async function openShelf(s: string): Promise<ShelfItem[]> {
 }
 /** 收下别人发来的：已经有的不重复 */
 export const missing = (l: ShelfItem[]) => { const mine = readShelf('saved'); return l.filter((x, i) => ![...mine, ...l.slice(0, i)].some(y => homeOf(y.src) === homeOf(x.src) && y.id === x.id && y.pid === x.pid)); };
+/** 收藏怎么排。new 是存着的顺序，新收的在前；同一位艺人的按年份 */
+export type Order = 'new' | 'artist' | 'year';
+export function arrange(l: ShelfItem[], by: Order, name: (s: string) => string, lang: string): ShelfItem[] {
+  if (by === 'new') return l; const c = new Intl.Collator(lang, { sensitivity: 'base', numeric: true }), rows = l.map(x => ({ x, who: name(x.artist).replace(/^the\s+/i, ''), y: +(x.pressing.year ?? '').slice(0, 4) || 9999, t: name(x.title) })), who = (a: typeof rows[0], b: typeof rows[0]) => c.compare(a.who, b.who), y = (a: typeof rows[0], b: typeof rows[0]) => a.y - b.y;
+  return rows.sort((a, b) => (by === 'artist' ? who(a, b) || y(a, b) : y(a, b) || who(a, b)) || c.compare(a.t, b.t)).map(r => r.x);
+}
 /** 按收藏的时间排，新的在前；存不下就一张都不收，返回 false */
 export const takeAll = (l: ShelfItem[]) => write('saved', [...missing(l), ...readShelf('saved')].sort((a, b) => b.at - a.at));

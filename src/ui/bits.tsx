@@ -59,8 +59,8 @@ const PACK: Record<Packaging, [string, string]> = { single: ['单封套', 'Singl
 export const styleName = (s: VinylStyle) => L(...STYLE[s]), /** 装在厂牌纸袋里的写纸套；只是照年代和国家猜的不写 */ packOf = (a: Album, p: Pressing) => { const b = bagged(a, p, false), c = b && bareOf(bagOf(p), p.size); if (b === 'likely') return ''; if (!c) return L(...PACK[b ? 'paper' : p.packaging]); const cut = bagSize(p).r > 0, [zh, en] = PLAIN[c] ?? PLAIN.white; return L(cut ? `${zh}开窗纸套` : `素面${zh.replace('色', '')}封套`, `Plain ${en} ${cut ? 'die-cut ' : ''}sleeve`); };
 export { rpmText } from '../scene/turntables';
 /** 长列表看到哪里画到哪里：先画 step 个，底下那条线快露出来时再多画一截 */
-export function useMore(total: number, step = 48): [n: number, end: React.RefObject<HTMLDivElement | null>] {
-  const [n, setN] = useState(step), end = useRef<HTMLDivElement>(null);
+export function useMore(total: number, step = 48, start = step): [n: number, end: React.RefObject<HTMLDivElement | null>] {
+  const [n, setN] = useState(start), end = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = end.current; if (!el || n >= total) return; const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) setN(k => k + step); }, { rootMargin: '1400px' }); o.observe(el); return () => o.disconnect(); }, [total, n]); return [n, end];
 }
 const albums = new Map<string, Album>();

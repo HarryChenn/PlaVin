@@ -1,23 +1,24 @@
 import { artistOf, titleOf } from '../catalog/named';
-import { Check, Heart, HeartPlus, Import, Search, Share, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Heart, HeartPlus, Import, Search, Share, Shuffle, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { countryName } from '../catalog/country';
 import { loadCovers } from '../catalog/apple';
 import { picks } from '../catalog/picks';
 import { sift } from '../catalog/seek';
 import { endMove, moveIn, useMove } from '../catalog/move';
-import { inLink, item, missing, openShelf, packShelf, readShelf, takeAll, type ShelfItem } from '../catalog/shelf';
+import { arrange, inLink, item, missing, openShelf, type Order, packShelf, readShelf, takeAll, type ShelfItem } from '../catalog/shelf';
 import { lookText } from '../catalog/terms';
 import type { Album } from '../catalog/types';
-import { L } from '../i18n';
+import { getLang, L } from '../i18n';
 import { albumOf, IconBtn, Nav, Sleeve, useMore } from './bits';
 import { useTitle } from './media';
 // 只替前几张找备用封面，Apple 那边一分钟只让问二十来次
 /** 点开先到专辑页，停在收藏的那个版本上。收藏的是哪一版要看得出来：彩胶露一点边，写上颜色 */
 const tint = (x: ShelfItem) => { const l = x.pressing?.look; return l && l.style !== 'black' && x.src !== 'archive' ? lookText(l.text, true) : ''; };
-function Row({ list }: { list: ShelfItem[] }) {
-  const [n, end] = useMore(list.length), /** 同一张专辑收了几版的，写上是哪一版 */ many = useMemo(() => { const c = new Map<string, number>(); for (const x of list) c.set(x.id, (c.get(x.id) ?? 0) + 1); return c; }, [list]), which = (x: ShelfItem) => many.get(x.id)! > 1 && x.pressing ? [countryName(x.pressing.country), x.pressing.year.slice(0, 4)].filter(Boolean).join(' ') : '';
-  return <><ul className="crate">{list.slice(0, n).map((x, i) => { const a = albumOf(x); return <li key={x.src + x.id + x.pid}><a href={`#/album/${x.src}/${encodeURIComponent(x.id)}/${encodeURIComponent(x.pid)}`}><Sleeve a={a} p={x.pressing} out={tint(x) ? 0.28 : 0} seek={i < 8 || 'slow'} /><strong>{titleOf(x)}</strong><span>{[artistOf(x.artist), which(x), tint(x)].filter(Boolean).join(' · ')}</span></a></li>; })}</ul><div ref={end} /></>;
+const linkTo = (x: ShelfItem) => `#/album/${x.src}/${encodeURIComponent(x.id)}/${encodeURIComponent(x.pid)}`;
+function Row({ list, start, keep }: { list: ShelfItem[]; /** 退回来时先画到上次那么多 */ start?: number; keep?: (n: number) => void }) {
+  const [n, end] = useMore(list.length, 48, start); useEffect(() => keep?.(n), [n]); const /** 同一张专辑收了几版的，写上是哪一版 */ many = useMemo(() => { const c = new Map<string, number>(); for (const x of list) c.set(x.id, (c.get(x.id) ?? 0) + 1); return c; }, [list]), which = (x: ShelfItem) => many.get(x.id)! > 1 && x.pressing ? [countryName(x.pressing.country), x.pressing.year.slice(0, 4)].filter(Boolean).join(' ') : '';
+  return <><ul className="crate">{list.slice(0, n).map((x, i) => { const a = albumOf(x); return <li key={x.src + x.id + x.pid}><a href={linkTo(x)}><Sleeve a={a} p={x.pressing} out={tint(x) ? 0.28 : 0} seek={i < 8 || 'slow'} /><strong>{titleOf(x)}</strong><span>{[artistOf(x.artist), which(x), tint(x)].filter(Boolean).join(' · ')}</span></a></li>; })}</ul><div ref={end} /></>;
 }
 /** 收藏的链接：手机上叫出系统的分享，电脑上复制。链接要先备好，点下去那一刻才来得及复制 */
 function Send({ list }: { list: ShelfItem[] }) {
@@ -41,15 +42,20 @@ function Bring({ open, close }: { open: boolean; close: () => void }) {
       : <><p role="status">{said}</p>{m.lost.length > 0 && <ul>{m.lost.map(x => <li key={x.id}><a href={`https://www.discogs.com/release/${x.id}`} target="_blank" rel="noreferrer">{x.artist} · {x.title}</a></li>)}</ul>}</>}
     <IconBtn label={m?.busy ? L('停下', 'Stop') : L('关闭', 'Close')} onClick={() => { endMove(); close(); }}><X /></IconBtn></section>;
 }
+/** 点开一张再退回来，还在原来的地方；中间又收了新的，就从头看 */
+const memo = { of: '', q: '', by: 'new' as Order, n: 48, y: 0 }, mark = (l: ShelfItem[]) => `${l[0]?.id}/${l[0]?.pid}`;
 export function Shelf() {
-  useTitle(L('收藏', 'Collection')); const m = useMove(), [saved, setSaved] = useState(() => readShelf('saved')), [recent] = useState(() => readShelf('recent')), [open, setOpen] = useState(false), [q, setQ] = useState(''), bring = L('从 Discogs 搬来收藏', 'Import from Discogs');
+  useTitle(L('收藏', 'Collection')); const m = useMove(), [saved, setSaved] = useState(() => readShelf('saved')), [recent] = useState(() => readShelf('recent')), [open, setOpen] = useState(false), bring = L('从 Discogs 搬来收藏', 'Import from Discogs');
   /* 已经在列的沿用原来那份，封面不用重画 */ useEffect(() => { if (m?.added) setSaved(old => { const k = (x: ShelfItem) => `${x.src}/${x.id}/${x.pid}`, had = new Map(old.map(x => [k(x), x])); return readShelf('saved').map(x => had.get(k(x)) ?? x); }); }, [m?.added]);
-  const list = useMemo(() => sift(saved, q), [saved, q]);
+  useState(() => { if (memo.of !== mark(saved)) Object.assign(memo, { q: '', n: 48, y: 0 }); }); const [q, setQ] = useState(memo.q), [by, setBy] = useState(memo.by), start = useRef(memo.n), big = saved.length > 24;
+  useLayoutEffect(() => { if (memo.y) scrollTo(0, memo.y); const f = () => { memo.y = scrollY; }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f); }, []); useEffect(() => { Object.assign(memo, { of: mark(saved), q, by }); }, [saved, q, by]);
+  const list = useMemo(() => arrange(sift(saved, q), by, artistOf, getLang()), [saved, q, by]), fresh = () => { start.current = 48; }, last = useRef(''), lucky = () => { const l = list.filter(x => x.pid !== last.current), x = l[Math.floor(Math.random() * l.length)] ?? list[0]; if (x) { last.current = x.pid; location.hash = linkTo(x); } }, played = recent.length > 0 && !q.trim() && <section className={big ? 'strip' : undefined}><h2 className="sub">{L('最近播放', 'Recently played')}</h2><Row list={recent} /></section>;
   return <main onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }} onDrop={e => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); setOpen(true); void moveIn(f); } }}><Nav on="shelf" /><div className="topline"><h1 className="title">{L('收藏', 'Collection')}</h1>{saved.length > 0 && <Send list={saved} />}<IconBtn label={bring} aria-expanded={open || !!m} onClick={() => setOpen(x => !x)}><Import /></IconBtn></div>
     <Bring open={open} close={() => setOpen(false)} />
-    {saved.length > 24 && <label className="sift"><Search /><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={L(`在 ${saved.length} 张里找`, `Search ${saved.length} records`)} aria-label={L('在收藏里找', 'Search your collection')} /></label>}
-    {saved.length ? list.length ? <Row key={q.trim()} list={list} /> : <p className="note">{L('收藏里没有。', 'Not in your collection.')}</p> : <><p className="note"><Heart />{L('在专辑页点心形，唱片就会放到这里。', 'Tap the heart on an album and it will show up here.')}</p>{!open && !m && <p className="note move"><button className="text" onClick={() => setOpen(true)}><Import />{L('把 Discogs 上的收藏搬过来', 'Bring your collection from Discogs')}</button></p>}</>}
-    {recent.length > 0 && !q.trim() && <><h2 className="sub">{L('最近播放', 'Recently played')}</h2><Row list={recent} /></>}{!saved.length && !recent.length && <Start />}</main>;
+    {big && played}
+    {saved.length > 8 && <div className="bar sift"><label><Search /><input type="search" value={q} onChange={e => { fresh(); setQ(e.target.value); }} placeholder={innerWidth < 480 ? L(`${saved.length} 张`, `${saved.length} records`) : L(`在 ${saved.length} 张里找`, `Search ${saved.length} records`)} aria-label={L('在收藏里找', 'Search your collection')} /></label><select aria-label={L('怎么排', 'Sort')} value={by} onChange={e => { fresh(); setBy(e.target.value as Order); }}><option value="new">{L('新收的在前', 'Newest first')}</option><option value="artist">{L('按艺人', 'By artist')}</option><option value="year">{L('按年份', 'By year')}</option></select><IconBtn label={L('随便来一张', 'Surprise me')} onClick={lucky}><Shuffle /></IconBtn></div>}
+    {saved.length ? list.length ? <Row key={`${by} ${q.trim()}`} list={list} start={start.current} keep={n => { memo.n = n; }} /> : <p className="note">{L('收藏里没有。', 'Not in your collection.')}</p> : <><p className="note"><Heart />{L('在专辑页点心形，唱片就会放到这里。', 'Tap the heart on an album and it will show up here.')}</p>{!open && !m && <p className="note move"><button className="text" onClick={() => setOpen(true)}><Import />{L('把 Discogs 上的收藏搬过来', 'Bring your collection from Discogs')}</button></p>}</>}
+    {!big && played}{!saved.length && !recent.length && <Start />}</main>;
 }
 /** 打开别人发来的收藏（或者自己从另一台设备带过来的）：先看，想要再一次收下 */
 export function Shared({ data }: { data: string }) {
