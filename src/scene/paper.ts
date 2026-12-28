@@ -1,4 +1,4 @@
-import { printedBy } from '../catalog/named';
+import { printed, printedBy } from '../catalog/named';
 import type { Album, Pressing } from '../catalog/types';
 import { tagOf } from '../catalog/tag';
 import { rng } from '../rng';
@@ -31,7 +31,7 @@ export const yearOf = (p: Pressing) => +/^\d{4}/.exec(p.year)?.[0]! || 9000;
 /** bg 是纸的颜色；given：资料里写明了；promo：早年大厂的白标宣传片，平常的版式印在白纸上 */
 export interface Paper { kind: Kind; name: string; bg: string; pal: string[]; given: boolean; promo: boolean; R: () => number }
 export function paperOf(a: Album | undefined, p: Pressing, force?: Kind): Paper {
-  const y = yearOf(p), era = ERA.findIndex(e => y < e[0]), /* 没有厂牌的，标芯最上面印艺人名 */ name = p.label ? p.label.replace(/\s*\(\d+\)$/, '') : printedBy(a?.artist ?? ''), R = rng(`${name}${era}`), tag = tagOf(p.notes);
+  const y = yearOf(p), era = ERA.findIndex(e => y < e[0]), /* 没有厂牌的，标芯最上面印艺人名 */ name = p.label ? p.label.replace(/\s*\(\d+\)$/, '') : printedBy(a?.artist ?? '') || (a ? printed(a.title) : ''), R = rng(`${name}${era}`), tag = tagOf(p.notes);
   const promo = tag.kind === 'white' && !!p.label && y < 1990 && p.size === 12 && /\bpromo\b/i.test(p.notes ?? ''), said = promo ? BLANK : tag.paper === '#0c0c0d' ? '#171616' : tag.paper, pal = said ? [said, tag.second ?? mix(said, inkOn(said), 0.72), mix(said, inkOn(said), 0.3)] : paletteOf(a);
   const list = ERA[era][1].filter(k => (!p.largeHole || !['rim', 'paper', 'horizon'].includes(k)) && (!said || k !== 'horizon' && (k !== 'burst' || vivid(said) > 60 && !tag.second))), kind = force ?? (tag.kind && !promo ? tag.kind : p.rpm === 78 ? 'classic' : list[Math.floor(R() * list.length)]);
   const own = GROUND[kind](pal, R); return { kind, name, bg: said && kind !== 'white' && kind !== 'test' ? said : own, pal, given: !!said, promo, R };

@@ -26,8 +26,8 @@ function lift(text: string, names: string[]): string {
 export const makerText = (p: Pressing) => p.label || (p.indie === 'self' ? L('自主发行', 'Self-released') : p.indie ? L('没有厂牌', 'No label') : '');
 /** 套装里每张一种颜色的，三种以内照写，再多就数个数 */
 export const hueText = (p: Pressing, short = false) => { const n = new Set(p.looks?.map(l => l.text)).size; return n > 3 ? L(`${n} 种胶色`, `${n} colors`) : lookText(p.look.text, short); };
-/** 英文照抄原文，只把全大写、全小写的颜色词理成一样的写法：“BLUE” → “Blue” */
-const tidy = (t: string) => t.replace(/[a-z]+/gi, w => (w === w.toLowerCase() || w.length > 2 && w === w.toUpperCase()) && [COLOR, BEFORE, AFTER].some(m => Object.hasOwn(m, w.toLowerCase())) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
+/** 英文照抄原文，只把全大写、全小写的颜色词理成一样的写法：“BLUE” → “Blue”；写了颜色的，后面的 Vinyl 省掉，和别的一样短 */
+const tidy = (t: string) => t.replace(/^(.+?) vinyls?$/i, (all, x: string) => x.match(/[a-z]+/gi)?.some(w => /^(clear|trans\w+)$/i.test(w) || [COLOR, AFTER].some(m => Object.hasOwn(m, w.toLowerCase()))) && !/[;,.(]/.test(x) ? x : all).replace(/[a-z]+/gi, w => (w === w.toLowerCase() || w.length > 2 && w === w.toUpperCase()) && [COLOR, BEFORE, AFTER].some(m => Object.hasOwn(m, w.toLowerCase())) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w);
 /** 胶色的说法。中文：“Blue Translucent” → “半透明蓝胶”；方括号里的商品名照抄 */
 export function lookText(text: string, short = false): string {
   if (text === 'Shellac') return L('虫胶', 'Shellac'); if (text === 'Diamond Disc') return L('钻石唱片', 'Diamond Disc'); if (getLang() === 'zh' && /^colou?r(?:ed)?(?: (?:vinyls?|wax|lps?|discs?))?$/i.test(text.trim())) return '彩胶'; if (getLang() === 'zh' && /^random(?:ly)?[ -]colou?r(?:ed|s)?(?: vinyls?)?$/i.test(text.trim())) return '随机颜色'; if (getLang() !== 'zh' || CJK.test(text)) { const t = short ? tr(text).replace(/\s*\[.*?\]/g, '') : tr(text); return getLang() === 'zh' ? t : tidy(t); }

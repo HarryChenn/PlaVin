@@ -19,9 +19,11 @@ const zh = () => getLang() === 'zh', native = (artist: string) => hasHan(artist)
 type Who = Pick<Album, 'title' | 'artist'>;
 export const titleOf = (a: Who) => spell(a.title, zh(), native(a.artist))[0];
 export const otherTitle = (a: Who) => spell(a.title, zh(), native(a.artist))[1];
+/** 不是一个人的署名怎么写。show 为空是印在唱片上的，查不到是谁就不印 */
+const crowd = (x: string, z: boolean, show = true) => /^(various|群星)/i.test(x.trim()) ? show && z ? '群星' : 'Various Artists' : !show ? '' : /^no/i.test(x.trim()) ? z ? '没有署名' : 'No artist listed' : x.trim() && (z ? '佚名' : 'Unknown artist');
 /** 署名拆成一个个名字：raw 是资料里的原样，拿去找这个人；中间的连接词没有 raw */
 export function creditOf(artist: string, z = zh(), han: typeof hasHan | false = hasHan): { name: string; raw?: string; also?: string }[] {
-  const l = credits(artist), one = (x: string) => { const [name, also] = spell(x, z, han, true); return { name, also, raw: nobody(x) ? undefined : x.trim() }; };
+  const l = credits(artist), one = (x: string) => { if (nobody(x)) return { name: crowd(x, z, !!han) }; const [name, also] = spell(x, z, han, true); return { name: name.replace(/^various(?=\s*,)/i, crowd('various', z, !!han)), also, raw: x.trim() }; };
   // 几个人合着写两遍的（A, B = 甲, 乙）：等号管的是整串
   const [x, y, more] = tongues(artist), joints = (s: string) => s.match(/[&＆,、/]|と(?=[\u30a1-\u30fa])/g)?.length ?? 0; if (l.length > 1 && y && !more && joints(x) === joints(y)) { const [name, also] = spell(artist, z, han, true); if (also) return credits(name).map((x, i, m) => ({ name: x, raw: i % 2 || nobody(x) ? undefined : x.trim(), also: i === m.length - 1 ? also : undefined })); }
   return l.map((x, i) => i % 2 ? { name: x } : one(x));

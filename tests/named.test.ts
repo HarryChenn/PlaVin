@@ -25,7 +25,7 @@ describe('一个名字的两种写法', () => {
     setLang('zh'); expect(creditOf('Anri = 杏里 / Miles Davis')).toEqual([{ name: '杏里', raw: 'Anri = 杏里', also: 'Anri' }, { name: ' / ' }, { name: 'Miles Davis', raw: 'Miles Davis', also: undefined }]);
     expect(creditOf('Hibari Misora & Koji Tsuruta = 美空ひばり & 鶴田浩二').map(x => x.name).join('')).toBe('美空ひばり & 鶴田浩二');
     expect(['ジャッキー・リン＆パラビオン = Jackie Lin & Par Avion', 'T. Inomata & Sound L.T.D. = 猪俣猛とサウンド・リミテッド', 'Ryo Fukui = 福居良, 福居良トリオ', 'Asei Kobayashi = 小林亜星, Micky Yoshino = ミッキー吉野'].map(artistOf)).toEqual(['ジャッキー・リン＆パラビオン', '猪俣猛とサウンド・リミテッド', '福居良, 福居良トリオ', '小林亜星, ミッキー吉野']);
-    expect(artistOf('Various')).toBe('Various'); expect(creditOf('Various')[0].raw).toBeUndefined();
+    expect(['Various', 'Unknown Artist', 'No Artist', 'Various / Paul Oliver', 'Various, Akina Nakamori'].map(artistOf)).toEqual(['群星', '佚名', '没有署名', '群星 / Paul Oliver', '群星, Akina Nakamori']); expect([printedBy('Various'), printedBy('Unknown Artist')]).toEqual(['Various Artists', '']); expect(creditOf('Various')[0].raw).toBeUndefined();
   });
   it('印在封套和标芯上的不随界面语言变', () => { expect(both(() => [printed('Ride On Time = ライド・オン・タイム'), printedBy('Tatsuro Yamashita = 山下達郎')])).toEqual([['Ride On Time', 'Tatsuro Yamashita'], ['Ride On Time', 'Tatsuro Yamashita']]); });
 });
