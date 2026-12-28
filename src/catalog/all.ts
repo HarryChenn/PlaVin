@@ -33,10 +33,13 @@ export function find(list: Entry[], q: string, extra: Entry[] = []): Album[] {
   // 专辑和艺人同名时，看哪边更热门：搜 Radiohead 先出乐队的唱片，搜 Blue 先出那张专辑
   const bare = (x: string) => x.replace(/^the /, ''), q0 = bare(n || k), same = (x: string) => x === k || !!n && bare(x) === bare(n), by = (e: Entry) => same(fold(e.a.artist)), called = (e: Entry) => same(fold(e.a.title)) || titled(e.a.title) === titled(n || k), album = hit.findIndex(e => called(e) && !by(e)), band = hit.findIndex(by), first = band >= 0 && (album < 0 || band < album);
   // 只打了姓或半个名字：Hendrix、Marley、Floyd、Stones。真叫这个名字的又远没有那么热门，就先出名气大的那位
-  const exact = Math.min(...[album, band].map(i => at.get(hit[i]) ?? Infinity)), half = (e: Entry) => (at.get(e) ?? Infinity) * 4 < exact && ` ${bare(fold(e.a.artist))} `.indexOf(` ${q0} `) > 0;
+  const seat = (e: Entry) => at.get(e) ?? Infinity, best = (l: Entry[]) => l.reduce((m, e) => Math.min(m, seat(e)), Infinity), on = (e: Entry) => e.key.startsWith(n || k), lead = best(hit.filter(on));
+  const exact = Math.min(...[album, band].map(i => at.get(hit[i]) ?? Infinity)), tail = hit.filter(e => seat(e) * 4 < exact && ` ${bare(fold(e.a.artist))} `.indexOf(` ${q0} `) > 0), /* 打 fleetwood 说的是 Fleetwood Mac，不是 Mick Fleetwood */ halves = new Set(best(tail) < lead * 8 ? tail : []), half = (e: Entry) => halves.has(e);
   /** 打的正是这张的俗名（White Album、Led Zeppelin IV），或者艺人加专辑名都打全了 */
   const sure = (e: Entry) => { const a = bare(fold(e.a.artist)); return [fold(e.a.title), ...dubsOf(e.a.id) ?? []].some((t, i) => i && same(t) || [t, bare(t)].some(t => q0 === `${a} ${t}` || q0 === `${t} ${a}`)); };
-  const rank = (e: Entry) => sure(e) ? -2 : half(e) ? -1 : first && by(e) ? 0 : called(e) ? 1 : by(e) ? 2 : e.key.startsWith(n || k) ? 3 : w.length || e.key.includes(k) ? 4 : 5;
+  /** 照着“艺人加专辑名”的次序往下打的排在前面；但只打了专辑名中间一个词的（david bowie ziggy），名气大得多的那张不能落在后面 */
+  const big = (e: Entry) => seat(e) * 4 < lead;
+  const rank = (e: Entry) => sure(e) ? -2 : half(e) ? -1 : first && by(e) ? 0 : called(e) ? 1 : by(e) ? 2 : on(e) || lead < Infinity && big(e) ? 3 : w.length || e.key.includes(k) ? 4 : 5;
   return hit.map(e => [rank(e), e] as const).sort((x, y) => x[0] - y[0]).map(([, e]) => e.a);
 }
 
