@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ShelfItem } from '../catalog/shelf';
+import { homeOf, type ShelfItem } from '../catalog/shelf';
 import type { Album } from '../catalog/types';
 import { canvas, drawBag, drawCover, loadArtFont } from './art';
 import { bagged, drawBagged } from './house';
@@ -27,18 +27,27 @@ export function spots(n: number, tall: boolean): [number, number][] {
   const W = sizeOf(tall), STEP = stepOf(tall); return rows(n, tall).flatMap((c, r) => Array.from({ length: c }, (_, i) => i).sort((a, b) => Math.abs(a - (c - 1) / 2) - Math.abs(b - (c - 1) / 2) || a - b).map((i): [number, number] => [midOf(tall) + (i - (c - 1) / 2) * (W + GAP), FLOOR0 + r * STEP + W / 2]));
 }
 
-const keyOf = (x: ShelfItem) => `${x.src}/${x.id}/${x.pid}`;
+const keyOf = (x: Pick<ShelfItem, 'src' | 'id' | 'pid'>) => `${homeOf(x.src)}/${x.id}/${x.pid}`;
 /** 这张用 Discogs 的封面，贴不进 3D；写明装厂牌纸袋的照旧画纸袋 */
 const farOf = (x: ShelfItem) => bagged({ source: x.src }, x.pressing, false) === 'said' ? undefined : [x.pressing.coverUrl, x.coverUrl].find(aloof);
+/** 墙上的一格：封面正面的中心在哪里、朝哪边、多大 */
+export interface Berth { p: THREE.Vector3; q: THREE.Quaternion; w: number }
 type Paint = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number;
 
 export class Wall {
-  readonly root = new THREE.Group(); /** 能点的：一张张封面 */ hits: THREE.Mesh[] = [];
+  readonly root = new THREE.Group(); /** 一张张封面，拿走的那张看不见 */ hits: THREE.Mesh[] = [];
+  private halos: THREE.Object3D[] = []; private berths: Berth[] = []; private gone = '';
   private room?: Room; private spec?: RoomSpec; private list: ShelfItem[] = []; private tall = false; private art = new Map<string, THREE.Texture>(); private halo?: THREE.Texture; private dead = false;
   /** seek：存下来的封面地址打不开时，再去找一张 */
   constructor(private seek: (x: ShelfItem) => Promise<string | undefined>, private done: () => void, private panes: Panes) {}
   /** 挂着的东西占多大：退后看整面墙时按它取景 */
   get size(): { x: number; w: number; top: number } { const t = this.tall, r = rows(this.list.length, t), /* 竖屏往左让一点，露出功放的旋钮 */ x = t ? midOf(t) - 0.4 : CX, more = t ? 0.8 : 0; return r.length ? { x, w: Math.max(...r) * (sizeOf(t) + GAP) + more, top: FLOOR0 + (r.length - 1) * stepOf(t) + sizeOf(t) } : { x, w: this.spec?.picture ? t ? 6 : 9.2 : 0, top: this.spec?.picture ? 11.7 : 4.6 }; }
+  /** 这张在墙上的哪一格；没挂出来就没有 */
+  berth(k: string): Berth | undefined { return this.berths[this.find(k)]; }
+  private find(k: string) { const l = this.list, i = l.findIndex(x => keyOf(x) === k); return i >= 0 || !k ? i : l.findIndex(x => `${homeOf(x.src)}/${x.id}` === k.slice(0, k.lastIndexOf('/'))); }
+  /** 拿走这张，那一格就空着；不给就是放回来了 */
+  take(k: string) { if (k === this.gone) return; this.gone = k; this.show(); this.done(); }
+  private show() { const i = this.gone ? this.find(this.gone) : -1; this.hits.forEach((o, j) => { o.visible = this.halos[j].visible = j !== i; }); }
   item(hit: string): ShelfItem | undefined { return this.list[+hit.slice(4)]; }
   /** 换了房间：同样的封面，换上新房间的光 */
   dress(room: Room, spec: RoomSpec) { this.room = room; this.spec = spec; this.lay(); }
@@ -74,9 +83,9 @@ export class Wall {
     const held = new Set<string>(); this.hits = l.map((_, i) => {
       const [x, y] = at[i], T = 0.05, g = new THREE.BoxGeometry(W, W, T), uv = g.attributes.uv, p = g.attributes.position; for (let j = 0; j < uv.count; j++) uv.setXY(j, 0.004 + 0.992 * (p.getX(j) / W + 0.5), 0.996 - 0.992 * (p.getY(j) / W + 0.5));
       // 微微往后靠：下边搁在托上，上边贴着墙
-      const tilt = -Math.asin(0.24 / W); g.rotateX(tilt); g.translate(x, y, z + 0.03 + 0.14 + T / 2); this.shade(x, y - 0.05, W + 0.62, W + 0.5, z + 0.002, 0.42);
+      const tilt = -Math.asin(0.24 / W); g.rotateX(tilt); g.translate(x, y, z + 0.03 + 0.14 + T / 2); this.halos.push(this.shade(x, y - 0.05, W + 0.62, W + 0.5, z + 0.002, 0.42)); const face = new THREE.Vector3(0, 0, T / 2).applyAxisAngle(new THREE.Vector3(1, 0, 0), tilt); this.berths.push({ p: face.add(new THREE.Vector3(x, y, z + 0.03 + 0.14 + T / 2)), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tilt), w: W });
       const o = put(lit(g, (_x, _y, _z, nx, ny, nz) => (nz > 0.5 ? 1 : ny > 0.5 ? 1.05 : nx > 0.5 ? 0.62 : 0.78) * lift * (_y < y - W / 2 + 0.2 ? 0.86 : 1)), room.skin({ rough: 0.5 }, faces[i])); o.userData.hit = 'wall' + i; const far = farOf(l[i]); if (far) { const k = 'wall/' + keyOf(l[i]); held.add(k); this.panes.set(k, { mesh: o, w: W, at: new THREE.Matrix4().makeRotationX(tilt).setPosition(x, y, z + 0.03 + 0.14 + T / 2).multiply(new THREE.Matrix4().makeTranslation(0, 0, T / 2)), url: far, level: 1, tone: () => room.tone(x, y), skin: () => pierce(room.skin({ rough: 0.5 })) }); } return o;
-    }); this.panes.keep('wall/', held);
+    }); this.panes.keep('wall/', held); this.show();
     this.done();
   }
   private picture(room: Room, spec: RoomSpec, box: (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: THREE.Material, k: Paint) => THREE.Mesh, put: (g: THREE.BufferGeometry, m: THREE.Material) => THREE.Mesh, lit: (g: THREE.BufferGeometry, k: Paint) => THREE.BufferGeometry) {
@@ -87,9 +96,9 @@ export class Wall {
   /** 贴在墙上的一圈软影子 */
   private shade(x: number, y: number, w: number, h: number, z: number, k: number) {
     if (!this.halo) { const N = 128, [c, g] = canvas(N), im = g.createImageData(N, N), s = (v: number) => { const t = Math.min(1, Math.max(0, v / 30)); return t * t * (3 - 2 * t); }; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) im.data[(j * N + i) * 4 + 3] = 255 * s(Math.min(i, N - 1 - i)) * s(Math.min(j, N - 1 - j)); g.putImageData(im, 0, 0); this.halo = new THREE.CanvasTexture(c); }
-    const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.halo, transparent: true, depthWrite: false, opacity: k, color: '#000' })); o.position.set(x, y, z); o.renderOrder = 1; this.root.add(o);
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.halo, transparent: true, depthWrite: false, opacity: k, color: '#000' })); o.position.set(x, y, z); o.renderOrder = 1; this.root.add(o); return o;
   }
   /** 贴图留着，换房间、换排法时接着用 */
-  private clear() { this.hits = []; for (const o of [...this.root.children] as THREE.Mesh[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); this.root.remove(o); } }
+  private clear() { this.hits = []; this.halos = []; this.berths = []; for (const o of [...this.root.children] as THREE.Mesh[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); this.root.remove(o); } }
   dispose() { this.dead = true; this.clear(); for (const t of this.art.values()) t.dispose(); this.halo?.dispose(); this.root.removeFromParent(); }
 }

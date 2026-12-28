@@ -22,7 +22,8 @@ import { before, FAR, over, walled } from './roam';
 import { INSIDE, loadRoom, roomSpots, shy, type Room } from './room';
 import { ROOMS, savedRoom, saveRoom, type RoomSpec } from './rooms';
 import { laid } from './models';
-import { Wall } from './wall';
+import { type Berth, Wall } from './wall';
+import { homeOf } from '../catalog/shelf';
 import { Panes, type Side } from './pane';
 import type { ShelfItem } from '../catalog/shelf';
 import { discOf } from '../catalog/discogs';
@@ -32,7 +33,7 @@ import { canvas, loadArtFont, paletteFrom } from './art';
 import { GRADE } from './grade';
 
 /** room：退后几步，看整张桌子和墙上的收藏 */
-export type View = 'auto' | 'room' | 'top' | 'needle' | 'free';
+export type View = 'auto' | 'low' | 'side' | 'top' | 'needle' | 'room' | 'free';
 export interface StageState {
   T: number; busy: boolean; auto: boolean; sideIndex: number; disc: number; gate: boolean; gatefold: boolean; power: boolean; motor: boolean; speed: Rpm; want: Rpm; rpm: number;
   cueUp: boolean; down: boolean; atRest: boolean; moving: boolean; overDisc: boolean; spot: NeedleSpot; plays: number[]; view: View; message: string; held: boolean; dark: boolean; glow: boolean; table: TurntableSpec; /** 房间和桌面的布置，换的时候是新的那套 */ room: RoomSpec; /** 新布置还在下载 */ arranging: boolean; volume: number; hour: number; tube: boolean; /** 小窗该露面：唱针底下的、或者正要落到的那首由它放 */ screen: boolean; /** 小窗的视频还没放出来 */ waiting: DeckAudio['waiting']; /** 唱针底下这首什么都没有；next：待会儿去下一首 */ hush: { next: boolean } | null; /** 还没问过要不要 YouTube，这首又有整首：over 试听放完了在等，none 根本没有试听 */ offer: { track: number; over: boolean; none: boolean } | null; /** 试听放到第几秒、一共几秒 */ clip: { at: number; len: number } | null; /** 唱针底下的，或者正要落到的是第几首 */ aim: number; /** 后面还有没有下一首 */ more: boolean; /** 房间和唱机都搬好了 */ staged: boolean; /** 声音没跟上，唱针在等它缓冲 */ buffering: boolean; /** 留声机（或换回来的那台）还在下载 */ fetching: boolean;
@@ -150,7 +151,7 @@ export class Stage {
     for (const o of this.bags) disposeTree(o); wrap();
     // 封面还在路上：先用自动画的开场，到了再换上
     const swapIn = (x: typeof art.soon, put: (i: HTMLImageElement) => void) => void x?.then(i => { if (!i || id !== this.loadId || this.dead) return; put(i); wrap(); this.makeRecord(); this.stir(); }); swapIn(art.soon, i => { this.cover = i; tint(); }); swapIn(rear.soon, i => { back = i; });
-    const bag = this.bag(0); this.bags = Array.from({ length: bagsOf(p.sides.length, p.packaging === 'box') }, (_, i) => p.plates && i ? this.bag(i) : i ? bag.clone() : bag); this.peek = this.bags.map(() => 0); this.scene.add(...this.bags); for (const b of this.bags) this.stain.on(b); this.useBag(); this.makeRecord(); this.heldGoal = 1; if (swap) this.audio.take(); if (this.spec.id !== this.place.deck) this.sayFit();
+    const bag = this.bag(0); this.bags = Array.from({ length: bagsOf(p.sides.length, p.packaging === 'box') }, (_, i) => p.plates && i ? this.bag(i) : i ? bag.clone() : bag); this.peek = this.bags.map(() => 0); this.scene.add(...this.bags); for (const b of this.bags) this.stain.on(b); this.useBag(); this.makeRecord(); this.heldGoal = 1; /* 头一次进来，挂在墙上的也从墙上拿：等遮着的那层退了再动 */ if (!swap && !this.calm) { this.lodge(); if (this.berth) { this.held = 0; this.linger = 0.55; this.lodge(); } } if (swap) this.audio.take(); if (this.spec.id !== this.place.deck) this.sayFit();
   }
   private sayFit() { const r = rpmText(this.plate!.rpm); const n = deckName(this.fitting(this.plate!.rpm)); this.say(L(`唱片是 ${r} 转，先换上${n}`, `${r} rpm record: using the ${n}`)); }
   private cover?: HTMLImageElement; private photos: (HTMLImageElement | undefined)[] = [];
@@ -257,7 +258,7 @@ export class Stage {
   private get needleClear() { return this.deck.atRest || !this.deck.overDisc; }
   goto(T: number) {
     if (this.T > 2.5 && T < 2.98 && !this.needleClear) { this.deck.park(); this.say(L('先等唱臂归位', 'Wait for the arm to return')); return false; }
-    if (this.view === 'free') this.setView('auto');
+    if (this.roaming) this.setView('auto');
     if (this.Tgoal === 3 && T < 3) { this.deck.motor = false; this.deck.groove = null; this.audio.loadSide(null, () => {}); }
     if (T > 0) { this.gateGoal = 0; this.yawGoal = 0; this.pitchGoal = 0; }
     this.Tgoal = T; return true;
@@ -294,6 +295,8 @@ export class Stage {
   private wayTold = '';
   /** 抬臂、移到某一曲前的空槽、落下 */
   cueTrack(i: number) { this.unlock(); const g = this.deck.groove; if (!g) return; /* 这一面没有第 i 首就从头放 */ if (!g.bands[i]) i = 0; if (this.pressing && this.deck.speed !== this.plate!.rpm) this.setSpeed(this.plate!.rpm); if (!this.deck.motor) this.toggleMotor(); this.deck.moveTo(dropFor(g, i), true); this.sayWay(); }
+  /** 换过去以后手里的东西就不好拿了的视角 */
+  private get roaming() { return this.view === 'free' || this.view === 'low' || this.view === 'side'; }
   setView(v: View) { this.view = v; this.ctl.enabled = v === 'free'; this.emit(); }
   stopAuto() { this.auto = false; this.brisk = false; this.autoRun++; }
   /** 从当前状态一路自动做到落针，放完一面接着放下一面 */
@@ -343,8 +346,17 @@ export class Stage {
     for (const t of [2, 1, 0]) if (this.T > t) { this.goto(t); if (!await until(() => this.T <= t)) return; await wait(250); if (!await until(() => true)) return; } this.auto = false; if (done) this.onShelf?.();
   }
 
-  /** 换唱片：1 是拿在手里，0 是已经放回柜子里（画面下方）。换的时候旧的先收好，往身前让过桌沿再放下去，新的再拿上来 */
-  private held = 1; private heldGoal = 1;
+  /** 换唱片：1 是拿在手里，0 是已经放回去了。墙上有它的位置，就从那一格拿下来、挂回那一格；没有的从柜子里拿（画面下方），往身前让过桌沿 */
+  private held = 1; private heldGoal = 1; private berth?: Berth; private linger = 0;
+  /** 收藏变了、换了房间、换了横竖屏：手里这张在墙上还有没有位置 */
+  private lodge() { const a = this.album, p = this.pressing, k = a && p && this.record ? `${homeOf(a.source)}/${a.id}/${p.id}` : ''; this.berth = k ? this.wall.berth(k) : undefined; this.wall.take(this.berth && this.held > 0 ? k : ''); }
+  /** 从手里到墙上那一格的半路上：k 是 1 在手里，0 在墙上。先往上、往外离开木托，再过来 */
+  private fly(k: number) {
+    const b = this.berth!, s = this.sleeve!, e = THREE.MathUtils.smootherstep(k, 0, 1), scale = 1 + (b.w / (s.userData.w as number) - 1) * (1 - e), from = this.legs[0].compose(s.position, s.quaternion, this.one).invert(), out = b.p.clone().addScaledVector(this.up.set(0, 0, 1).applyQuaternion(b.q), -(s.userData.depth as number) / 2 * scale), to = s.position.clone(), q = new THREE.Quaternion().slerpQuaternions(b.q, s.quaternion, THREE.MathUtils.smoothstep(e, 0.1, 0.9));
+    const P = [out, out.clone().add(this.up.set(0, 1.1, 1.5)), to.clone().add(this.up.set(0, 1.4, -2.6)), to], w = [(1 - e) ** 3, 3 * e * (1 - e) ** 2, 3 * e * e * (1 - e), e ** 3], at = new THREE.Vector3(); P.forEach((v, i) => at.addScaledVector(v, w[i]));
+    const m = this.legs[1].compose(at, q, new THREE.Vector3(scale, scale, scale)).multiply(from); for (const o of [s, ...this.bags, this.record!]) { o.updateMatrix(); o.matrix.premultiply(m).decompose(o.position, o.quaternion, o.scale); }
+  }
+  private legs = [new THREE.Matrix4(), new THREE.Matrix4()]; private one = new THREE.Vector3(1, 1, 1); private up = new THREE.Vector3();
   async away() {
     if (!this.record) return; if (this.view !== 'auto') this.setView('auto'); const id = this.loadId, run = ++this.autoRun, ok = () => !this.dead && id === this.loadId && run === this.autoRun, until = async (f: () => boolean) => { while (ok() && !f()) await wait(30); return ok(); };
     this.auto = true; this.deck.motor = false; if (this.T > 2.5) { this.deck.park(); if (!await until(() => this.deck.atRest && this.deck.rpm < 3)) return; } if (this.T > 0) this.goto(0); this.gateGoal = this.yawGoal = this.pitchGoal = 0;
@@ -372,7 +384,7 @@ export class Stage {
     // 唱片拿在手里时，点一下唱机就放上去
     if (T < 2.9 && this.rig.hits.some(o => o.userData.hit === id)) return T >= 1.9 ? 'deck' : '';
     // 房间里的灯和柜子里的唱片：转着看的时候才能点，免得误触。墙上的收藏看得见就能点
-    if (!id && this.view !== 'needle') { const h = this.ray.intersectObjects(this.wall.hits, false)[0]; if (h) return h.object.userData.hit; }
+    if (!id && this.view !== 'needle') { const h = this.ray.intersectObjects(this.wall.hits.filter(o => o.visible), false)[0]; if (h) return h.object.userData.hit; }
     if (!id && (this.view === 'free' || this.view === 'room')) return this.ray.intersectObjects(this.spots, false)[0]?.object.userData.hit ?? '';
     return id;
   }
@@ -406,7 +418,7 @@ export class Stage {
       // 第一下的方向决定动作
       if (d.id === 'edge') { d.id = dx < 0 && Math.abs(dx) > Math.abs(dy) ? this.pressing?.packaging === 'gatefold' ? 'gate' : 'sleeve' : 'inner'; d.T = this.lip; }
       if (d.id === 'inner') { d.base = d.T < 0.5 ? 0 : 1; const t = Math.min(1, Math.max(0, (d.T - d.base) / PULL)); d.a0 = t * t * (3 - 2 * t); d.dir = d.base && dx < 0 && this.hitX < 0 ? -1 : 1; }
-      if (d.id === 'inner' || d.id === 'disc') { this.stopAuto(); this.cont = false; if (this.view === 'free') this.setView('auto'); }
+      if (d.id === 'inner' || d.id === 'disc') { this.stopAuto(); this.cont = false; if (this.roaming) this.setView('auto'); }
     }
     if (!d.moved) return;
     if (d.id === 'arm') { const r = this.armPoint(e); if (r !== null) this.deck.drag(r + d.off); }
@@ -509,7 +521,7 @@ export class Stage {
     this.hifi.update(this.audio.meter(), this.audio.volume, dt); this.reflect(); this.stain.follow(this.record, this.light, THREE.MathUtils.smoothstep(this.T, 1, 1.4)); this.paint(); this.onFrame?.();
   };
   private paint() {
-    this.shade(); this.r.render(this.scene, this.cam); if (this.lens) this.focus.apply(this.r, this.scene, this.cam, this.view === 'free' ? this.ctl.target : this.rig.stylus.getWorldPosition(this.tip)); const { x: w, y: h } = this.span; this.panes.follow(this.cam, w, h, d => this.lens ? this.focus.haze(d) * h * 0.6 : 0);
+    this.shade(); if (this.looks.length) this.look(); this.r.render(this.scene, this.cam); if (this.lens) this.focus.apply(this.r, this.scene, this.cam, this.view === 'free' ? this.ctl.target : this.rig.stylus.getWorldPosition(this.tip)); const { x: w, y: h } = this.span; this.panes.follow(this.cam, w, h, d => this.lens ? this.focus.haze(d) * h * 0.6 : 0);
   }
   /** 走过真实的一小段时间：以正在放的声音为准，唱针跟着它 */
   private run(dt: number) { this.audio.live = true; this.warp(dt); this.audio.live = false; this.audio.align(this.deck); }
@@ -538,7 +550,7 @@ export class Stage {
     this.gate += (this.gateGoal - this.gate) * (1 - Math.exp(-dt * 5)); if (this.drag?.id !== 'sleeve' || !this.drag.moved) { this.yaw += (this.yawGoal - this.yaw) * (1 - Math.exp(-dt * 7)); this.pitchA += (this.pitchGoal - this.pitchA) * (1 - Math.exp(-dt * 7)); }
     this.shiftBelt(); if (this.shove) { const d = this.deck; d.cueUp = true; d.job = null; d.drag(d.armR + this.shove * dt * 0.3); if (d.motor) this.power = true; }
     for (let left = dt; left > 0; left -= 1 / 60) this.deck.step(Math.min(left, 1 / 60));
-    this.held = this.calm ? this.heldGoal : Math.min(1, Math.max(0, this.held + (this.heldGoal ? dt / 0.75 : -dt / 0.5)));
+    this.linger -= dt; if (this.linger <= 0) this.held = this.calm ? this.heldGoal : Math.min(1, Math.max(0, this.held + (this.heldGoal ? dt / (this.berth ? 1.25 : 0.75) : -dt / (this.berth ? 0.95 : 0.5)))); this.lodge();
     // 手指停着，镜头还在跟：手里的东西也要跟着手指
     if (this.drag?.moved && this.drag.id === 'inner' && this.T >= this.drag.base) this.tug(); else if (this.drag?.moved && this.drag.id === 'disc' && !this.deck.hand && this.T < 2.1) this.lug();
     const settled = this.T >= 3 && this.flip === this.flipGoal && !!this.record; if (settled && !this.deck.groove && this.pressing && this.Tgoal === 3) this.seat(); if (was < 3 && this.T >= 3) this.audio.seat();
@@ -551,12 +563,13 @@ export class Stage {
     this.audio.tick(this.deck); this.carryOn(dt); this.explain(dt);
     const onP = this.T >= 3;
     if (this.sleeve && this.inner && this.record && this.pressing) {
-      const q = ritualPose({ T: Math.max(this.T, this.lip * (1 - this.gate) * Math.max(0, Math.cos(this.yaw))), flip: this.flip, gate: this.gate, yaw: this.yaw, pitch: this.pitchA, platter: this.deck.angle, R: dimsOf(this.pressing).far, r: dimsOf(this.plate!).far, seat: this.spec.top, aspect: this.cam.aspect, shift: [this.shift.x, this.shift.y], slot: slotZ(this.slot, this.bags.length), deep: this.pressing.packaging === 'box' ? this.sleeve.userData.depth as number : undefined }), tuck = (1 - this.gate) * Math.max(0, Math.cos(this.yaw));
+      /* 挂在墙上的内袋收在里面，拿到手里才露出一点 */ const out = this.berth ? THREE.MathUtils.smoothstep(this.held, 0.7, 1) : 1, q = ritualPose({ T: Math.max(this.T, this.lip * out * (1 - this.gate) * Math.max(0, Math.cos(this.yaw))), flip: this.flip, gate: this.gate, yaw: this.yaw, pitch: this.pitchA, platter: this.deck.angle, R: dimsOf(this.pressing).far, r: dimsOf(this.plate!).far, seat: this.spec.top, aspect: this.cam.aspect, shift: [this.shift.x, this.shift.y], slot: slotZ(this.slot, this.bags.length), deep: this.pressing.packaging === 'box' ? this.sleeve.userData.depth as number : undefined }), tuck = out * (1 - this.gate) * Math.max(0, Math.cos(this.yaw));
       for (const [o, k] of [[this.sleeve, q.sleeve], [this.inner, q.inner], [this.record, q.disc]] as const) { o.position.copy(k.p); o.quaternion.copy(k.q); }
       const J = dimsOf(this.pressing).far; this.bags.forEach((b, i) => { if (b === this.inner) { this.peek[i] = 0.18; return; } this.peek[i] += (matePeek(i, this.slot, this.T, tuck, this.bags.length) - this.peek[i]) * (this.calm ? 1 : 1 - Math.exp(-dt * 12)); const m = matePose(q.sleeve, this.peek[i], slotZ(i, this.bags.length), J - b.userData.r); b.position.copy(m.p); b.quaternion.copy(m.q); });
       if (onP) this.record.position.y = this.spec.top + (this.record.userData.half as number) + Math.abs(Math.sin(this.flip)) * dimsOf(this.plate!).far * 1.05;
       if (onP && this.flip === this.flipGoal) this.record.rotateX(0.0014);
-      if (this.held < 1) { const k = this.heldGoal ? (1 - this.held) ** 3 : (1 - this.held) ** 2; for (const o of [this.sleeve, ...this.bags, this.record]) { o.position.y -= k * 7; o.position.z += 1.15 * THREE.MathUtils.smoothstep(k, 0, 0.12); o.rotateX(-k * 0.15); } }
+      for (const o of [this.sleeve, ...this.bags, this.record]) o.scale.copy(this.one);
+      if (this.held < 1 && this.berth) this.fly(this.held); else if (this.held < 1) { const k = this.heldGoal ? (1 - this.held) ** 3 : (1 - this.held) ** 2; for (const o of [this.sleeve, ...this.bags, this.record]) { o.position.y -= k * 7; o.position.z += 1.15 * THREE.MathUtils.smoothstep(k, 0, 0.12); o.rotateX(-k * 0.15); } }
       const T = this.T; this.carry(this.record, dt, T >= 1.9 && T < 2.7); this.ground();
       this.sleeve.updateMatrixWorld();
       const f = this.sleeve.userData.flap as THREE.Object3D | null; if (f) f.rotation.y = -this.gate * (Math.PI - 0.12);
@@ -596,25 +609,43 @@ export class Stage {
     const p = this.pad, g = this.padGoal; if (p.equals(g)) return; p.lerp(g, this.calm ? 1 : 1 - Math.exp(-dt * 9)); if (p.distanceTo(g) < 0.5) p.copy(g);
     const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; if (p.x || p.y) this.cam.setViewOffset(w, h, p.x, p.y, w, h); else this.cam.clearViewOffset();
   }
-  /** 屏幕够宽时让一点位置给功放和左边的音箱 */
-  private camera(dt: number) {
-    this.yieldTo(dt); let zoom = 1;
-    const asp = this.cam.aspect, room = asp * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), g = this.camGoal, k = Math.min(1, Math.max(0, (this.T - 2.1) / 0.8)), wide = Math.min(3.7, Math.max(1, (asp < 1 ? 1.2 : 1.45) / asp, 1.2 / room, tall)), sm = THREE.MathUtils.smoothstep, 
+  /** 这个视角的镜头放在哪里、看哪里，写进 g，返回放大多少。屏幕够宽时让一点位置给功放和左边的音箱 */
+  private stand(view: View, g: { p: THREE.Vector3; t: THREE.Vector3 }) {
+    let zoom = 1;
+    const asp = this.cam.aspect, room = asp * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), k = Math.min(1, Math.max(0, (this.T - 2.1) / 0.8)), wide = Math.min(3.7, Math.max(1, (asp < 1 ? 1.2 : 1.45) / asp, 1.2 / room, tall)), sm = THREE.MathUtils.smoothstep, 
       // 窄屏上往外抽时让出右边一点地方，抽好了再靠近，不然手里的东西太小。竖屏（up）装不下并排两件：不退后，镜头跟着抽出来的那件走
       up = (1 - sm(asp, 0.62, 0.95)), pair = Math.max(this.gate, (1 - 0.86 * up) * sm(this.T, 0, 0.5) * (1 - sm(this.T, 1.5, 2)) * (0.3 + 0.45 * sm(Math.abs(this.T - 1), 0, 0.35)));
-    if (this.view === 'free') { if (this.roam) this.cam.position.copy(this.roam); this.ctl.update(); this.roam = this.cam.position.clone(); this.indoors(dt); return; } this.roam = null; this.aside.set(0, 0, 0); this.nearAge = 9;
-    if (this.view === 'top') {
+    if (view === 'top') {
       // 上边让出按钮、下边让出曲名（开着面板时曲名在面板底下，不用让），唱机上的键不被压住。留声机的喇叭挡在正上方，改从喇叭底下斜着看
       const h = this.span.y, low = Math.max(10, 96 - 2 * this.pad.y), high = 60, far = Math.min(3.9, Math.max(wide, 0.76 * h / Math.max(100, h - 2 * this.pad.y - low - high))), up = (low - high) * 2.9 * far / h;
       if (this.spec.id === 'horn') { g.t.set(0.3, 0.95, 0.2 + up); g.p.set(-1.7, 3.5, 4.5).multiplyScalar(far).add(g.t); } else { g.t.set(0.45, this.spec.top - 0.1, 0.02 + up); g.p.set(0.45, this.spec.top - 0.1 + 7.6 * far, 0.12 + up); }
     }
-    else if (this.view === 'needle') { const p = this.rig.stylus.getWorldPosition(new THREE.Vector3()); g.t.copy(p).add(new THREE.Vector3(0, 0.03, 0)); g.p.copy(p).add(new THREE.Vector3(-0.9, 0.55, 1.75)); }
-    else if (this.view === 'room') {
+    else if (view === 'needle') { const p = this.rig.stylus.getWorldPosition(new THREE.Vector3()); g.t.copy(p).add(new THREE.Vector3(0, 0.03, 0)); g.p.copy(p).add(new THREE.Vector3(-0.9, 0.55, 1.75)); }
+    // 平视：镜头降到和唱盘差不多高，看着唱片转、唱臂走。侧面：站到右前方，顺着唱臂看过去
+    else if (view === 'low') { const y = this.spec.top, far = Math.max(1, wide * 0.92), horn = this.spec.id === 'horn' ? 1 : 0, /* 竖屏：唱机放低，上半截留给墙上的收藏 */ sky = (1.9 - 1.6 * horn) * up * far; g.t.set(0.4 + 0.5 * horn, y + 0.3 + 1.5 * horn + sky, 0); g.p.set(0.1 + 0.4 * horn, y + 1.15 + 1.1 * horn + sky * 0.45, (6.4 + 5.2 * horn) * far); }
+    else if (view === 'side') { const y = this.spec.top, far = Math.max(1, wide * 0.9), horn = this.spec.id === 'horn' ? 1 : 0; g.t.set(0.4, y + 0.1 + 1 * horn + 1.5 * up * far, 0); /* 留声机的喇叭在右边挡着，换到左边 */ g.p.set(horn ? -4.6 : 5.2, 2.7, horn ? 5.6 : 4.6).multiplyScalar(far * (1 + 0.5 * horn)).add(g.t); }
+    else if (view === 'room') {
       const { x, w, top } = this.wall.size, W = Math.max(w + 0.5, asp < 0.8 ? 5.6 : 12), lo = -1.1, H = Math.max(top, 4.4) + 0.3 - lo, h = this.span.y, free = Math.max(0.3, 1 - (2 * Math.abs(this.pad.y) + /* 上下给按钮留的地方；横着拿的手机，按钮都在角上，少留一点 */ (asp < 0.8 ? 150 : Math.min(235, Math.max(110, h * 0.31)))) / h), t17 = Math.tan(this.cam.fov * Math.PI / 360), need = Math.max(H / 2 / (t17 * free), W / 2 / (t17 * room)), d = Math.min(27, need), cy = lo + H / 2 - (this.pad.y > 8 ? 0 : asp < 0.8 ? 4 : 10) * 2 * t17 * d / h; /* 退到后墙还不够，就把镜头放广 */ zoom = Math.max(0.78, d / need); g.t.set(x, cy, -1.2); g.p.set(x, cy + d * 0.13, -1.2 + d);
     }
-    else { const pan = up * 0.7 * (1 - sm(this.T, 2.1, 2.7)) * (this.record?.position.x ?? 0), low = up * (1 - Math.min(1, Math.abs(this.pad.y) / (0.1 * this.span.y))), held = new THREE.Vector3(pan, HELD.y + 0.05, HELD.z), hp = new THREE.Vector3(pan, 3.7, HELD.z + 7.6 * Math.max(1, 1.55 / room * (0.6 + 0.4 * pair), tall)), hi = sm(room, 1.35, 2), /* 唱机矮，镜头也低一点 */ sit = 0.7 * (this.spec.top - 1.3), /* 竖屏：机身宽的那几台，镜头往右让、再退一点 */ broad = up * Math.max(0, this.spec.right - 2.7), /* 留声机：退后抬高，把喇叭收进来 */ bell = this.spec.id === 'horn' ? 1 - 0.75 * up : 0, /* 竖屏：唱机放低到曲名上面，机位也低一点，上半截让给墙上的收藏 */ drop = low * Math.min(0.2 * this.span.y, Math.max(0, this.span.y / 2 - 110 - 0.29 * this.span.x)) / this.span.y * 5.8 * wide, /* 横着的矮屏：唱机往上提一点，左前角的开关不压在曲名底下 */ flat = up || bell ? 0 : 0.07 * Math.min(1, Math.max(0, (500 - this.span.y) / 80)) * 5.8 * wide, dt0 = new THREE.Vector3(0.5 - 1.15 * hi - 0.08 * up + 0.55 * broad + (0.55 + 0.5 * hi) * bell, 0.95 + sit - 0.05 * hi + drop - flat + 1.12 * bell, 0.1), /* 再矮的（小手机横着拿）退一点，抬臂杆不躲到右上角的按钮底下 */ far = wide * (1 + 0.16 * hi + 0.2 * broad + 0.42 * bell + (up ? 0 : 0.2 * Math.min(1, Math.max(0, (400 - this.span.y) / 80)))), dp = new THREE.Vector3(0.1 - 0.75 * hi + 0.32 * up + 0.55 * broad, 1 + sit + (4.5 - 0.7 * low) * far, 0.1 + (6.1 + 0.5 * low) * far); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k); }
-    const e = this.camInit && !this.calm ? 1 - Math.exp(-dt * 3.2) : 1; this.camInit = true; this.cam.position.lerp(g.p, e); this.ctl.target.lerp(g.t, e); this.cam.lookAt(this.ctl.target);
+    else { const pan = up * 0.7 * (1 - sm(this.T, 2.1, 2.7)) * (this.record?.position.x ?? 0), low = up * (1 - Math.min(1, Math.abs(this.pad.y) / (0.1 * this.span.y))), held = new THREE.Vector3(pan, HELD.y + 0.05, HELD.z), hp = new THREE.Vector3(pan, 3.7, HELD.z + 7.6 * Math.max(1, 1.55 / room * (0.6 + 0.4 * pair), tall)), hi = sm(room, 1.35, 2), /* 唱机矮，镜头也低一点 */ sit = 0.7 * (this.spec.top - 1.3), /* 竖屏：机身宽的那几台，镜头往右让、再退一点 */ broad = up * Math.max(0, this.spec.right - 2.7), /* 留声机：退后抬高，把喇叭收进来 */ bell = this.spec.id === 'horn' ? 1 - 0.75 * up : 0, /* 竖屏：唱机放低到曲名上面，机位也低一点，上半截让给墙上的收藏 */ drop = low * Math.min(0.2 * this.span.y, Math.max(0, this.span.y / 2 - 110 - 0.29 * this.span.x)) / this.span.y * 5.8 * wide, /* 横着的矮屏：唱机往上提一点，左前角的开关不压在曲名底下 */ flat = up || bell ? 0 : 0.07 * Math.min(1, Math.max(0, (500 - this.span.y) / 80)) * 5.8 * wide, dt0 = new THREE.Vector3(0.5 - 1.15 * hi - 0.08 * up + 0.55 * broad + (0.55 + 0.5 * hi) * bell, 0.95 + sit - 0.05 * hi + drop - flat + 1.12 * bell, 0.1), /* 再矮的（小手机横着拿）退一点，抬臂杆不躲到右上角的按钮底下 */ far = wide * (1 + 0.16 * hi + 0.2 * broad + 0.42 * bell + (up ? 0 : 0.2 * Math.min(1, Math.max(0, (400 - this.span.y) / 80)))), dp = new THREE.Vector3(0.1 - 0.75 * hi + 0.32 * up + 0.55 * broad, 1 + sit + (4.5 - 0.7 * low) * far, 0.1 + (6.1 + 0.5 * low) * far); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k);
+      // 从墙上拿下来、挂回去的时候，镜头往后让一点，看得见是从哪一格来的
+      const m = this.berth ? 0.55 * (1 - sm(this.held, 0.25, 0.95)) : 0; if (m > 0) { const far = { p: new THREE.Vector3(), t: new THREE.Vector3() }; zoom = 1 + (this.stand('room', far) - 1) * m; g.p.lerp(far.p, m); g.t.lerp(far.t, m); } }
+    return zoom;
+  }
+  private camera(dt: number) {
+    this.yieldTo(dt);
+    if (this.view === 'free') { if (this.roam) this.cam.position.copy(this.roam); this.ctl.update(); this.roam = this.cam.position.clone(); this.indoors(dt); return; } this.roam = null; this.aside.set(0, 0, 0); this.nearAge = 9;
+    const g = this.camGoal, zoom = this.stand(this.view, g), e = this.camInit && !this.calm ? 1 - Math.exp(-dt * 3.2) : 1; this.camInit = true; this.cam.position.lerp(g.p, e); this.ctl.target.lerp(g.t, e); this.cam.lookAt(this.ctl.target);
     if (Math.abs(this.cam.zoom - zoom) > 1e-4) { this.cam.zoom += (zoom - this.cam.zoom) * e; this.cam.updateProjectionMatrix(); }
+  }
+  /** 换视角的小图：每一帧画一张，画在主画面底下的一角，抄走以后主画面接着盖上去 */
+  private looks: [View, HTMLCanvasElement, () => void][] = [];
+  glimpse(v: View, to: HTMLCanvasElement, done: () => void = () => {}) { this.looks.push([v, to, done]); this.stir(); return () => { this.looks = this.looks.filter(x => x[1] !== to); }; }
+  private look() {
+    const next = this.looks.shift(); if (!next || !this.record) return; const [v, to, done] = next, c = this.cam, r = this.r, gl = r.domElement, w = Math.min(to.width, gl.width), h = Math.min(to.height, gl.height), q = r.getPixelRatio(), g = { p: new THREE.Vector3(), t: new THREE.Vector3() }, kept = { p: c.position.clone(), q: c.quaternion.clone(), a: c.aspect, z: c.zoom, s: this.span.clone(), d: this.pad.clone() };
+    this.pad.set(0, 0); this.span.set(1000, 1000 * h / w); c.aspect = w / h; c.clearViewOffset(); c.zoom = this.stand(v, g); c.position.copy(g.p); c.lookAt(g.t); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    r.setScissorTest(true); r.setScissor(0, 0, w / q, h / q); r.setViewport(0, 0, w / q, h / q); r.render(this.scene, c); const pen = to.getContext('2d')!; this.panes.sketch(pen, c, to.width, to.height); pen.drawImage(gl, 0, gl.height - h, w, h, 0, 0, to.width, to.height); r.setScissorTest(false); r.setViewport(0, 0, kept.s.x, kept.s.y);
+    this.span.copy(kept.s); this.pad.copy(kept.d); c.position.copy(kept.p); c.quaternion.copy(kept.q); c.aspect = kept.a; c.zoom = kept.z; if (kept.d.x || kept.d.y) c.setViewOffset(kept.s.x, kept.s.y, kept.d.x, kept.d.y, kept.s.x, kept.s.y); c.updateProjectionMatrix(); c.updateMatrixWorld(); done();
   }
   private span = new THREE.Vector2(1, 1);
   private resize(quality = this.keen.quality) { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.span.set(w, h); this.r.setPixelRatio(location.search.includes('debug=fast') ? 0.4 : this.keen.ratio(devicePixelRatio, w, h, quality)); this.r.setSize(w, h); this.cam.aspect = w / h; this.wall.shape(w < h * 0.8); if (this.cam.view?.enabled) this.cam.setViewOffset(w, h, this.pad.x, this.pad.y, w, h); this.cam.updateProjectionMatrix(); }

@@ -53,5 +53,15 @@ export class Panes {
       p.box.style.transform = `matrix3d(${f(x[0])},${f(x[1])},0,${f(x[2])},${f(y[0])},${f(y[1])},0,${f(y[2])},0,0,1,0,${f(t[0])},${f(t[1])},0,${f(t[2])})`; const soft = blur(t[2]); p.box.style.filter = soft > 0.5 ? `blur(${soft.toFixed(1)}px)` : '';
     }
   }
+  /** 换视角的小图：先把这些图按大致的位置画在底下，3D 画面再盖上去 */
+  sketch(g: CanvasRenderingContext2D, cam: THREE.PerspectiveCamera, w: number, h: number) {
+    g.clearRect(0, 0, w, h); const at = new THREE.Vector3(), l = [...this.all.values()].filter(p => p.ok).sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
+    for (const p of l) {
+      let seen = true; for (let o: THREE.Object3D | null = p.mesh; o && seen; o = o.parent) seen = o.visible; if (!seen) continue; this.m.copy(p.mesh.matrixWorld); if (p.at) this.m.multiply(p.at); const n = this.m.elements, r = p.w * OVER / 2;
+      if ((cam.position.x - n[12]) * n[8] + (cam.position.y - n[13]) * n[9] + (cam.position.z - n[14]) * n[10] <= 0) continue; const [a, b, c] = [[-r, r], [r, r], [-r, -r]].map(([x, y]) => { at.set(x, y, 0).applyMatrix4(this.m).project(cam); return [(at.x + 1) / 2 * w, (1 - at.y) / 2 * h, at.z]; }); if ([a, b, c].some(v => v[2] > 1)) continue;
+      const { naturalWidth: W, naturalHeight: H } = p.img, k = Math.min(W, H); g.setTransform(b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1], a[0], a[1]); g.drawImage(p.img, (W - k) / 2, (H - k) / 2, k, k, 0, 0, 1, 1); if (p.tone) { g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${p.tone().map(v => Math.round(v * 255)).join(',')})`; g.fillRect(0, 0, 1, 1); g.globalCompositeOperation = 'source-over'; }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
   dispose() { for (const k of [...this.all.keys()]) this.set(k); this.el.remove(); }
 }
