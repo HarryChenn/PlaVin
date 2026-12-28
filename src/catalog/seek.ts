@@ -1,6 +1,7 @@
 import { type Entry, find, fold, isBy, keep, keyOf, loadAll, state, titled } from './all';
 import { countryName } from './country';
 import { type Coded, deepMeta, findCodes, findDeep, findMade, findSongs, findStyle, type Song, styleHits } from './deep';
+import { filmHits } from './films';
 import { findLink, linkOf } from './bring';
 import { barcodeOf, findBarcode } from './barcode';
 import { discogsToken } from './discogs';
@@ -19,7 +20,7 @@ import { inYears, split } from './words';
 /** 换个写法再找：of 是打进去的字，to 是猜的写法。same：只差空格或标点，排在前面；also：字面上也搜到几张，一起列 */
 export interface Fix { of: string; to: string; same: boolean; also: boolean; /** 是拼音认出来的 */ han: boolean; rows: Entry[] }
 /** 手里有的几份名单 */
-export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]; old: Album[]; fix?: Fix; /** 打的是唱片编号 */ nos?: Coded[]; /** 一头打的是厂牌：lead 时排在按名字搜到的前面 */ made?: { lead: boolean; l: Entry[] }; /** 打的是一种风格：最热门的几张 */ kin?: Entry[]; /** 按歌名找到的 */ songs?: Song[] }
+export interface Piles { pk: Album[]; all: Entry[]; deep: Entry[]; more: Album[]; old: Album[]; fix?: Fix; /** 打的是唱片编号 */ nos?: Coded[]; /** 一头打的是厂牌：lead 时排在按名字搜到的前面 */ made?: { lead: boolean; l: Entry[] }; /** 打的是一种风格：最热门的几张 */ kin?: Entry[]; /** 打的是一部片子：它的原声唱片 */ film?: Entry[]; /** 按歌名找到的 */ songs?: Song[] }
 
 /** 按歌名找；打的是中文译名就连原名一起找，两边都有的（挪威的森林）先列照原样搜到的 */
 export async function findTunes(text: string): Promise<Song[]> {
@@ -28,25 +29,29 @@ export async function findTunes(text: string): Promise<Song[]> {
 
 /** 按名字到分片里找，每到一批交给 put */
 type Deeper = (t: string, put?: (l: Entry[]) => void) => Promise<Entry[]>;
+/** titanic ost：已经认出是哪部片子，就别再猜是不是拼错了 */
+const scored = async (text: string) => !/[\u4e00-\u9fff]/.test(text) && (await filmHits(text).catch(() => [])).length > 0;
 /** 打的是拼音就不用等整份名单：分片里没几张时马上去认，认出来先列，到一批列一批 */
 export async function heard(text: string, rows: Entry[], deeper: Deeper, put: (f: Fix) => void): Promise<void> {
+  if (await scored(text)) return;
   const nick = nicked(text), full = nick || spelt(text), to = full || (rows.length > 12 ? '' : await sounded(text, rows.length > 0).catch(() => '')); if (!to) return; const show = (l: Entry[]) => { if (l.length) put({ of: text, to, same: !!full && !nick, also: (!full || !!nick) && rows.length > 0, han: !full || !!nick, rows: l }); }; show(await deeper(to, show));
 }
 /** 看看打的字是不是换个写法更对。rows 是照原样搜到的 */
 export async function mend(text: string, rows: Entry[], pk: Album[], deeper: Deeper): Promise<Fix | undefined> {
+  if (await scored(text)) return;
   const nick = nicked(text), near = nick || spelt(text) || joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), said = near || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
     // 拼错了又碰巧搜到几张冷门的（micheal jackson、madona）：没有艺人叫这个，改对了又正好是一位有名的，也列出来
     typo = near || said || hot.length > 3 || rows.filter(e => isBy(e.a, text)).length > 3 ? '' : spelled(state.list, text), to = near || said || (!found || state.list.slice(0, 6000).some(e => e.a.artist === typo) ? typo : ''), more = to ? await deeper(to) : [];
   return to ? { of: text, to, same: !!near && !nick, also: (!!nick || !near) && found > 0, han: !!said || !!nick, rows: more } : undefined;
 }
 /** 几份名单并成一份，同一张只列一次。guess：照原样一张都没有，列的是猜的写法；named：打的是一整类、一种风格时，只按名字搜到的那些 */
-export function merge(text: string, { pk, all, deep, more, old, fix, nos = [], made, kin: like, songs }: Piles): { list: Album[]; guess: boolean; named?: Album[] } {
+export function merge(text: string, { pk, all, deep, more, old, fix, nos = [], made, kin: like, film, songs }: Piles): { list: Album[]; guess: boolean; named?: Album[] } {
   const mine = new Map(pk.map(a => [a.id, a])), look = (t: string, d: Entry[]) => find(all, t, d).map(x => mine.get(x.id) ?? x), { years } = split(text), f = fix?.of === text ? fix : undefined, near = f ? look(f.to, f.rows) : [], words = fold(text).split(' ').filter(Boolean), ids = new Set<string | undefined>();
   const hits = pk.filter(x => matchPick(x, text)), /* 只是年份、厂牌、流派对上的精选，不排在名字对上的前面：搜 1984 先出 Van Halen 那张 */ named = (x: Album) => words.every(w => ` ${fold(`${x.artist} ${x.title} ${x.alias ?? ''}`)}`.includes(/^[\x00-\u024f]/.test(w) ? ` ${w}` : w));
   const got = [...f?.same ? near : [], ...hits.filter(named), ...look(text, deep), /* 精选里没有这一版的，换成有全部版本的那一份 */ ...nos.map(x => { const m = mine.get(x.e.a.id); return m?.pressings.some(p => p.id === x.p.id) ? m : x.e.a; }), ...hits, ...more.filter(x => inYears(years, fold(x.title), x.year)), ...words.length ? old.filter(x => matchOld(x, words)) : []];
   const press = made?.l.map(x => mine.get(x.a.id) ?? x.a) ?? [], own = f?.also ? got.filter(x => isBy(x, text)).length > (f.han ? 3 : 0) ? [...got, ...near] : [...near, ...got] : got.length ? got : near, list = (made?.lead ? [...press, ...own] : [...own, ...press]).filter(x => { if (ids.has(x.id) || x.mb && ids.has(x.mb)) return false; ids.add(x.id); if (x.mb) ids.add(x.mb); return true; }), guess = !!f && !got.length && !press.length && !!near.length;
-  // 打的是一整类、一种风格：正好叫这个名字的几张在前，接着是这一类里热门的
-  const kin = kinRows(text, all) ?? like ?? [], had = new Set<string>(), t = fold(titled(split(text).name)); if (kin.length) return { list: [...list.filter(a => fold(titled(a.title)) === t).slice(0, 4), ...kin.map(e => mine.get(e.a.id) ?? e.a), ...list].filter(a => !had.has(a.id) && had.add(a.id)), guess: false, named: years.length ? [] : list };
+  // 打的是一整类、一种风格、一部片子：正好叫这个名字的几张在前，接着是这一类里热门的、这部片子的原声
+  const kin = film?.length ? film : kinRows(text, all) ?? like ?? [], had = new Set<string>(), t = fold(titled(split(text).name)); if (kin.length) return { list: [...list.filter(a => fold(titled(a.title)) === t).slice(0, 4), ...kin.map(e => mine.get(e.a.id) ?? e.a), ...list].filter(a => !had.has(a.id) && had.add(a.id)), guess: false, named: years.length || film?.length ? [] : list };
   // 只有歌名对上：列这几首歌在的唱片
   return list.length || !songs ? { list, guess } : { list: [...new Set(songs.map(x => mine.get(x.a.id) ?? x.a))], guess };
 }
@@ -73,9 +78,10 @@ export async function searchAll(text: string, put: (f: Found) => void, live: () 
   void rows.then(async l => await nos || kind ? undefined : heard(text, l, deeper, f => { if (!sure) { p.deep = l; p.fix = f; show(); } })).catch(() => {});
   // 一整类、一种风格、厂牌带年份：直接列那些唱片
   const kind = kindsIn(text).length > 0, like = kind ? undefined : findStyle(text).then(async s => { if (s) { p.kin = keep(await styleHits(s.name, text)); show(); } }).catch(() => {});
+  const film = filmHits(text).then(l => { if (l.length) { p.film = keep(l); show(); } }).catch(() => {});
   [p.pk, songs] = await Promise.all([picks(), tunes]); show(); p.deep = await rows; show(); if (!kind && (p.deep.length <= 12 || split(text).years.length)) { const x = await findMade(text).catch(() => undefined); if (x?.l.length && (p.deep.length <= 12 || !x.who)) { keep(x.l); p.made = { lead: x.l.length >= p.deep.length, l: x.l }; show(); } }
   const bar = barcodeOf(text); if (bar && !await nos && !p.deep.length) { if (bar.ok && live()) await findBarcode(bar.code).then(r => { p.nos = r.l; p.more = r.more; }, e => { err = e; }); return show(true); }
   await Promise.all([loadAll(meta).catch(() => {}), old]); if (!live()) return;
-  await like; if (!await nos && !kind && !p.kin?.length) p.fix = await mend(text, p.deep, p.pk, deeper).catch(() => p.fix); sure = true; show(); if (n || !live() || text.length < 2 && !/[^\x00-\x7f]/.test(text)) return show(true);
+  await Promise.all([like, film]); if (!await nos && !kind && !p.kin?.length) p.fix = await mend(text, p.deep, p.pk, deeper).catch(() => p.fix); sure = true; show(); if (n || !live() || text.length < 2 && !/[^\x00-\x7f]/.test(text)) return show(true);
   await searchOnline(text, l => { p.more = l; show(); return live(); }, p.deep).catch(e => { err = e; }); show(true);
 }

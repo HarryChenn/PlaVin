@@ -19,6 +19,7 @@
   - 厂牌和艺人一起打（blue note coltrane、滚石 罗大佑、columbia miles davis 1959）列出他在这家出的唱片（`deep.ts` 的 findMade）：两份索引取交集；大厂只存了最热门的几百张，不够十二张时再翻这位最热门的 24 张有没有这家的版本。厂牌的中文叫法和缩写在 `nick.ts` 的 MAKERS
   - 打的是一整类（爵士、摇滚 70年代、jazz 1959）：先给一张进这个分类的卡片，下面直接列这一类（那几年）的唱片（`kinds.ts` 的 kindsIn）；打风格的名字（city pop 80s、瞪鞋）、厂牌带年份（blue note 1960）也一样，列的是那种风格、那家厂牌的唱片，不是名字里碰巧有这几个字的（`deep.ts` 的 styleHits / findMade）。“日本 爵士”“华语摇滚”是两类都占的；唱机页的唱片柜里也这样搜（`seek.ts` 的 merge 和 searchAll 共用）
   - 歌名和人一起打（晴天 周杰伦）：没有叫这个名字的唱片时，列这首歌在的那张和唱它的人（`artists.ts` 的 voices）
+  - 打电影、动画、游戏的名字（教父、龙猫、塞尔达、titanic ost），最前面是原声唱片；一百八十多部的译名在 `films.ts`，手工加，只收通行的译名；唱片名里得真写着这个片名、又是原声类的才算
   - 厂牌页、风格页能按年代看、按年份排（选了才把几百张的名单取全，两三兆），年代写在网址里：`#/label/Blue%20Note/1960`；搜索里带着年代的，卡片直接进到那十年
   - 没有封面图的歌手，圆头像里画一张小唱片，不再是被切断的字（`art.ts` 的 drawFace）
   - 打的是专辑名（rumours、love supreme、月之暗面），也先给出唱它的人；开头的 The、A 打不打都行；只署姓的 Karajan 和 Herbert von Karajan 只列一位；搜索结果写上年份，几张都叫 Greatest Hits 的分得开；精选从词头对起，搜 low 不再先出 Yellow Magic Orchestra
