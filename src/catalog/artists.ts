@@ -27,6 +27,8 @@ export function singers(q: string, list: Album[], max = 4): Artist[] {
   if (l.length && titled(l[0].title) === titled(q) && !mine(l[0])) { const x = names(l[0])[0]; if (x) { if (out.length >= max) out.pop(); add(x, l[0]); } }
   // 打的是外号、别的写法：前面大半都是同一位的
   if (!out.length && l.length) { const x = names(l[0])[0], head = l.slice(0, 12); if (x && head.length > 3 && head.filter(a => his(a, x)).length > head.length * 0.6) add(x, l[0]); }
+  // 打的是“歌手 + 专辑名”（frank ocean blonde、周杰伦 范特西）：头几张里，名字整个写在打的字里的那位
+  if (!out.length) for (const a of l.slice(0, 3)) { const x = names(a).find(x => forms(x).some(f => f.length > 1 && f !== k && (east(f) ? k.includes(f) : ` ${k} `.includes(` ${f} `)))); if (x) { add(x, a); break; } }
   // 有的唱片只写着他另一种文字的名字：两个名字一起带到他的页面去
   for (const x of out) { if (aka(x.raw).length > 1 || l.every(a => !his(a, x.raw) || isBy(a, x.raw))) continue; const other = l.flatMap(names).flatMap(y => aka(y).length > 1 ? aka(y) : []).find(y => east(y) !== east(x.raw) && kin(x.raw).has(bare(y))); if (other) x.raw = `${x.raw} = ${other}`; }
   for (const a of l) { const x = mine(a); if (x) x.n++; }
