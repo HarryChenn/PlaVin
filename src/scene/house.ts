@@ -1,4 +1,5 @@
-import type { Album, Pressing } from '../catalog/types';
+import type { Album, Bag as Said, Pressing } from '../catalog/types';
+import { remarksOf } from '../catalog/remarks';
 import { codeOf } from '../catalog/country';
 import { rng } from '../rng';
 import { dimsOf } from '../audio/groove';
@@ -11,13 +12,21 @@ const ENGLISH = new Set(['GB', 'US', 'CA', 'IE', 'AU', 'NZ', 'ZA', 'JM']);
 /** 这一版是不是装在这种袋子里。78 转单张都是；资料写明的（Company Sleeve、Die-Cut Sleeve）也是，除非有这一版自己的照片；pic：手上有这张专辑的封面图；
  *  没写又没有图的，1979 年以前英语国家出的七寸单曲按这种画：那时配图片封套的主要是欧洲大陆和日本 */
 export function bagged(a: Pick<Album, 'source'>, p: Pressing, pic: boolean): '' | 'said' | 'likely' {
-  const t = p.notes ?? ''; if (p.coverUrl || a.source === 'archive' || p.packaging === 'box' || p.packaging === 'gatefold' || p.sides.length > 2 || p.shape) return '';
+  const t = p.notes ?? ''; if (p.coverUrl || a.source === 'archive' || p.packaging === 'box' || p.packaging === 'gatefold' || p.shape) return ''; if (p.bag && bagOf(p)) return 'said'; if (p.sides.length > 2) return '';
   if (p.packaging === 'paper') return 'said'; if (p.rpm === 78 || /\b(picture|poster|laminated|printed|screen\w*|hand[- ]?\w*|fold[\w-]*|flip[- ]?back) ?(sleeve|cover|bag|jacket)|\bPS\b/i.test(t)) return '';
-  if (/\b(company|generic|die[- ]?cut|disco|stock|house)\b[^,;]*\b(sleeve|cover|jacket|bag)\b|\bdie[- ]?cut\b/i.test(t)) return 'said';
+  if (bagOf(p)) return 'said';
   return !pic && p.size === 7 && !/\bEP\b|album|compilation|flexi/i.test(t) && yearOf(p) < 1979 && ENGLISH.has(codeOf(p.country) ?? '') ? 'likely' : '';
 }
-/** 袋子多宽（单位 1 = 10 厘米）、圆窗多大 */
-export const bagSize = (p: Pressing) => ({ w: dimsOf(p).far * 2 + (p.packaging === 'paper' ? 0.06 : 0.09), r: dimsOf(p).label + 0.05 });
+const LONG = (p: Pressing) => p.size > 7 && /\b(LP|Album|Mini-Album|Compilation)\b/.test(p.notes ?? '');
+/** 写明的是哪种袋子：先看备注，再看格式。专辑只写“镂空”的，是封面的设计，不是纸袋 */
+export function bagOf(p: Pressing): Said | undefined {
+  const t = p.notes ?? '', b = p.bag ?? t.split(/[,;]/).map(x => remarksOf(x).bag).find(Boolean) ?? (/\bdie[- ]?cut\b|\bdisco (sleeve|cover|jacket|bag)\b/i.test(t) ? { cut: true as const } : undefined); return b && !b.kind && LONG(p) ? undefined : b;
+}
+/** 素的袋子：写明 plain、generic 又写了颜色的；十寸、十二寸没写颜色的按白的。七寸只写 generic 的多半还是厂牌的 */
+export const bareOf = (b?: Said, size = 12) => b?.kind === 'plain' && (b.hue || size > 7) ? b.hue ?? 'white' : undefined;
+/** 袋子多宽（单位 1 = 10 厘米）、圆窗多大（0 是没开窗：素的专辑封套） */
+export const bagSize = (p: Pressing) => { const b = bagOf(p); return { w: dimsOf(p).far * 2 + (p.packaging === 'paper' ? 0.06 : 0.09), r: bareOf(b, p.size) && !b!.cut && LONG(p) ? 0 : dimsOf(p).label + 0.05 }; };
+const STOCK: Record<string, string> = { white: '#f0ece2', black: '#201e1d', brown: '#a98357', kraft: '#bd9763', red: '#a83a30', blue: '#31557f', green: '#386a4d', yellow: '#dcb03f', orange: '#cf6e30', pink: '#d993a0', grey: '#9b988f' };
 type Bag = { g: Ctx; name: string; /** 圆窗半径 */ r: number; /** 纸 */ stock: string; /** 主色 */ hue: string; ink: string; R: () => number; rpm: string };
 const TAU = Math.PI * 2, C = 500;
 const disc = (g: Ctx, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(C, C, r, 0, TAU); g.fill(); }, ring = (g: Ctx, r: number, w: number, c: string) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(C, C, r, 0, TAU); g.stroke(); };
@@ -59,15 +68,16 @@ const ERA: [number, string[]][] = [[1958, ['frame']], [1968, ['stripe', 'repeat'
 /** 画一面，两面一样。r 是圆窗半径，按边长 1 算。没有厂牌的，袋子上什么都不印 */
 export function drawHouse(g: Ctx, size: number, a: Album, p: Pressing, r: number) {
   const { bg, pal } = paperOf(a, p), y = p.rpm === 78 ? Math.min(1957, yearOf(p)) : yearOf(p), name = p.label.replace(/\s*\(\d+\)$/, '').trim(), at = ERA.findIndex(e => y < e[0]), R = rng(`bag${name}${at}`), kind = ERA[at][1][Math.floor(R() * ERA[at][1].length)];
-  let hue = vivid(bg) > 45 ? bg : hottest(pal); if (lum(hue) > 0.7) hue = mix(hue, '#3a2a1a', 0.3); if (vivid(hue) < 40) hue = ['#8c2f26', '#28506e', '#2f5d46', '#b5642a'][Math.floor(R() * 4)]; const kraft = kind === 'frame', stock = kraft ? ['#c9a873', '#d6bd92', '#bfa67c'][Math.floor(R() * 3)] : pale(mix('#efe5cf', hue, 0.06), 0.84);
+  const b = bagOf(p), bare = bareOf(b, p.size), told = b?.hue && !/white|black|grey/.test(b.hue) ? STOCK[b.hue] : undefined;
+  let hue = told ?? (vivid(bg) > 45 ? bg : hottest(pal)); if (!told && lum(hue) > 0.7) hue = mix(hue, '#3a2a1a', 0.3); if (vivid(hue) < 40) hue = ['#8c2f26', '#28506e', '#2f5d46', '#b5642a'][Math.floor(R() * 4)]; const kraft = kind === 'frame', stock = kraft ? ['#c9a873', '#d6bd92', '#bfa67c'][Math.floor(R() * 3)] : pale(mix('#efe5cf', hue, 0.06), 0.84);
   g.save(); g.scale(size / 1000, size / 1000); g.beginPath(); g.rect(0, 0, 1000, 1000); g.clip();
-  if (name) DRAW[kind]({ g, name, r: r * 1000, stock, hue, ink: kraft ? deep(hue, 0.17) : deep(hue), R, rpm: p.rpm === 33 ? '33⅓' : String(p.rpm) }); else { g.fillStyle = y < 1968 ? '#cdb083' : '#efe9dc'; g.fillRect(0, 0, 1000, 1000); }
+  if (bare) { g.fillStyle = STOCK[bare]; g.fillRect(0, 0, 1000, 1000); } else if (name) DRAW[kind]({ g, name, r: r * 1000, stock, hue, ink: kraft ? deep(hue, 0.17) : deep(hue), R, rpm: p.rpm === 33 ? '33⅓' : String(p.rpm) }); else { g.fillStyle = y < 1968 ? '#cdb083' : '#efe9dc'; g.fillRect(0, 0, 1000, 1000); }
   // 便宜的薄纸：颗粒粗一点，墨印得不太匀
-  const N = 200, [c, h] = canvas(N), d = h.createImageData(N, N), Q = rng(name + 'grain'); for (let i = 0; i < N * N; i++) { d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = Q() < 0.5 ? 0 : 255; d.data[i * 4 + 3] = Q() * 16; } h.putImageData(d, 0, 0); g.drawImage(c, 0, 0, 1000, 1000); g.restore();
+  const N = 200, [c, h] = canvas(N), d = h.createImageData(N, N), Q = rng(name + 'grain'); for (let i = 0; i < N * N; i++) { d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = Q() < 0.5 ? 0 : 255; d.data[i * 4 + 3] = Q() * (bare === 'black' ? 6 : bare ? 9 : 16); } h.putImageData(d, 0, 0); g.drawImage(c, 0, 0, 1000, 1000); g.restore();
 }
 /** 平面的一整只袋子，圆窗里露出唱片。label 是按这一版画好的标芯，没给就用小图标上那种没有字的 */
 export function drawBagged(g: Ctx, size: number, a: Album, p: Pressing, label?: CanvasImageSource) {
-  const { w, r } = bagSize(p), m = size / 2, k = size / w, D = Math.round(dimsOf(p).far * 2 * k), q = dimsOf(p).label * k; drawHouse(g, size, a, p, r / w); g.save(); g.beginPath(); g.arc(m, m, r * k, 0, TAU); g.clip(); g.fillStyle = '#857a69'; g.fillRect(0, 0, size, size); g.drawImage(drawDiscIcon(D, p, a), m - D / 2, m - D / 2, D, D);
+  const { w, r } = bagSize(p), m = size / 2, k = size / w, D = Math.round(dimsOf(p).far * 2 * k), q = dimsOf(p).label * k; drawHouse(g, size, a, p, r / w); if (!r) return; g.save(); g.beginPath(); g.arc(m, m, r * k, 0, TAU); g.clip(); g.fillStyle = '#857a69'; g.fillRect(0, 0, size, size); g.drawImage(drawDiscIcon(D, p, a), m - D / 2, m - D / 2, D, D);
   if (label) { g.save(); g.beginPath(); g.arc(m, m, q, 0, TAU); g.clip(); g.drawImage(label, m - q, m - q, q * 2, q * 2); g.restore(); g.fillStyle = '#857a69'; g.beginPath(); g.arc(m, m, (p.largeHole ? 0.191 : 0.036) * k, 0, TAU); g.fill(); }
   g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = size * 0.006; g.shadowColor = '#000a'; g.shadowBlur = size * 0.02; g.beginPath(); g.arc(m, m, r * k + size * 0.003, 0, TAU); g.stroke(); g.restore();
 }

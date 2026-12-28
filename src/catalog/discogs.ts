@@ -1,5 +1,6 @@
 import { hubOf } from './tag';
 import type { Album, Plate, Pressing, Side } from './types';
+import { paced, type Remarks, remarksOf, sentences, turned } from './remarks';
 import { getJson } from './musicbrainz';
 import { fold, genreName } from './all';
 import { splitSides } from './guess';
@@ -139,14 +140,22 @@ export function seeNotes(l: Pressing['look'], notes = ''): string | undefined {
 }
 export const withNotes = (p: Pressing, see?: string): Pressing => see ? { ...p, look: { ...parseVinylLook(see), text: p.look.text } } : p;
 /** 备注里专讲别的版本、只有一部分是彩胶、或者对着光才看得出颜色的，都不算数 */
-const NOT_THIS = /\b(some|also|other|another|exists?|available|first \d|black|versions?|held|hold|light source|promo|mistake|originally|different|standard|regular|remaining|only one|sleeves?|covers?|wallet|copies (?:are|were|come|have|pressed)|and \d+)\b|(?:^|[^f] )\b(?!180)\d+ ?(?:x |on |in |pressed |copies on)|\b(?:test|tp)\b|release\/|\[|\bbrown\b/i;
-const HUE = '(?:light |dark |deep |pale |neon |opaque |solid )?(?:red|blue|green|yellow|orange|pink|purple|white|gold|silver|gr[ea]y|violet|turquoise|magenta|amber)', NOTED = new RegExp(`^(?:[\\w ,'"&-]*?\\b(?:on|in) (?:a )?)?(?:(?:strictly )?limited (?:edition )?)?(?:180 ?g(?:r|ram)?s? )?((?:(?:clear|transparent|translucent|coloured|colored) )?${HUE}(?:(?:[ /,&-]| and )+(?:clear|transparent|translucent|${HUE})){0,3})(?: colou?red)? vinyl\\b((?: with (?:\\w+ ){0,4}(?:splatter|smoke|swirl|marble|speckles|glitter))?)`, 'i');
-/** 格式里没写胶色，备注写明这一版是什么胶的（“Pressed on transparent orange vinyl”） */
-export function noted(p: Pressing, notes = ''): Pressing {
-  const see = seeNotes(p.look, notes); if (see) return withNotes(p, see); if (!p.assumed?.includes('胶色') || p.looks || !notes || NOT_THIS.test(notes)) return p;
-  const said = notes.split(/[.;\n]+\s*/).map(x => NOTED.exec(x.trim())).filter(Boolean).map(m => (m![1] + m![2]).trim()); if (said.length !== 1) return p;
-  const look = parseVinylLook(said[0]); return look.style === 'black' || look.loose === '胶色' ? p : { ...p, look: { ...look, text: said[0].toLowerCase().replace(/(^|[ /-])[a-z]/g, x => x.toUpperCase()).replace(/ (With|And) /g, x => x.toLowerCase()) }, assumed: p.assumed.filter(x => x !== '胶色').concat(look.loose ?? []) };
+const NOT_THIS = /\b(some|also|other|another|exists?|available|first \d|black|versions?|held|hold|light source|promo|mistake|originally|different|standard|regular|remaining|only one|sleeves?|covers?|wallet|copies (?:are|were|come|have|pressed)|and \d+)\b|(?<!\b(?:of|to|:) ?)\b(?!180)\d+ ?(?:x |on |in |pressed |copies (?:on|in|of)\b)|\b(?:test|tp)\b|release\/|\[|\bbrown\b/i;
+const HUE = '(?:light |dark |deep |pale |neon |opaque |solid )?(?:red|blue|green|yellow|orange|pink|purple|white|gold|silver|gr[ea]y|violet|turquoise|magenta|amber|lilac|lavender|teal|mint|cream|beige|maroon|burgundy|olive|aqua|navy|coral|peach|bronze|copper|clear|transparent)', LIKE = 'clear|transparent|translucent|opaque|marbled?|splatter(?:ed)?|swirl(?:ed)?|smoke|haze';
+const NOTED = new RegExp(`^(?:[\\w ,'"&:-]*?\\b(?:on|in) (?:a )?)?(?:(?:strictly )?limited (?:edition )?)?(?:180 ?g(?:r|ram)?s? )?((?:(?:translucent|coloured|colored) )?${HUE}(?:(?:[ /,&-]| and )+(?:${LIKE}|${HUE})){0,3})(?: colou?red)? vinyl\\b((?: with (?:[\\w,]+ ){0,5}(?:splatter|smoke|swirl|marble|speckles|glitter))?)`, 'i'), TINTED = new RegExp(`\\b(?:${HUE}|black|brown|${LIKE}|colou?red)\\b.{0,30}\\b(?:vinyls?|wax)\\b|\\b(?:vinyls?|wax)\\b.{0,30}\\b(?:available|black|colou?rs?)\\b`, 'i');
+/** 格式里没写胶色，备注写明这一版是什么胶的（“Pressed on transparent orange vinyl”），只留那几个字 */
+export function tintOf(p: Pressing, notes = ''): string | undefined {
+  if (!p.assumed?.includes('胶色') || p.looks || !notes) return; const l = sentences(notes).filter(s => TINTED.test(s)); if (l.some(s => NOT_THIS.test(s))) return;
+  const said = new Map(l.map(s => NOTED.exec(s)).filter(Boolean).map(m => [m![1].toLowerCase(), m!])); if (said.size !== 1) return; const [m] = said.values(), look = parseVinylLook((m[1] + m[2]).trim()); return look.style === 'black' || look.loose === '胶色' ? undefined : `${m[1]} vinyl${m[2]}`;
 }
+export function noted(p: Pressing, notes = ''): Pressing {
+  const see = seeNotes(p.look, notes); if (see) return withNotes(p, see); const t = tintOf(p, notes)?.replace(/ vinyl\b/, ''); if (!t) return p; const look = parseVinylLook(t);
+  return { ...p, look: { ...look, text: t.toLowerCase().replace(/(^|[ /-])[a-z]/g, x => x.toUpperCase()).replace(/ (With|And) /g, x => x.toLowerCase()) }, assumed: p.assumed!.filter(x => x !== '胶色').concat(look.loose ?? []) };
+}
+/** 备注里写明、格式里没写的：折门、纸袋；盒装和本来就写了的不动 */
+const wrapped = (p: Pressing, r: Remarks): Pressing => p.packaging !== 'single' ? p : r.fold ? { ...p, packaging: 'gatefold' } : r.bag ? { ...p, bag: r.bag } : p;
+/** 一面 33、一面 45 的，备注写明是哪一面就照它 */
+function spun(p: Pressing, sides: Side[], r: Remarks): { p: Pressing; sides: Side[] } { sides = turned(sides, r, p.notes); const l = paced(sides, r, !!p.mixed || !!p.plates?.some(x => x.mixed)); return l === sides || p.mixed || p.plates ? { p, sides: l } : { p: { ...p, mixed: [...new Set(l.flatMap(s => s.rpm ?? []))] }, sides: l }; }
 /** 盘面图案：格式文字说有什么，备注说在哪一面；有整面空白又写了 Etched 的，是蚀刻 */
 export function findHolo(p: Pressing, sides: Side[], notes = ''): Pressing['holo'] {
   const blank = sides.findIndex(s => !s.tracks.length), f = parseHolo(p.notes ?? '', blank >= 0), n = f?.kind === 'foil' || f?.kind === 'etched' ? undefined : holoNotes(notes); if (!f && !n) return undefined;
@@ -166,7 +175,7 @@ export function fromDump(v: string[], list: string[][] = []): Pressing {
     if (same && groups.length > 1 && !groups.includes(undefined)) { const each = groups.map(g => ts.filter((_, i) => pair[i] === g)); if (groups.length > discs) sides = each.map((tracks, i) => ({ name: nameOf(i), tracks })); else { sides = each.flatMap(l => splitSides(l, 1)).map((x, i) => ({ ...x, name: nameOf(i) })); guessed = true; } if (sides.length % 2) sides.push({ name: nameOf(sides.length), tracks: [] }); }
     else if (cut.length || ts.length === 2) { const c = [0, ...(cut.length ? cut : [1]), ts.length]; sides = c.slice(1).map((e, i) => ({ name: nameOf(i), tracks: ts.slice(c[i], e) })); if (sides.length % 2) sides.push({ name: nameOf(sides.length), tracks: [] }); } else if (ts.length > 2) { sides = splitSides(ts, discs); guessed = true; }
   }
-  sides = fitSides(sides, p); const see = noted(p, notes); return { ...see, holo: findHolo(p, sides, notes), sides, ...(guessed ? { assumed: [...see.assumed ?? [], '分面'] } : {}) };
+  const r = remarksOf(notes), x = spun(wrapped(noted(p, notes), r), fitSides(sides, p), r); return { ...x.p, holo: findHolo(p, x.sides, notes), sides: x.sides, ...(guessed ? { assumed: [...x.p.assumed ?? [], '分面'] } : {}) };
 }
 /** 俄文、希腊文的 А、В 和拉丁字母长得一样 */
 const latin = (s: string) => s.replace(/^[АΑ]/, 'A').replace(/^[ВΒБ]/, 'B').replace(/^[СΓ]/, 'C').replace(/^[ДΔ]/, 'D');
@@ -182,7 +191,7 @@ export function fitSides(sides: Side[], p: Pick<Pressing, 'size' | 'plates' | 'i
 }
 /** 版本详情 → 规格、曲目、封面 */
 function detail(b: Base, r: Release, p?: Pressing): Pressing {
-  const { full, text, qty, discs, plates, parts } = readFormats(r.formats ?? []), x = full || !p ? crate(fromFormat(b, full, text, discs, plates), qty, parts) : p, sides = fitSides(discogsSides(r.tracklist, qty), x);
-  return { ...noted(x, r.notes), holo: findHolo(x, sides, r.notes), notes: withQty(qty, x.notes), sides, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, coverUrl: r.images?.[0]?.uri, backUrl: r.images?.[1]?.uri };
+  const { full, text, qty, discs, plates, parts } = readFormats(r.formats ?? []), x = full || !p ? crate(fromFormat(b, full, text, discs, plates), qty, parts) : p, say = remarksOf(r.notes), y = spun(wrapped(noted(x, r.notes), say), fitSides(discogsSides(r.tracklist, qty), x), say);
+  return { ...y.p, holo: findHolo(x, y.sides, r.notes), notes: withQty(qty, x.notes), sides: y.sides, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, coverUrl: r.images?.[0]?.uri, backUrl: r.images?.[1]?.uri };
 }
 export const fillDiscogs = async (p: Pressing): Promise<Pressing> => p.sides.length ? p : detail(p, await get<Release>(`/releases/${p.id}`), p);

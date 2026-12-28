@@ -216,7 +216,7 @@ export function drawDiscIcon(S: number, p: Pressing, a?: Album, cover?: HTMLImag
 export function grooveProfile(map: GrooveMap, seed: string): { normal: Uint8Array; rough: Uint8Array; n: number } {
   const n = 4096, normal = new Uint8Array(n * 4), rough = new Uint8Array(n * 4), { label, radius, locked } = map.dims, R = rng(seed), N = noise(seed);
   for (let i = 0; i < n; i++) {
-    const r = label + (i + 0.5) / n * (radius - label), inBand = map.bands.some(b => r <= b.r0 && r >= b.r1), wide = !inBand && !!map.bands.length && r > locked && r < map.dims.outer;
+    const r = label + (i + 0.5) / n * (radius - label), inBand = map.bands.some(b => r <= Math.max(b.r0, b.r1) && r >= Math.min(b.r0, b.r1)), wide = !inBand && !!map.bands.length && r > locked && r < map.dims.outer;
     // 响度起伏在实物上是肉眼可见的深浅环纹
     const loud = N(r * 34, 3), fine = Math.sin(i * 1.45) * (0.35 + loud * 0.5) + (R() - 0.5) * 0.3;
     const lip = (r - map.dims.outer) / (radius - map.dims.outer), ny = inBand ? fine * 0.55 : wide ? (Math.sin(i * 0.16) > 0.9 ? 0.5 : 0) : lip > 0 && lip < 0.45 ? -0.2 * Math.sin(lip / 0.45 * Math.PI) : 0;

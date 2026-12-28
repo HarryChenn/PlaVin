@@ -4,7 +4,7 @@ import { Heart, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Album, Packaging, Pressing, VinylStyle } from '../catalog/types';
 import { DIMS, dimsOf } from '../audio/groove';
-import { bagged, drawBagged } from '../scene/house';
+import { bagged, bagOf, bagSize, bareOf, drawBagged } from '../scene/house';
 import { drawCover, drawDiscIcon, drawDiscPair, kraftSheet, loadArtFont } from '../scene/art';
 import { getLang, L, setLang, tr } from '../i18n';
 import { queueCover, spareCover } from '../catalog';
@@ -53,8 +53,9 @@ export function DiscIcon({ p, a, size = 56, pair }: { p: Pressing; a: Album; siz
   const w = dimsOf(p).far / DIMS[12].radius, k = w < 0.57 ? 0.64 - (0.57 - w) * 0.6 : Math.max(0.64, w); return <span className={p.shape ? 'disc-icon cut' : 'disc-icon'} style={{ width: size, height: size }}><canvas ref={ref} style={{ width: size * k, height: size * k }} /></span>;
 }
 const STYLE: Record<VinylStyle, [string, string]> = { black: ['黑胶', 'Black'], solid: ['纯色', 'Solid'], translucent: ['半透明', 'Translucent'], clear: ['透明', 'Clear'], marble: ['大理石纹', 'Marble'], splatter: ['泼溅', 'Splatter'], swirl: ['漩涡', 'Swirl'], half: ['双拼', 'Split'], tri: ['三色', 'Tri-color'], colorInColor: ['套色', 'Color in color'], smoke: ['烟雾', 'Smoke'], picture: ['画胶', 'Picture disc'], glow: ['夜光', 'Glow'], galaxy: ['星云', 'Galaxy'], merge: ['交融', 'Merge'], pinwheel: ['风车', 'Pinwheel'], burst: ['放射', 'Burst'], quad: ['四拼', 'Quad'], sides: ['两面异色', 'A-side/B-side'] };
+const PLAIN: Record<string, [string, string]> = { white: ['白色', 'white'], black: ['黑色', 'black'], brown: ['棕色', 'brown'], kraft: ['牛皮纸', 'kraft'], red: ['红色', 'red'], blue: ['蓝色', 'blue'], green: ['绿色', 'green'], yellow: ['黄色', 'yellow'], orange: ['橙色', 'orange'], pink: ['粉色', 'pink'], grey: ['灰色', 'grey'] };
 const PACK: Record<Packaging, [string, string]> = { single: ['单封套', 'Single sleeve'], gatefold: ['折门封套', 'Gatefold'], paper: ['开窗纸套', 'Paper sleeve'], box: ['盒装', 'Box set'] };
-export const styleName = (s: VinylStyle) => L(...STYLE[s]), /** 装在厂牌纸袋里的写纸套；只是照年代和国家猜的不写 */ packOf = (a: Album, p: Pressing) => { const b = bagged(a, p, false); return b === 'likely' ? '' : L(...PACK[b ? 'paper' : p.packaging]); };
+export const styleName = (s: VinylStyle) => L(...STYLE[s]), /** 装在厂牌纸袋里的写纸套；只是照年代和国家猜的不写 */ packOf = (a: Album, p: Pressing) => { const b = bagged(a, p, false), c = b && bareOf(bagOf(p), p.size); if (b === 'likely') return ''; if (!c) return L(...PACK[b ? 'paper' : p.packaging]); const cut = bagSize(p).r > 0, [zh, en] = PLAIN[c] ?? PLAIN.white; return L(cut ? `${zh}开窗纸套` : `素面${zh.replace('色', '')}封套`, `Plain ${en} ${cut ? 'die-cut ' : ''}sleeve`); };
 export { rpmText } from '../scene/turntables';
 /** 没取到的，网一通自己再取 */
 export const useOnline = (on: boolean, f: () => void) => useEffect(() => { if (!on) return; addEventListener('online', f); return () => removeEventListener('online', f); }, [on]);

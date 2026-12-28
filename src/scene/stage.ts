@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Album, Pressing, Rpm, Track } from '../catalog/types';
-import { buildGroove, dimsOf, radiusFor, type GrooveMap, type NeedleSpot } from '../audio/groove';
+import { buildGroove, dimsOf, dropFor, radiusFor, type GrooveMap, type NeedleSpot } from '../audio/groove';
 import { Deck, REST_R } from '../audio/deck';
 import { DeckAudio } from '../audio/engine';
 import { Tube } from '../audio/tube';
@@ -60,7 +60,7 @@ export class Stage {
     this.room(); r.localClippingEnabled = true; this.spec = turntable(this.place.deck); this.audio.volume = savedVolume(); this.rig = buildTurntable(this.spec); this.scene.add(this.rig.root); this.hifi = this.wire(buildHifi(this.place)); this.lay(this.rig); this.tune();
     this.staged = Promise.allSettled([this.ready, this.rig.ready, this.hifi.ready]).then(() => Promise.race([laid(), wait(6000)])).then(() => new Promise<void>(ok => { requestAnimationFrame(() => requestAnimationFrame(() => ok())); setTimeout(ok, 1500); })).then(() => { this.shownUp = true; if (!this.dead) this.emit(); });
     this.ctl = new OrbitControls(this.cam, r.domElement); this.ctl.enableDamping = true; this.ctl.enablePan = false; this.ctl.minDistance = 1.4; this.ctl.maxDistance = 21; this.ctl.maxPolarAngle = 1.5; this.ctl.enabled = false;
-    this.deck.onDrop = () => this.audio.needleDrop(); this.audio.onError = () => this.say(L('有音频没能加载', 'Some audio could not be loaded')); this.audio.onShut = () => this.say(L('浏览器要点一下才肯出声：点一下画面', 'Your browser needs a tap before it plays sound: tap anywhere'));
+    this.deck.onDrop = () => { this.audio.needleDrop(); if (/runOut|locked/.test(this.deck.spot.zone)) this.sayWay(true); }; this.audio.onError = () => this.say(L('有音频没能加载', 'Some audio could not be loaded')); this.audio.onShut = () => this.say(L('浏览器要点一下才肯出声：点一下画面', 'Your browser needs a tap before it plays sound: tap anywhere'));
     const d = r.domElement; d.style.touchAction = 'none'; d.addEventListener('pointerdown', this.onDown, { capture: true }); d.addEventListener('pointermove', this.onMove); for (const n of ['pointerdown', 'pointermove'] as const) d.addEventListener(n, this.stir); addEventListener('keydown', this.stir); d.addEventListener('pointerleave', () => { if (!this.drag) this.setHover('', 0, 0); }); d.addEventListener('wheel', () => { if (this.view !== 'free') this.setView('free'); }, { capture: true, passive: true }); addEventListener('pointercancel', this.onUp); addEventListener('pointerup', this.onUp);
     this.ro = new ResizeObserver(() => { this.resize(); this.frozen = 0; this.stir(); }); this.ro.observe(el); this.resize(); this.raf = requestAnimationFrame(this.frame); document.addEventListener('visibilitychange', this.hide);
   }
@@ -285,8 +285,11 @@ export class Stage {
   park() { this.deck.park(); }
   /** 停止：唱臂归位，唱盘停转 */
   stop() { this.stopAuto(); this.cont = false; this.deck.park(); this.deck.motor = false; }
+  /** 从里往外放的那一面：唱臂要动的时候说一声该落哪儿；针落在了最外沿，再说一遍 */
+  private sayWay(again = false) { const g = this.deck.groove, k = `${this.loadId}/${this.side}`; if (!g || g.way < 0 || !again && this.wayTold === k) return; this.wayTold = k; this.say(L('这一面从里往外放，唱针落在里圈', 'This side plays from the inside out: the needle goes down at the inner edge'), 5); }
+  private wayTold = '';
   /** 抬臂、移到某一曲前的空槽、落下 */
-  cueTrack(i: number) { this.unlock(); const g = this.deck.groove; if (!g) return; /* 这一面没有第 i 首就从头放 */ if (!g.bands[i]) i = 0; if (this.pressing && this.deck.speed !== this.plate!.rpm) this.setSpeed(this.plate!.rpm); if (!this.deck.motor) this.toggleMotor(); this.deck.moveTo(i === 0 ? g.dims.outer + 0.012 : radiusFor(g, i, 0) + 0.005, true); }
+  cueTrack(i: number) { this.unlock(); const g = this.deck.groove; if (!g) return; /* 这一面没有第 i 首就从头放 */ if (!g.bands[i]) i = 0; if (this.pressing && this.deck.speed !== this.plate!.rpm) this.setSpeed(this.plate!.rpm); if (!this.deck.motor) this.toggleMotor(); this.deck.moveTo(dropFor(g, i), true); this.sayWay(); }
   setView(v: View) { this.view = v; this.ctl.enabled = v === 'free'; this.emit(); }
   stopAuto() { this.auto = false; this.brisk = false; this.autoRun++; }
   /** 从当前状态一路自动做到落针，放完一面接着放下一面 */
@@ -380,7 +383,7 @@ export class Stage {
     // 空白处拖动就是转视角
     this.ctl.enabled = !id; if (!id) { this.empty = [e.clientX, e.clientY]; return; }
     this.r.domElement.setPointerCapture(e.pointerId); this.r.domElement.style.cursor = 'grabbing'; this.drag = { id, x: e.clientX, y: e.clientY, T: this.T, yaw: this.yaw, pitch: this.pitchA, moved: false, dp: this.audio.volume, gate: this.gate, off: 0, base: 0, a0: 0, dir: 1, sx: this.shift.x, sy: this.shift.y, px: e.clientX, py: e.clientY, cx: this.cam.position.x };
-    if (id === 'arm') { this.stopAuto(); this.drag.off = this.deck.armR - (this.armPoint(e) ?? this.deck.armR); this.deck.grab(); }
+    if (id === 'arm') { this.stopAuto(); this.drag.off = this.deck.armR - (this.armPoint(e) ?? this.deck.armR); this.deck.grab(); this.sayWay(); }
     if (id === 'spin') this.drag.a0 = this.platterAngle(e) ?? 0; this.rig.hold(/^(start|off|rpm|cue|power)/.test(id) ? id : ''); /* 四向板的左右：按住就一直移 */ this.shove = id === 'cuein' ? -1 : id === 'cueout' ? 1 : 0; if (this.shove) { this.stopAuto(); this.cont = false; this.shoved = this.deck.armR; }
   };
   private shove = 0; private shoved = 0;

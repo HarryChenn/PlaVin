@@ -41,6 +41,8 @@ function Maker({ name }: { name: string }) {
 /** 看上去一样的压片放在一起：胶色、尺寸、外形、盘面图案都相同 */
 /** 套装里比封套小的那几张是几寸 */
 /** “A 面 45 转，B 面 33⅓ 转” */
+/** 从里往外刻的是哪几面 */
+const outText = (p: Pressing) => { const l = p.sides.filter(s => s.out), all = l.length === p.sides.filter(s => s.tracks.length).length, n = l.map(s => s.name).join(L('、', ', ')); return all ? L('从里往外放：唱针落在里圈，放到最外沿结束。', 'Plays from the inside out: the needle starts at the inner edge and finishes at the rim.') : L(`${n} 面从里往外放：唱针落在里圈，放到最外沿结束。`, `Side ${n} plays from the inside out: the needle starts at the inner edge and finishes at the rim.`); };
 const perSide = (p: Pressing, side: string, unit: string) => [...new Set(p.sides.map(s => s.rpm))].flatMap(r => r ? [`${p.sides.filter(s => s.rpm === r).map(s => s.name).join(L('、', ', '))} ${side} ${rpmText(r)} ${unit}`] : []).join(L('，', '; '));
 const bonus = (p: Pressing) => [...new Set(p.plates?.filter(d => (d.inch ?? d.size) !== (p.inch ?? p.size) || d.shape).map(d => `${d.shape ? L(...SHAPE[d.shape]) + ' ' : ''}${d.inch ?? d.size}″`))];
 const speeds = (p: Pressing) => [...new Set([...p.mixed ?? [p.spin ?? p.rpm], ...p.plates?.flatMap(d => d.mixed ?? d.rpm) ?? []])].sort((a, b) => a - b).map(rpmText).join(' / ');
@@ -123,7 +125,8 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
           <p>{[cur.year, countryName(cur.country)].filter(Boolean).map(x => `${x} · `)}{cur.label ? cur.label.split(', ').map((x, i) => <span key={i}>{i > 0 && ', '}<Maker name={x} /></span>) : makerText(cur)} {cur.catno}</p>
           <p>{[discs > 1 && L(`${discs} 张`, `${discs} discs`), [`${cur.inch ?? cur.size}″`, ...bonus(cur)].join(' + '), cur.shape && L(...SHAPE[cur.shape]), L(`${speeds(cur)} 转`, `${speeds(cur)} rpm`), `${cur.weight} g`, packOf(a, cur)].filter(Boolean).join(' · ')}</p>
           {parseFloat(cur.inch ?? '') > 12 && <p>{L('广播电台用的大盘，家用唱机放不下，按 12″ 显示。', 'Too big for a home turntable, so it is shown at 12″.')}</p>}
-          {cur.sides.some(s => s.rpm) && <p>{L(`${perSide(cur, '面', '转')}。资料没写哪面是哪个，这里是估的。`, `Side ${perSide(cur, 'at', 'rpm')}. The listing does not say which side is which, so this is a guess.`)}</p>}
+          {cur.sides.some(s => s.rpm) && <p>{cur.sides.some(s => s.rpm && !s.told && s.tracks.length) ? L(`${perSide(cur, '面', '转')}。资料没写哪面是哪个，这里是估的。`, `Side ${perSide(cur, 'at', 'rpm')}. The listing does not say which side is which, so this is a guess.`) : L(perSide(cur, '面', '转'), `Side ${perSide(cur, 'at', 'rpm')}`)}</p>}
+          {cur.sides.some(s => s.out) && <p>{outText(cur)}</p>}
           {cur.spin && cur.spin < 33 && <p>{L('唱机没有这么慢的一档，按 33⅓ 转转动。', 'Home turntables have no speed this slow, so it turns at 33⅓ rpm.')}</p>}
           {cur.look.text === 'Diamond Disc' && <p>{L('Edison 的钻石唱片约 6 毫米厚，木粉压的芯，外面一层酚醛树脂，规定放 80 转。', 'Edison Diamond Discs are about 6 mm thick, with a wood-flour core under a phenolic surface, and were made to play at 80 rpm.')}</p>}
           {a.source === 'archive' && <p>{L('能从头放到尾。1925 年中以前的录音，在美国已进入公有领域；录音和标芯照片来自 Internet Archive。', 'Plays from start to finish. Recorded before mid-1925 and in the public domain in the United States. Recording and label photo from the Internet Archive.')}</p>}

@@ -1,5 +1,5 @@
 // 把 Discogs 每月公开的整份数据（CC0，https://data.discogs.com/）收成网站用的切片：出过黑胶、虫胶的每张专辑、每个版本、真实曲目。
-// 用法：go run tools/dump/*.go discogs_YYYYMMDD_releases.xml.gz 工作目录（同一目录里要有 …_artists.xml.gz）；后面加 names 只重做艺人名册，加 slice 只重新切片，加 styles 只取风格（给 tools/pack-styles.mjs），加 barcodes 只取条码（给 tools/pack-bars.mjs）
+// 用法：go run tools/dump/*.go discogs_YYYYMMDD_releases.xml.gz 工作目录（同一目录里要有 …_artists.xml.gz）；后面加 names 只重做艺人名册，加 slice 只重新切片，加 styles 只取风格（给 tools/pack-styles.mjs），加 barcodes 只取条码（给 tools/pack-bars.mjs），加 remarks 只取备注里用得上的句子（给 tools/pack-notes.mjs）
 // 产出：工作目录/a/<n>.z（gzip，按专辑编号分的切片，读法在 src/catalog/deep.ts）；list.tsv（一行一张专辑）和 names.tsv（艺人的各种写法），给 tools/pack-find.mjs 做搜索索引
 package main
 
@@ -289,6 +289,10 @@ func main() {
 	}
 	if len(os.Args) > 3 && os.Args[3] == "barcodes" {
 		barred(os.Args[1], dir)
+		return
+	}
+	if len(os.Args) > 3 && os.Args[3] == "remarks" {
+		remarks(os.Args[1], dir)
 		return
 	}
 	if len(os.Args) < 4 {

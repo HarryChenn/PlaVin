@@ -24,7 +24,7 @@ test('换成的原名在目录里真的有', async () => {
   const src = readFileSync('src/catalog/nick.ts', 'utf8'), names = [...src.matchAll(/const (?:WHO|COMPOSERS|TITLES) = `([^`]*)`/g)].flatMap(m => m[1].split(/[|\n]/)).map(x => x.replace(/:[^:]*$/, '')), more = (JSON.parse(readFileSync('public/catalog/more.json', 'utf8')) as Row[]).map(toEntry), l = [...all, ...more];
   expect(names.length).toBeGreaterThan(250); // 这几个出过黑胶，但不在这份热门目录里，在整份名单里
   expect(names.filter(x => !find(l, x).length)).toEqual(['Westlife', 'Celibidache', 'Schubert Winterreise']);
-});
+}, 30000); // 近三百个名字把七万多张逐个搜一遍，机器忙的时候要好几秒
 test('打半个名字、倒着打、打缩写，也先出最可能要的那张', () => {
   for (const [q, who] of [['hendrix', /Hendrix/], ['marley', /^Bob Marley/], ['floyd', /^Pink Floyd/], ['stones', /Rolling Stones/], ['zeppelin', /^Led Zeppelin/]] as const) expect(first(q)).toMatch(who);
   expect(first('red taylor swift')).toMatch(/· Red/); expect(first('jay z blueprint')).toBe('Jay-Z · The Blueprint 2001'); expect(first('sgt peppers')).toMatch(/^The Beatles · Sgt/); expect(first('rumors')).toMatch(/^Fleetwood Mac/); expect(first('1984')).toBe('Van Halen · 1984 1984');

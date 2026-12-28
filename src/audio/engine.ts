@@ -1,6 +1,6 @@
 import type { Side, Track } from '../catalog/types';
 import type { Deck } from './deck';
-import { radiusFor } from './groove';
+import { aheadOf, pastOf, radiusFor } from './groove';
 import { drop, give, prime, take, type Unit } from './prime';
 import type { Tube } from './tube';
 
@@ -50,7 +50,7 @@ export class DeckAudio {
   /** 停下来再回到这里，该从槽的第几秒落针：放着试听的，回到试听的开头 */
   mark(deck: Deck) { const s = deck.spot; return !deck.down || s.track < 0 ? 0 : this.heard(deck) ? this.clip.base : s.time; }
   /** 唱针底下的，或者正要落到的那一首；过了最后一首是 -1 */
-  ahead(deck: Deck) { const r = deck.job?.r ?? deck.armR; return deck.groove?.bands.findIndex(b => b.r1 < r) ?? -1; }
+  ahead(deck: Deck) { const r = deck.job?.r ?? deck.armR; return deck.groove ? aheadOf(deck.groove, r) : -1; }
   /** 整首该从第几秒接：试听放完、唱针停下的地方，从头放的就是 0:30；没有试听、或者后面已经没剩什么，就从头 */
   resume(i: number) { const t = this.side?.tracks[i], end = Math.round((this.clip.track === i ? this.clip.base : 0) + this.span(i)); return t?.audioUrl && end < (t.video?.len ?? 0) - 5 ? end : 0; }
   /** 左右响度（均方根）和低频此刻的位置：功放表头和纸盆用。只算音乐，不算手上的动作声 */
@@ -135,7 +135,7 @@ export class DeckAudio {
   /** 走完一帧叫一次：唱针和声音差多了，把唱针挪到声音放到的地方 */
   align(deck: Deck) {
     const i = this.run.track, v = this.voices.get(i), e = v?.el, s = deck.spot; if (!e || !deck.groove || !deck.down || s.track !== i || e.seeking || e.paused && !e.ended || !e.ended && e.readyState < 3) return;
-    const k = this.side?.tracks[i].clip ? this.rate(deck, i) : 1, at = (e.ended ? e.duration : e.currentTime) * k - v!.from + (this.side?.tracks[i].clip ? this.clip.base : 0); if (Math.abs(at - s.time) < 0.25 * k) return; deck.armR = Math.max(deck.groove.bands[i].r1, radiusFor(deck.groove, i, Math.max(0, at))); this.clip.last = deck.spot.time;
+    const k = this.side?.tracks[i].clip ? this.rate(deck, i) : 1, at = (e.ended ? e.duration : e.currentTime) * k - v!.from + (this.side?.tracks[i].clip ? this.clip.base : 0); if (Math.abs(at - s.time) < 0.25 * k) return; deck.armR = radiusFor(deck.groove, i, at); this.clip.last = deck.spot.time;
     // 是跟着声音挪的，不是人把唱针放到了别处：记下来，下一帧才不会反过来去拨声音
     this.run.at = e.ended ? e.duration : e.currentTime;
   }
@@ -143,7 +143,7 @@ export class DeckAudio {
   private part(deck: Deck, i: number) {
     const s = deck.spot, len = this.span(i), play = deck.groove!.bands[i].play, c = this.clip;
     // 放完又原地落针：同一段再放一遍，唱针回到这段的开头
-    if (c.track === i && c.done && Math.abs(s.time - c.base - len) < 1) { deck.armR = radiusFor(deck.groove!, i, c.base) - 1e-6; this.anchor(i, c.base); return 0; }
+    if (c.track === i && c.done && Math.abs(s.time - c.base - len) < 1) { deck.armR = radiusFor(deck.groove!, i, c.base) + deck.groove!.way * 1e-6; this.anchor(i, c.base); return 0; }
     if (c.track !== i || c.done || s.time < c.base - 0.3 || s.time > c.base + len + 0.5) this.anchor(i, Math.min(s.time, Math.max(0, play - len)));
     const at = s.time - this.clip.base; if (at >= Math.min(len + 0.1, play - this.clip.base - 0.15)) this.rise(deck); return at;
   }
@@ -166,7 +166,7 @@ export class DeckAudio {
     const s = deck.spot, l = this.side?.tracks, t = l?.[s.track], on = deck.down && deck.playing && this.viaTube(t), r = this.tube.follow(on ? t!.video : undefined, s.time);
     // 窗口总是停在唱针底下、或者正要落到的那一首；那首没有整首的话，先备好后面最近的一首
     if (!on && !deck.held && l) { const i = this.ahead(deck), n = i < 0 ? undefined : l.slice(i).find(x => this.takes(x)); if (n) this.tube.prepare(n.video!.id); }
-    if (r !== 'wait') this.lag = 0; else this.lag ||= performance.now(); if (r === 'wait') deck.hold = true; else if (r !== undefined && deck.groove) { deck.armR = r === Infinity ? deck.groove.bands[s.track].r1 - 1e-6 : radiusFor(deck.groove, s.track, r); this.tube.settle(deck.spot.time); }
+    if (r !== 'wait') this.lag = 0; else this.lag ||= performance.now(); if (r === 'wait') deck.hold = true; else if (r !== undefined && deck.groove) { deck.armR = r === Infinity ? pastOf(deck.groove, s.track) : radiusFor(deck.groove, s.track, r); this.tube.settle(deck.spot.time); }
     // 资料里的长度只到秒，放起来以后按真的长度走，不切掉尾音
     const len = on ? this.tube.length : 0; if (len && Math.abs(len - deck.groove!.bands[s.track].play) > 0.2) { const at = deck.spot.time; t!.video!.len = len; this.onDuration?.(s.track, len); if (deck.groove && at < len) { deck.armR = radiusFor(deck.groove, s.track, at); this.tube.settle(at); } }
   }

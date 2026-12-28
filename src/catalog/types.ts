@@ -30,6 +30,8 @@ export interface Holo { kind: 'hologram' | 'laser' | 'foil' | 'etched'; side?: n
 
 export type DiscSize = 7 | 10 | 12;
 export type Rpm = 33 | 45 | 78;
+/** 没有图片封套时装的纸袋：house 印着厂牌，plain 是素的，都没写就只知道开了窗；hue 是写明的颜色，cut 是中间开了窗 */
+export interface Bag { kind?: 'house' | 'plain'; hue?: string; cut?: true }
 export type Packaging = 'single' | 'gatefold' | 'paper' | 'box';
 export type InnerSleeve = 'white' | 'kraft' | 'black' | 'printed';
 
@@ -62,7 +64,7 @@ export interface Track {
 
 /** label：真标芯的照片，只有老唱片有 */
 /** rpm：两面转速不同的碟，这一面自己的 */
-export interface Side { name: string; tracks: Track[]; label?: string; rpm?: Rpm }
+export interface Side { name: string; tracks: Track[]; label?: string; rpm?: Rpm; /** rpm 是备注写明的，不是估的 */ told?: true; /** 从里往外刻：唱针落在里圈，往外走 */ out?: true }
 
 /** 套装里一张碟自己的大小、转速和外形 */
 export interface Plate { size: DiscSize; rpm: Rpm; mixed?: Rpm[]; inch?: string; shape?: Shape; weight: number; largeHole?: boolean }
@@ -95,6 +97,8 @@ export interface Pressing {
   /** 一套里几张碟大小或转速不同时（LP 附带一张 7 寸），每张一个；size 是最大那张的 */
   plates?: Plate[];
   packaging: Packaging;
+  /** 备注写明没有图片封套、装在纸袋里的 */
+  bag?: Bag;
   /** 没有厂牌的（label 是空的）：self 是自己发行，none 是资料写明没有 */
   indie?: 'self' | 'none';
   inner: InnerSleeve;

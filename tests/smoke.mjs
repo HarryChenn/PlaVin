@@ -473,6 +473,9 @@ const PARTS = {
   const vivid = l => l.filter(x => x > 40).length, A = vivid(await ring()); await st(() => { const s = window.stage; s.flip = s.flipGoal = Math.PI; s.faceUp(); s.warp(1); }); const B = await ring(); await shot('holo'); await st(() => { window.stage.deck.angle += 0.5; window.stage.warp(0.02); }); const C = await ring();
   ck(vivid(B) > A + 8, `全息只在 B 面（鲜艳的点 A 面 ${A}、B 面 ${vivid(B)}）`); ck(B.filter((x, i) => Math.abs(x - C[i]) > 25).length > 8, '转动唱片，全息跟着变');
   await open(play(115927, p => /laser/i.test(p.t))); await st(() => { const s = window.stage; s.T = s.Tgoal = 3; s.flip = s.flipGoal = Math.PI; s.faceUp(); s.warp(1); }); await page.waitForTimeout(600); await shot('laser'); ck(await st(() => window.stage.r.getContext().getError()) === 0, '激光刻纹，没有图形错误');
+  // 从里往外刻的一面：唱针落在里圈，往外走，放完停在最外沿；另一面照常
+  await open(DISC); await st(async () => { const s = window.stage; await s.load(s.album, { ...s.pressing, sides: s.pressing.sides.map((x, i) => i === 1 ? { ...x, out: true } : x) }); s.warp(4); }); await st(() => { const s = window.stage; s.T = s.Tgoal = 3; s.flip = s.flipGoal = Math.PI; s.faceUp(); s.warp(1); s.cueTrack(0); s.warp(8); }); await until(() => window.stage.deck.down); const w = await st(() => { const s = window.stage, d = s.deck, g = d.groove, a = d.armR; s.warp(6); const b = d.armR; d.armR = g.dims.outer + 0.002; s.warp(20); return { a, b, end: d.ended, r: d.armR, in: g.end, out: g.dims.outer, other: s.grooves[0].way }; }); await shot('inside-out');
+  ck(w.a < w.in + 0.02 && w.b > w.a && w.other === -1, `从里往外刻的 B 面：针落在 ${(w.a * 10).toFixed(1)} 厘米，往外走`); ck(w.end && w.r > w.out, '放完停在最外沿的锁槽');
  },
 };
 const part = process.argv[2];
