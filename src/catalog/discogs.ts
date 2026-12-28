@@ -15,6 +15,8 @@ const API = 'https://api.discogs.com', KEY = 'discogs-token';
 export const discogsToken = { get: () => localStorage.getItem(KEY) ?? '', set: (t: string) => t ? localStorage.setItem(KEY, t.trim()) : localStorage.removeItem(KEY) };
 const get = <T,>(path: string) => getJson<T>(API + path, { headers: { Authorization: `Discogs token=${discogsToken.get()}` } });
 
+/** 没有图的给的是一张空白 */
+const picOf = (u?: string) => !u || /spacer\.gif/.test(u) ? undefined : u;
 interface Hit { id: number; master_id?: number; title: string; year?: string; genre?: string[]; cover_image?: string }
 interface Found { id: number; master_id: number; year?: string; country?: string; label?: string[]; catno?: string; formats?: Fmt[] }
 interface Fmt { name: string; qty: string; text?: string; descriptions?: string[] }
@@ -24,18 +26,18 @@ interface Release { formats?: Fmt[]; tracklist: Entry[]; images?: { type: string
 /** 按黑胶发行来搜，再归到专辑：先出 CD、后来才有黑胶的，按专辑搜会漏。没有归到专辑的单独发行，编号写成 r 加发行号 */
 export async function searchDiscogs(q: string, put: (l: Album[]) => boolean = () => true): Promise<Album[]> {
   const out = new Map<string, Album>(), w = fold(q).split(' '), named = (a: Album) => { const k = fold(`${a.artist} ${a.title}`); return w.every(x => k.includes(x)); }, all = () => { const l = [...out.values()]; return [...l.filter(named), ...l.filter(a => !named(a))]; };
-  const add = (h: Hit, master: boolean) => { const id = master ? String(h.id) : h.master_id ? String(h.master_id) : `r${h.id}`, i = h.title.indexOf(' - '), old = out.get(id), pic = /spacer\.gif/.test(h.cover_image ?? '') ? undefined : h.cover_image; if (old) { if (master) old.year = h.year ?? ''; old.coverUrl ??= pic; return; } out.set(id, { id, source: 'discogs', artist: h.title.slice(0, i).split(', ').map(x => bareName(x.replace(/\*$/, ''))).join(', '), title: h.title.slice(i + 3), year: master || id[0] === 'r' ? h.year ?? '' : '', genre: genreName(h.genre?.[0]), coverUrl: pic, link: `https://www.discogs.com/${id[0] === 'r' ? `release/${h.id}` : `master/${id}`}`, pressings: [] }); };
+  const add = (h: Hit, master: boolean) => { const id = master ? String(h.id) : h.master_id ? String(h.master_id) : `r${h.id}`, i = h.title.indexOf(' - '), old = out.get(id), pic = picOf(h.cover_image); if (old) { if (master) old.year = h.year ?? ''; old.coverUrl ??= pic; return; } out.set(id, { id, source: 'discogs', artist: h.title.slice(0, i).split(', ').map(x => bareName(x.replace(/\*$/, ''))).join(', '), title: h.title.slice(i + 3), year: master || id[0] === 'r' ? h.year ?? '' : '', genre: genreName(h.genre?.[0]), coverUrl: pic, link: `https://www.discogs.com/${id[0] === 'r' ? `release/${h.id}` : `master/${id}`}`, pressings: [] }); };
   const ask = (type: string, n: number) => get<{ results: Hit[] }>(`/database/search?q=${encodeURIComponent(q)}&type=${type}&format=Vinyl&per_page=${n}`).then(r => r.results);
   for (const h of await ask('release', 100)) add(h, false); if (!put(all())) return all(); for (const h of await ask('master', 50)) add(h, true); put(all()); return all();
 }
 const isVinyl = (l?: Fmt[]) => !l?.length || l.some(f => /vinyl|shellac|flexi|lathe|acetate/i.test(f.name));
-interface Mine { id: number; date_added?: string; basic_information: { master_id?: number; title: string; artists?: { name: string }[]; labels?: { catno?: string }[]; formats?: Fmt[] } }
+interface Mine { id: number; date_added?: string; basic_information: { master_id?: number; title: string; cover_image?: string; artists?: { name: string }[]; labels?: { catno?: string }[]; formats?: Fmt[] } }
 /** 连着的账号里的收藏，新收的在前；other 是 CD、磁带这些 */
 export async function owned(): Promise<{ list: Want[]; other: number }> {
   const { username } = await get<{ username: string }>('/oauth/identity'), seen = new Set<number>(), list: Want[] = []; let other = 0;
   for (let page = 1, pages = 1; page <= pages; page++) {
     const r = await get<{ pagination: { pages: number }; releases: Mine[] }>(`/users/${encodeURIComponent(username)}/collection/folders/0/releases?sort=added&sort_order=desc&per_page=100&page=${page}`); pages = r.pagination.pages;
-    for (const { id, date_added, basic_information: b } of r.releases) { if (seen.has(id)) continue; seen.add(id); if (!isVinyl(b.formats)) { other++; continue; } list.push({ id: String(id), album: b.master_id ? String(b.master_id) : undefined, no: b.labels?.[0]?.catno, artist: b.artists?.map(x => x.name).join(', ') ?? '', title: b.title, at: Date.parse(date_added ?? '') || undefined }); }
+    for (const { id, date_added, basic_information: b } of r.releases) { if (seen.has(id)) continue; seen.add(id); if (!isVinyl(b.formats)) { other++; continue; } list.push({ id: String(id), album: b.master_id ? String(b.master_id) : undefined, no: b.labels?.[0]?.catno, artist: b.artists?.map(x => x.name).join(', ') ?? '', title: b.title, pic: picOf(b.cover_image), at: Date.parse(date_added ?? '') || undefined }); }
   }
   return { list, other };
 }

@@ -20,6 +20,6 @@ async function run(read: Read): Promise<void> {
   const got: ShelfItem[] = []; let i = 0, at = Date.now();
   // 攒一小批再存，存一次要把整份收藏重写一遍
   const save = () => { at = Date.now(); if (got.length) { const l = got.splice(0); if (takeAll(l)) m.added += l.length; else m.full = stop = true; } set({ ...m }); };
-  await Promise.all(Array.from({ length: 6 }, async () => { while (!stop && i < todo.length) { const x = todo[i++]; try { const c = await locate(x); if (c) got.push({ ...item(c.e.a, c.p), at: x.at ?? Date.now() }); else m.lost.push(x); } catch { m.failed++; } m.done++; if (Date.now() - at > 900) save(); } }));
+  await Promise.all(Array.from({ length: 6 }, async () => { while (!stop && i < todo.length) { const x = todo[i++]; try { const c = await locate(x); if (c) got.push({ ...item(c.e.a, x.pic ? { ...c.p, coverUrl: x.pic } : c.p), at: x.at ?? Date.now() }); else m.lost.push(x); } catch { m.failed++; } m.done++; if (Date.now() - at > 900) save(); } }));
   save(); set({ ...m, busy: false });
 }

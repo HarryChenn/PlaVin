@@ -5,7 +5,7 @@ import { fold, type Entry } from './all';
 // 从 Discogs 带过来：贴进来的唱片链接、导出的收藏。都写着发行号，名字和编号只用来找到是哪张专辑，最后拿发行号核对，不会认错
 
 /** 要找的一版。words 是链接里的名字，艺人和专辑名连在一起 */
-export interface Want { id: string; no?: string; artist?: string; title?: string; words?: string; /** 知道是哪张专辑的，直接去核对 */ album?: string; at?: number }
+export interface Want { id: string; no?: string; artist?: string; title?: string; words?: string; /** 知道是哪张专辑的，直接去核对 */ album?: string; /** 这一版自己的封面 */ pic?: string; at?: number }
 const words = (s: string) => { try { return decodeURIComponent(s).replace(/[-_+]+/g, ' ').trim(); } catch { return s.replace(/[-_+]+/g, ' ').trim(); } };
 /** Discogs 的网址：/release/369892-Queen-We-Are-The-Champions、早年的 /Queen-We-Are-The-Champions/release/369892、/master/6649；也认论坛里写的 [r369892]、[m6649] */
 export function linkOf(q: string): (Want & { master?: boolean }) | undefined {
