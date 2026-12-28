@@ -18,12 +18,12 @@ import { styleName } from '../catalog/styles';
 import { kindFirst, split } from '../catalog/words';
 import { useTitle } from './media';
 import { getLang, L, tr, useLang } from '../i18n';
-import { Disc3, History, LayoutGrid, Music2, Shuffle, X } from 'lucide-react';
+import { Disc3, History, LayoutGrid, Music2, Search, Shuffle, X } from 'lucide-react';
 import { Cover, errText, IconBtn, Nav, place, Sleeve, Token } from './bits';
 import { ScanBtn } from './Scan';
 import { read, settle } from './trail';
 import { type Artist, singers, voices } from '../catalog/artists';
-import { asks, forget, remember } from './asks';
+import { asks, forget, remember, ways } from './asks';
 import { WhoCard } from './Who';
 import { byYear, DECADES, eraIn, eraName, fromHash, inDecade, listAt, type Tab, toHash } from './where';
 
@@ -93,13 +93,15 @@ export function Browse({ at }: { /** 地址切开的各段 */ at: string[] }) {
   // 连了 Discogs 时，翻到哪里就把那一段的备用封面取来
   useEffect(() => { if (!tok || text || typeof tab !== 'number' && tab !== 'all' || !all.done) return; for (let p = 1; p <= Math.ceil(n / 100); p++) for (const c of discogsQuery(tab)) { const k = `${c}/${p}`; if (asked.has(k)) continue; asked.add(k); listCovers(c, p).then(freshen, () => asked.delete(k)); } }, [tok, text, tab, all.done, n]);
   useEffect(() => { const el = end.current; if (!el || n >= list.length) return; const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) setN(k => k + STEP); }, { rootMargin: '1400px' }); o.observe(el); return () => o.disconnect(); }, [list, n]);
+  /** 点了搜过的、举的例子：和自己打进去一样，原来筛的年代不带过来 */
+  const ask = (x: string) => { setDec(''); setForm(''); setBy(''); setQ(x); setTab('all'); setN(STEP); field.current?.blur(); };
   // 从眼下这一类里抽；名单按收藏人数排，越靠前越容易抽到
   const lucky = () => { const a = list[Math.floor(list.length * Math.random() ** (list.length > 500 ? 2.2 : 1))]; leave(); location.hash = `#/album/${a.source}/${encodeURIComponent(a.id)}`; };
   const name = (t: Tab) => t === 'all' ? L('全部', 'All') : t === 'picks' ? L('精选', 'Picks') : t === 'old' ? L('整首', 'Full songs') : SHORT[t] ? L(...SHORT[t]) : tr(GENRES[t]), count = list.length.toLocaleString(getLang() === 'zh' ? 'zh-CN' : 'en'), waiting = aged ? !old.length && !lost : !all.done && tab !== 'picks', whole = !text && tab === 'all' && !dec && total > list.length; useTitle(text || (tab === 'all' ? '' : name(tab))); const /** 搜的字里写着年代：厂牌、风格直接翻到那十年 */ era = text ? eraIn(text) : '';
   return <main><Nav on="find" /><h1 className="sr">{L('找唱片', 'Find records')}</h1>
     <form className="search" role="search" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); if (text) remember(text); void online(); }}>
       <div className="typed"><input ref={field} type="search" value={q} onFocus={() => { ready(); setPast(true); }} onClick={() => setPast(true)} onBlur={() => setPast(false)} onKeyDown={e => { if (e.key === 'Escape') setPast(false); }} onChange={e => { if (!text) setDec(''); setForm(''); setBy(''); setQ(e.target.value); setTab('all'); setN(STEP); }} placeholder={innerWidth < 640 ? L('唱片、艺人或歌名', 'Album, artist or song') : L('唱片、艺人、歌名、编号或条码', 'Album, artist, song or barcode')} aria-label={L('搜索唱片、艺人、歌曲、唱片编号或条码', 'Search albums, artists, songs, catalog numbers or barcodes')} />{!q && <ScanBtn onFound={c => { setDec(''); setQ(c); setTab('all'); setN(STEP); }} />}
-        {past && !q && asks().length > 0 && <div className="past" onPointerDown={e => e.preventDefault()}><h2>{L('最近搜过', 'Recent searches')}</h2><ul>{asks().map(x => <li key={x}><button type="button" onClick={() => { setQ(x); setTab('all'); setN(STEP); field.current?.blur(); }}><History />{x}</button><button type="button" className="ic" aria-label={L(`不再列出 ${x}`, `Remove ${x}`)} onClick={() => { forget(x); again(n => n + 1); }}><X /></button></li>)}</ul></div>}</div>
+        {past && !q && asks().length + ways(getLang() === 'zh').length > 0 && <div className="past" onPointerDown={e => e.preventDefault()}>{asks().length > 0 && <><h2>{L('最近搜过', 'Recent searches')}</h2><ul>{asks().map(x => <li key={x}><button type="button" onClick={() => ask(x)}><History />{x}</button><button type="button" className="ic" aria-label={L(`不再列出 ${x}`, `Remove ${x}`)} onClick={() => { forget(x); again(n => n + 1); }}><X /></button></li>)}</ul></>}{ways(getLang() === 'zh').length > 0 && <><h2>{L('可以这样搜', 'Ways to search')}</h2><ul>{ways(getLang() === 'zh').map(([x, what]) => <li key={x}><button type="button" onClick={() => ask(x)}><Search />{x}<small>{what}</small></button></li>)}</ul></>}</div>}</div>
       <div className="tabs" role="tablist" aria-label={L('分类', 'Categories')} onKeyDown={e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, l = [...e.currentTarget.children] as HTMLElement[], i = l.indexOf(document.activeElement as HTMLElement); if (d && i >= 0) { e.preventDefault(); l[(i + d + l.length) % l.length].focus(); } }}>{TABS.map(t => <button type="button" role="tab" key={t} tabIndex={tab === t ? 0 : -1} aria-selected={!text && tab === t} onClick={() => { setTab(t); setQ(''); setN(STEP); }}>{name(t)}</button>)}</div>
       {!text && typeof tab === 'number' && <nav className="kinds" aria-label={L('风格', 'Styles')}>{sorts.tab === tab && sorts.l.map(s => <a key={s} href={`#/style/${encodeURIComponent(s)}`} onClick={leave}>{styleName(s)}</a>)}</nav>}
     </form>
