@@ -5,13 +5,17 @@ import { outline, SEG, type Rim } from '../catalog/shape';
 import { etch, holoSpec, type HoloSpec } from './holo';
 import { scratchTexture } from './extras';
 import { drawVinyl, grooveProfile } from './art';
-import { drawLabel, press } from './label';
+import { gapsOf } from './hub';
+import { drawLabel, LIP, press } from './label';
+import { paperOf, vivid } from './paper';
 import { cropLabel } from './photo';
 
 export const HALF = 0.011;
 /** 半个胶厚：越重越厚 */
 export const thickOf = (p: Pressing) => p.thick ? p.thick / 200 : HALF * (0.75 + Math.min(200, p.weight || 140) / 560);
 const HOLE_45 = 0.191;
+/** 侧壁差不多侧对着镜头时深度算不准，会从封套里透出小黑点：越侧越往后推 */
+const EDGE = { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 };
 
 function polarRing(r0: number, r1: number, y0: number, y1: number, R: number, seg = SEG): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], uv1: number[] = [], nor: number[] = [], tan: number[] = [], idx: number[] = [];
@@ -32,6 +36,11 @@ function landRing(edge: Edge[], r0: number, e: number, y: number, R: number): TH
   return flat(pos, nor, uv, idx);
 }
 function flat(pos: number[], nor: number[], uv: number[], idx: number[]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('uv1', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; }
+/** 中孔的缝，沿着边立起来的一圈壁 */
+function gapWalls(gaps: [number, number][][], y: number) {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = []; for (const l of gaps) l.forEach(([x, z], i) => { const [u, v] = l[(i + 1) % l.length], d = Math.hypot(u - x, v - z) || 1, a = pos.length / 3; for (const [px, pz] of [[x, z], [u, v]]) for (const s of [1, -1]) { pos.push(px * HOLE_45, s * y, pz * HOLE_45); nor.push((v - z) / d, 0, (x - u) / d); uv.push(0, 0); } idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); });
+  return flat(pos, nor, uv, idx);
+}
 /** 盘边的圆角，法线跟着弧面走，才接得住光 */
 function rimRing(edge: Edge[], R: number, e: number, y: number, arc = 6): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], w = arc + 1;
@@ -67,6 +76,7 @@ export function buildRecord(a: Album, p: Pressing, discIndex: number, grooves: [
   const under = L.style === 'sides' ? canvasTex(drawVinyl(256, { ...L, colors: L.colors.slice(1) }, p.id)) : vinyl; under.channel = 1;
   const scr = scratchTexture(p.id); scr.channel = 1; const scratch = new THREE.MeshBasicMaterial({ map: scr, transparent: true, opacity: 0.11, depthWrite: false }), glows: THREE.MeshPhysicalMaterial[] = [], rims: THREE.MeshPhysicalMaterial[] = [], tinted = L.style !== 'black', tint = see ? tintMat(vinyl) : null;
   const shape = p.shape && outline(p.shape), n = discIndex * 2;
+  let slits = false, paint = 0;
   for (const k of [0, 1] as const) {
     const side = p.sides[n + k], face = new THREE.Group(), prof = grooveProfile(grooves[k], p.id + k), skin = k ? under : vinyl;
     const mat = new THREE.MeshPhysicalMaterial({ map: skin, roughness: tinted ? 1 : 0.8, specularIntensity: tinted ? 1 : 0.7, roughnessMap: data1D(prof.rough, prof.n), normalMap: data1D(prof.normal, prof.n), anisotropy: 0.92, anisotropyRotation: Math.PI / 2, ior: 1.54, clearcoat: tinted ? 0.25 : 0.1, clearcoatRoughness: 0.18, transparent: see, depthWrite: !see || k === 0, envMapIntensity: tinted ? 1.35 : 1.1 }); // 资料没写在哪一面时，立体图像放在这张碟的最后一面，激光花纹和镭射两面都有
@@ -83,11 +93,16 @@ export function buildRecord(a: Album, p: Pressing, discIndex: number, grooves: [
     }
     ring.castShadow = !see; ring.receiveShadow = true; ring.renderOrder = 2;
     // 画胶整面印图，一直印到中心孔，没有纸标芯
-    const pic = L.style === 'picture', lab = new THREE.Mesh(polarRing(hole, pic ? D.label + 0.02 : D.label, thick + 0.0012, thick + 0.0012, pic ? D.far : D.label, 96), new THREE.MeshStandardMaterial(pic ? { map: skin, roughness: 0.3 } : { roughness: 0.78 }));
-    if (side && !pic) { const shot = photos[n + k], t = canvasTex(shot && cropLabel(shot, 1024) || drawLabel(a, p, side)), m = lab.material as THREE.MeshStandardMaterial; t.channel = 1; m.map = t; m.bumpMap = press(p); m.bumpScale = 7; }
+    const pic = L.style === 'picture', lab = new THREE.Mesh(/* 纸边压住胶面一点，不漏缝 */ polarRing(hole, D.label + (pic ? 0.02 : LIP), thick + 0.0012, thick + 0.0012, pic ? D.far : D.label + LIP, 192), new THREE.MeshStandardMaterial(pic ? { map: skin, roughness: 0.3 } : { roughness: 0.78 }));
+    if (side && !pic) { const shot = photos[n + k], photo = shot && cropLabel(shot, 1024), t = canvasTex(photo || drawLabel(a, p, side, undefined, k === 1)), m = lab.material as THREE.MeshStandardMaterial; t.channel = 1; if (!photo && gapsOf(p).length) { m.alphaTest = 0.5; slits ||= true; }
+      // 刷在胶上的漆比纸亮；银、金的带点金属光
+      if (!photo && paperOf(a, p).kind === 'mould') { m.roughness = 0.4; m.metalness = vivid(paperOf(a, p).bg) < 40 ? 0.55 : 0.15; paint = 1.5; }
+      m.map = t; m.bumpMap = press(p); m.bumpScale = paint || 7; }
     lab.receiveShadow = true; lab.castShadow = true; lab.renderOrder = 3; const sm = new THREE.Mesh(polarRing(D.label, D.radius - 0.02, thick + 0.0008, thick + 0.0008, D.radius), scratch); sm.renderOrder = 4; face.add(ring, bead, lab, sm); if (k) face.rotation.z = Math.PI; root.add(face);
   }
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(hole, hole, thick * 2, 48, 1, true), new THREE.MeshStandardMaterial({ color: '#222', side: THREE.BackSide })); root.add(wall);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(hole, hole, thick * 2, 48, 1, true), new THREE.MeshStandardMaterial({ color: '#222', side: THREE.BackSide, ...EDGE })); root.add(wall);
+  // 能推出来的中孔：缝的侧壁
+  if (slits) root.add(new THREE.Mesh(gapWalls(gapsOf(p), /* 比盘面矮一点，不从封套里透出来 */ thick * 0.8), new THREE.MeshStandardMaterial({ color: tinted ? L.colors[0] : '#161616', roughness: 0.5, side: THREE.DoubleSide, ...EDGE })));
   // 中心孔看得穿，点得着：点标芯正中也算点在唱片上（大孔的 45 转尤其）。法线朝外，正反两面都接得住
   const plug = new THREE.Mesh(new THREE.CylinderGeometry(hole * 1.02, hole * 1.02, thick * 2, 16), new THREE.MeshBasicMaterial({ visible: false })); plug.rotation.x = wall.rotation.x; root.add(plug);
   Object.assign(root.userData, { glows, rims });

@@ -1,10 +1,11 @@
 import { printed, printedBy } from '../catalog/named';
 import * as THREE from 'three';
 import type { Album, Pressing, Side } from '../catalog/types';
-import { fmt } from '../audio/groove';
+import { dimsOf, fmt } from '../audio/groove';
 import { rpmText } from './turntables';
 import { rng } from '../rng';
 import { brief, canvas, type Ctx, fit, FONT, linesOf, lum } from './art';
+import { gapsOf } from './hub';
 import { deep, hottest, inkOn, type Kind, mix, pale, paperOf, vivid, yearOf } from './paper';
 
 /** 标芯：纸贴在唱片中间。版式都是自己画的，按年代换，同一家厂牌同一时期用同一种；颜色跟着封面走 */
@@ -22,7 +23,7 @@ const chord = (y: number, edge = 46) => 2 * Math.sqrt(Math.max(0, (H - edge) ** 
 const cut = (g: Ctx, s: string, w: number) => { if (g.measureText(s).width <= w) return s; while (s.length > 2 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s.trimEnd() + '…'; };
 const RIGHTS = 'ALL RIGHTS RESERVED  ·  UNAUTHORISED COPYING, HIRING, LENDING, PUBLIC PERFORMANCE AND BROADCASTING OF THIS RECORD PROHIBITED  ·  ';
 
-interface Sheet { g: Ctx; name: string; cat: string; year: string; rpm: string; side: string; title: string; artist: string; tracks: Side['tracks']; pal: string[]; R: () => number; /** 纸的颜色；given：资料里写明了，pal 就是它和配它的墨 */ bg: string; given: boolean }
+interface Sheet { g: Ctx; name: string; cat: string; year: string; rpm: string; side: string; title: string; artist: string; tracks: Side['tracks']; pal: string[]; R: () => number; /** 纸的颜色；given：资料里写明了，pal 就是它和配它的墨 */ bg: string; given: boolean; /** 胶的颜色 */ base: string }
 /** 大孔唱片中间挖掉一大块，字往上下让开。画之前定好 */
 let wide = false; const dodge = (y: number) => !wide ? y : y > H + 100 ? 766 + (y - 640) * 0.8 : y > 240 && y < 400 ? 240 + (y - 240) * 0.35 : y;
 /** 曲目：center 居中一行一首；否则歌名靠左、时长靠右 */
@@ -107,15 +108,25 @@ const LOOKS: Record<Kind, Draw> = {
     const row = (k: string, v: string, x: number, y: number, w: number) => { const q = dodge(y); g.fillStyle = ink; g.fillRect(x, q + 10, w, 2); g.font = `500 17px ${FONT}`; g.textAlign = 'left'; g.fillText(k, x, q - 40); g.fillStyle = pen; line(g, v, x + 8, y, w - 16, 38, 600, 'left'); };
     row('SIDE', s.side, 106, H + 20, 180); row('SPEED', `${s.rpm} RPM`, 738, H + 20, 180); row('ARTIST', s.artist || s.name, 232, 700, 560); row('TITLE', s.title, 232, 790, 560); row('CAT. NO.', s.cat, 312, 880, 400);
   },
+  /** 注塑标芯：漆刷在凸出来的一圈上，字和中间一圈留着胶的本色 */
+  mould(s) {
+    const { g, bg, base } = s, one = s.tracks.length < 2, t = one && s.tracks[0], time = t && !t.assumed && t.duration ? fmt(t.duration) : ''; g.fillStyle = base; g.fillRect(0, 0, S, S);
+    g.fillStyle = bg; g.beginPath(); g.arc(H, H, 502, 0, TAU); g.arc(H, H, 272, 0, TAU, true); g.fill(); ring(g, 486, 3, base); g.fillStyle = base;
+    line(g, s.name, H, 172, chord(120) - 70, 80, 800, 'center', 110); line(g, `${s.rpm} RPM`, 146, H - 14, 176, 30, 600); line(g, s.year, 146, H + 26, 150, 26, 500); line(g, s.cat, 878, H - 14, 176, 30, 700); line(g, `SIDE ${s.side}`, 878, H + 26, 150, 26, 600);
+    line(g, t ? printed(t.title, true) : s.title, H, one ? 846 : 822, one ? 600 : 640, one ? 46 : 38, 700); line(g, s.artist, H, one ? 888 : 852, 520, one ? 32 : 26, 500); if (one) line(g, time, H, 922, 200, 24, 500); else songs(s, H, 858, 560, 92, base, true);
+  },
 };
 
-export function drawLabel(a: Album, p: Pressing, side: Side, force?: Kind): HTMLCanvasElement {
-  const [c, g] = canvas(S), { kind, promo, ...sheet } = paperOf(a, p, force);
-  wide = !!p.largeHole; g.save(); g.beginPath(); g.arc(H, H, H, 0, TAU); g.clip(); LOOKS[kind]({ g, ...sheet, cat: p.catno, year: /^\d{4}/.test(p.year) ? p.year.slice(0, 4) : '', rpm: rpmText(side.rpm ?? (p.rpm === 33 && p.spin || p.rpm)), side: side.name, title: printed(a.title), artist: p.label ? printedBy(a.artist) : '', tracks: side.tracks });
+/** 标芯的纸比声槽里圈大出来的一点 */
+export const LIP = 0.003;
+/** gaps：能推出来的中孔周围的缝，挖成透明；back 是背面，左右对调才对得上 */
+export function drawLabel(a: Album, p: Pressing, side: Side, force?: Kind, back = false): HTMLCanvasElement {
+  const [c, g] = canvas(S), { kind, promo, ...sheet } = paperOf(a, p, force), gaps = gapsOf(p), base = p.look.style === 'black' ? '#101010' : p.look.colors[0];
+  wide = kind !== 'mould' && (!!p.largeHole || gaps.length > 0); g.save(); g.beginPath(); g.arc(H, H, H, 0, TAU); g.clip(); LOOKS[kind]({ g, ...sheet, base, cat: p.catno, year: /^\d{4}/.test(p.year) ? p.year.slice(0, 4) : '', rpm: rpmText(side.rpm ?? (p.rpm === 33 && p.spin || p.rpm)), side: side.name, title: printed(a.title), artist: p.label ? printedBy(a.artist) : '', tracks: side.tracks });
   if (promo) { g.fillStyle = '#1b1817'; g.font = `600 20px ${FONT}`; arc(g, 'PROMOTIONAL COPY  ·  NOT FOR SALE', 470, Math.PI / 2, 4); }
   // 纸的颗粒，和印刷时墨色的深浅
-  const N = rng(p.id + side.name); for (let i = 0; i < 5200; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.055)'; const q = 1 + N() * 2.4; g.fillRect(N() * S, N() * S, q, q); }
-  g.restore(); return c;
+  const N = rng(p.id + side.name); if (kind !== 'mould') for (let i = 0; i < 5200; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.055)'; const q = 1 + N() * 2.4; g.fillRect(N() * S, N() * S, q, q); }
+  g.restore(); if (gaps.length) { const k = 0.191 / (dimsOf(p).label + LIP) * H, m = back ? -k : k; /* 圆外面补上底色，挖缝时边上不缺口 */ g.globalCompositeOperation = 'destination-over'; g.fillStyle = kind === 'mould' ? base : sheet.bg; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (const l of gaps) { g.beginPath(); for (const [x, y] of l) g.lineTo(H + x * m, H + y * k); g.closePath(); g.fill(); } g.globalCompositeOperation = 'source-over'; } return c;
 }
 
 const molds = new Map<string, THREE.Texture>();
