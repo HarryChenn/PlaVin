@@ -7,7 +7,7 @@
 用户 2026-12-28 提的八件事：
 - [x] 封面：连着 Discogs 时列表原来完全不补封面，现在按艺人一次取一百张，单张的单独问；搜索带回来的不再丢掉（`catalog/index.ts` 的 ask，`discogs.ts` 的 dress）。Discogs 的图不许跨站读像素，贴不进 WebGL：封套和墙上的封面挖空，图垫在画布后面按同样的透视摆好，明暗和灯光颜色照旧（`scene/pane.ts`）
 - [x] 从墙上取：收藏的唱片从墙上那一格飞到手里，放的时候那一格空着，收回去挂回原处；没挂出来的照旧从柜子里拿（`stage.ts` 的 berth / fly，`wall.ts` 的 berth / take）
-- [x] 换视角可以选：点开是六张当场拍的小图（自动、平视、侧面、俯视、唱针、房间），平视和侧面是新加的（`stage.ts` 的 stand / glimpse）
+- [x] 换视角可以选：点开是六张当场拍的小图（自动、平视、侧面、俯视、唱针、房间），平视和侧面是新加的（`stage.ts` 的 stand / glimpse）。墙上没有画也没有收藏的房间，“房间”那张往下多看一截，柜子和地板都在画面里（`wall.ts` 的 size.low）
 - [x] 多几个场景：加了三套，一共七套，各带一台真实型号的唱机（`tools/models/room.py` 的 brick / tatami / pastel，`tools/models/turntables.py` 的 garrard / sondek / evo）：
   - 红砖（红砖墙、钢窗、木梁、水泥地、钢架柜）配 Garrard 301：左开关、右转速（33 / 45 / 78）、中间微调；石板底座，S 形臂和圆头唱头是配的，301 本身不带唱臂
   - 和室（榻榻米、障子、襖、挂的墨圈、红枫、矮桌和坐垫）配 Linn Sondek LP12 + Ittok 唱臂：槽纹胡桃木底座、不锈钢台面、黑色唱臂板，左前角一个开关，转速灯在旁边；窗上糊纸，光是匀的，没有窗影（`rooms.ts` 的 sheer）

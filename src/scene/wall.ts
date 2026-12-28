@@ -41,7 +41,7 @@ export class Wall {
   /** seek：存下来的封面地址打不开时，再去找一张 */
   constructor(private seek: (x: ShelfItem) => Promise<string | undefined>, private done: () => void, private panes: Panes) {}
   /** 挂着的东西占多大：退后看整面墙时按它取景 */
-  get size(): { x: number; w: number; top: number } { const t = this.tall, r = rows(this.list.length, t), /* 竖屏往左让一点，露出功放的旋钮 */ x = t ? midOf(t) - 0.4 : CX, more = t ? 0.8 : 0; return r.length ? { x, w: Math.max(...r) * (sizeOf(t) + GAP) + more, top: FLOOR0 + (r.length - 1) * stepOf(t) + sizeOf(t) } : { x, w: this.spec?.picture ? t ? 6 : 9.2 : 0, top: this.spec?.picture ? 11.7 : 4.6 }; }
+  get size(): { x: number; w: number; top: number; /** 往下看到哪里：墙上什么都没有时，多看看柜子和地板 */ low: number } { const t = this.tall, r = rows(this.list.length, t), /* 竖屏往左让一点，露出功放的旋钮 */ x = t ? midOf(t) - 0.4 : CX, more = t ? 0.8 : 0; return r.length ? { x, w: Math.max(...r) * (sizeOf(t) + GAP) + more, top: FLOOR0 + (r.length - 1) * stepOf(t) + sizeOf(t), low: -1.1 } : { x, w: this.spec?.picture ? t ? 6 : 9.2 : 0, ...this.spec?.picture ? { top: 11.7, low: -1.1 } : { top: 7.4, low: -5.6 } }; }
   /** 这张在墙上的哪一格；没挂出来就没有 */
   berth(k: string): Berth | undefined { return this.berths[this.find(k)]; }
   private find(k: string) { const l = this.list, i = l.findIndex(x => keyOf(x) === k); return i >= 0 || !k ? i : l.findIndex(x => `${homeOf(x.src)}/${x.id}` === k.slice(0, k.lastIndexOf('/'))); }
