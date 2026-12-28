@@ -41,7 +41,7 @@ describe('搜索里的歌手', () => {
   });
   it('汉字名字里的空格不算；用过的艺名认得出', () => {
     expect(alone(al('久石 譲'), '久石譲')).toBe(true); expect(raws('久石让', [al('久石 譲'), al('久石譲')])).toEqual(['久石 譲']);
-    const l = [al('王菲'), al('王靖雯'), al('王靖雯'), al('梁朝偉'), al('梁朝偉'), al('王菲, 張學友')]; expect(penNames('王菲', l)).toEqual(['王靖雯']); expect(alone(l[1], '王菲 = 王靖雯')).toBe(true); expect(penNames('Faye Wong', l)).toEqual([]); expect(penNames('坂本龍一', [al('滝沢洋一'), al('滝沢洋一')])).toEqual([]); expect(penNames('荒井由実', [al('松任谷由実'), al('松任谷由実')])).toEqual(['松任谷由実']);
+    const l = [al('王菲'), al('王靖雯'), al('王靖雯'), al('梁朝偉'), al('梁朝偉'), al('王菲, 張學友')]; expect(penNames('王菲', l)).toEqual(['王靖雯']); expect(alone(l[1], '王菲 = 王靖雯')).toBe(true); expect(penNames('Faye Wong', l.slice(0, 3))).toEqual(['王靖雯']); expect(penNames('Sora', [al('이소라'), al('이소라')])).toEqual([]); expect(penNames('鄧麗君 = Teresa Teng', [al('テレサ・テン'), al('テレサ・テン'), al('Theresa Teng'), al('尤雅')])).toEqual(['テレサ・テン']); expect(penNames('坂本龍一', [al('滝沢洋一'), al('滝沢洋一')])).toEqual([]); expect(penNames('荒井由実', [al('松任谷由実'), al('松任谷由実')])).toEqual(['松任谷由実']);
   });
   it('打的是专辑名，给唱这张的人；不相干的不给', () => {
     expect(raws('modal soul', [al('Nujabes', 'Modal Soul'), al('Various', 'Modal Soul Classics')])).toEqual(['Nujabes']);

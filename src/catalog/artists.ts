@@ -39,11 +39,14 @@ export function otherName(who: string, list: Album[], least = 2): string | undef
 }
 /** 按另一个名字反过来查，查到的 back 是不是又指回 who。Akina 查到中森明菜，中森明菜查到 Akina Nakamori，也算 */
 export const backs = (back: string | undefined, who: string) => !!back && (isBy({ artist: back } as Album, who) || forms(who).some(w => !w.includes(' ') && !east(w) && forms(back).some(f => f.split(' ').includes(w))));
-/** 艺名：王菲早年署“王靖雯”。索引认作他、不止一次出现的另一个汉字名字。只拿来归类，不拿去找唱片，同名的可能是别人 */
+/** 名字是哪种文字写的 */
+const script = (s: string) => /[\u3040-\u30ff]/.test(s) ? 'kana' : /\p{Script=Hangul}/u.test(s) ? 'hangul' : /\p{Script=Han}/u.test(s) ? 'han' : 'latin';
+/** 他用过的别的署名：王菲早年署“王靖雯”，在日本署“テレサ・テン”的鄧麗君。索引认作他、一个人署名不止一次的才算。只拿来归类，不拿去找唱片，同名的可能是别人 */
 export function penNames(who: string, list: Album[]): string[] {
-  const han = (s: string) => /^\p{Script=Han}{2,5}$/u.test(bare(s)); if (!aka(who).some(han)) return []; const at = new Map<string, { raw: string; n: number }>();
-  for (const a of list) { const l = names(a), x = l[0]; if (l.length !== 1 || !han(x) || isBy(a, who)) continue; const o = at.get(bare(x)); if (o) o.n++; else at.set(bare(x), { raw: x, n: 1 }); }
-  return [...at.values()].filter(x => x.n > 1 && /* 改名多半留着姓，或者留着两个字；别的常是别人的唱片里有他 */ forms(who).some(w => han(w) && (w[0] === bare(x.raw)[0] || [...bare(x.raw)].filter(c => w.includes(c)).length > 1))).map(x => x.raw);
+  const me = forms(who), mine = new Set(aka(who).map(script)), sure = aka(who).some(w => east(w) || w.trim().includes(' ')), han = (s: string) => /^\p{Script=Han}{2,5}$/u.test(s), at = new Map<string, { raw: string; n: number }>();
+  for (const a of list) { const l = names(a), x = l[0]; if (l.length !== 1 || isBy(a, who)) continue; const k = bare(x), o = at.get(k); if (o) o.n++; else at.set(k, { raw: x, n: 1 }); }
+  return [...at].filter(([k, x]) => x.n > 1 && (/* 换一种文字写的就是他 */ sure && !mine.has(script(x.raw)) ||
+    /* 都是汉字的，改名多半留着姓，或者留着两个字；别的常是别人的唱片里有他 */ han(k) && me.some(w => han(w) && (w[0] === k[0] || [...k].filter(c => w.includes(c)).length > 1)))).map(([, x]) => x.raw);
 }
 /** 只差拼法或缩写：Riuichi Sakamoto、Gushima N.。姓要一样，别的词开头的字母要对得上，Janet Jackson 不是 Michael Jackson */
 const spelt = (x: string, who: string) => { const w = who.split(' '), l = x.split(' '); return w.length > 1 && l.some(y => y.length > 2 && w.includes(y)) && l.every(y => w.includes(y) || w.some(z => !l.includes(z) && z[0] === y[0])); };
