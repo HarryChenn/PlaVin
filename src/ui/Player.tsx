@@ -2,18 +2,19 @@ import { flushSync } from 'react-dom';
 import { artistOf, otherSong, songOf, titleOf } from '../catalog/named';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Armchair, ChevronLeft, ExternalLink, Heart, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Music, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Unlink, Volume2, X } from 'lucide-react';
+import { Armchair, ChevronLeft, ExternalLink, Heart, Images, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Music, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Unlink, Volume2, X } from 'lucide-react';
 import { getAlbum, getPressing, leadOf, queueCover, type Source } from '../catalog';
 import { fold } from '../catalog/all';
 import { type Found, searchAll, ready, sift } from '../catalog/seek';
 import { plainAsk } from '../catalog/plain';
 import type { Album, Pressing, Track } from '../catalog/types';
+import { Faces } from './Faces';
 import { Head } from './Head';
 import { loadCovers, loadPreviews, untitled } from '../catalog/apple';
 import { picks } from '../catalog/picks';
 import { audioOnly, filesIn, lengthOf, listFrom, planFiles, restoreAudio, saveAudio, saveList, saveLong, spread } from '../catalog/localAudio';
 import { fetchFull } from '../catalog/old';
-import { addRecent, homeOf, isSaved, onWall, readShelf, type ShelfItem, toggleSaved } from '../catalog/shelf';
+import { addRecent, homeOf, isSaved, onWall, readShelf, renew, type ShelfItem, toggleSaved } from '../catalog/shelf';
 import { deepVideos, plain } from '../catalog/deep';
 import { linkOf, searchFor, setLink, videoIn, withLinks } from '../catalog/linked';
 import { fmt } from '../audio/groove';
@@ -50,7 +51,7 @@ export const warm = () => peek(savedRoom());
 
 export default function Player({ src, id, pid }: { src: Source; id: string; pid: string }) {
   useLang();
-  const host = useRef<HTMLDivElement>(null), [st, setSt] = useState<Stage | null>(null), [a, setA] = useState<Album>(), [p, setP] = useState<Pressing>(), [s, setS] = useState<StageState>(), [err, setErr] = useState(''), [seek, setSeek] = useState(false), [lost, setLost] = useState(false), [part, setPart] = useState(0), [again, setAgain] = useState(0), [panel, setPanel] = useState<'' | 'tracks' | 'table' | 'crate' | 'views'>(''), [msg, setMsg] = useState(''), [store, setStore] = useState(''), [ready, setReady] = useState(false), [full, setFull] = useState(consent.get), [vids, setVids] = useState(0), [open, setOpen] = useState(false), tube = useRef<HTMLDivElement>(null), found = useRef<Awaited<ReturnType<typeof deepVideos>>>(undefined);
+  const host = useRef<HTMLDivElement>(null), [st, setSt] = useState<Stage | null>(null), [a, setA] = useState<Album>(), [p, setP] = useState<Pressing>(), [s, setS] = useState<StageState>(), [err, setErr] = useState(''), [seek, setSeek] = useState(false), [lost, setLost] = useState(false), [part, setPart] = useState(0), [again, setAgain] = useState(0), [panel, setPanel] = useState<'' | 'tracks' | 'table' | 'crate' | 'views' | 'faces'>(''), [msg, setMsg] = useState(''), [store, setStore] = useState(''), [ready, setReady] = useState(false), [full, setFull] = useState(consent.get), [vids, setVids] = useState(0), [open, setOpen] = useState(false), tube = useRef<HTMLDivElement>(null), found = useRef<Awaited<ReturnType<typeof deepVideos>>>(undefined);
   // 房间和唱机只搭一次；换唱片时留着，只换手里那张
   useEffect(() => {
     let on = true, x: Stage; carry(); try { x = new Stage(host.current!); } catch { setErr(L('这个浏览器打不开 3D（WebGL）。换一个浏览器，或打开硬件加速。', 'This browser cannot show 3D (WebGL). Try another browser or turn on hardware acceleration.')); return; }
@@ -67,10 +68,10 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
     // 在专辑页点了某一首进来的：直接上唱机，针落到那首
     if (place.cue) want.current = place.cue; place.cue = undefined; const cue = want.current?.pid === pid ? want.current : undefined, start = (pr: Pressing) => { want.current = undefined; if (cue && pr.sides[cue.side]?.tracks[cue.track]) void x.playAt(cue.side, cue.track, true); };
     (async () => {
-      let gone = false; const get = async () => { const al = await getAlbum(src, id, again > 0); /* 旧链接里的那一版，资料里可能已经合并或删掉了：换成打开专辑页时先选的那一版，地址也跟着改 */ gone = !al.guess && !al.pressings.some(x => x.id === pid) && al.pressings.length > 0; const to = gone ? leadOf(al).id : pid; if (gone && on) settle(`#/play/${src}/${encodeURIComponent(id)}/${encodeURIComponent(to)}`); return [al, await getPressing(al, to)] as const; }, told = () => { if (gone) x.say(L('链接里的那一版已经不在资料里，换成了这张的另一版', 'The pressing in this link is no longer listed, so this is another pressing of the same record'), 6); }, [[al, pr]] = await Promise.all([get(), x.away()]); if (!on) return; if (!pr.coverUrl) await Promise.race([quickCover(al), new Promise(r => setTimeout(r, 1500))]); if (!on) return; void pic(frontOf(al, pr)); const art = al.source === 'picks' ? Promise.race([picks().then(loadCovers), new Promise(r => setTimeout(r, 3500))]) : null; await restoreAudio(`${src}/${id}`, pr, untitled(pr)).catch(() => {}); await art; if (!on) return; setA(al); setP(pr); setReady(false); addRecent(al, pr); setSeek(true);
+      let gone = false; const get = async () => { const al = await getAlbum(src, id, again > 0); /* 旧链接里的那一版，资料里可能已经合并或删掉了：换成打开专辑页时先选的那一版，地址也跟着改 */ gone = !al.guess && !al.pressings.some(x => x.id === pid) && al.pressings.length > 0; const to = gone ? leadOf(al).id : pid; if (gone && on) settle(`#/play/${src}/${encodeURIComponent(id)}/${encodeURIComponent(to)}`); return [al, await getPressing(al, to)] as const; }, told = () => { if (gone) x.say(L('链接里的那一版已经不在资料里，换成了这张的另一版', 'The pressing in this link is no longer listed, so this is another pressing of the same record'), 6); }, [[al, pr]] = await Promise.all([get(), x.away()]); if (!on) return; if (!pr.coverUrl) await Promise.race([quickCover(al), new Promise(r => setTimeout(r, 1500))]); if (!on) return; void pic(frontOf(al, pr)); const art = al.source === 'picks' ? Promise.race([picks().then(loadCovers), new Promise(r => setTimeout(r, 3500))]) : null; await restoreAudio(`${src}/${id}`, pr, untitled(pr)).catch(() => {}); await art; if (!on) return; setA(al); setP(pr); setReady(false); addRecent(al, pr); if (renew(al, pr)) setKept(n => n + 1); /* 封套、侧标、标芯上印这一版自己的名字 */ const own = pr.title && pr.title !== al.title ? { ...al, title: pr.title } : al; setSeek(true);
       if (al.source === 'archive') {
         x.coming = true; const full = (async () => { for (const [i, sd] of pr.sides.entries()) for (const [j, t] of sd.tracks.entries()) if (t.full && !t.audioUrl) { setPart(0); const u = await fetchFull(t, k => { if (on) setPart(k); }, quit.signal); if (!on) return; x.setTrackAudio(i, j, u); } })().then(() => true, () => false);
-        await x.load(al, pr); if (!on) return; setS(x.state()); setReady(true); told(); start(pr); const ok = await full; if (!on) return; x.coming = false; setSeek(false); setLost(!ok); return;
+        await x.load(own, pr); if (!on) return; setS(x.state()); setReady(true); told(); start(pr); const ok = await full; if (!on) return; x.coming = false; setSeek(false); setLost(!ok); return;
       }
       x.coming = true; const clips = loadPreviews(al, pr).catch(() => null), songs = pr.sides.flatMap(sd => sd.tracks);
       // 整首的视频：编号跟着版本资料一起存着，有就先记在曲目上；没写时长的也按它的长度刻槽
@@ -79,7 +80,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
       for (const t of songs) { t.video = clip(t.title); if (!t.video) continue; if (!t.video.len) t.video.len = t.duration; else if (t.assumed) t.duration = t.video.len; } setVids(whole(pr));
       // 唱片上没写时长的，等一等 Apple 上同一首的长度，槽宽和唱针走多久才对得上；不当成这一版的资料显示
       if (!untitled(pr) && songs.some(t => t.assumed && !t.video)) { const r = await Promise.race([clips, new Promise<null>(ok => setTimeout(() => ok(null), 2500))]); if (!on) return; let k = 0; for (const sd of pr.sides) for (const t of sd.tracks) { const n = r?.lens[k++]; if (n && t.assumed && !t.video) t.duration = n; } }
-      await x.load(al, pr, al.source === 'picks' ? undefined : clips.then(r => r?.cover ?? (al.mb && caa(al.mb)))); if (!on) return; setS(x.state()); setReady(true); told(); start(pr); const r = await clips; if (!on) return; setSeek(false); if (r) apply(x, pr, r); else setLost(true); x.coming = false;
+      await x.load(own, pr, al.source === 'picks' ? undefined : clips.then(r => r?.cover ?? (al.mb && caa(al.mb)))); if (!on) return; al.palette ??= own.palette; setS(x.state()); setReady(true); told(); start(pr); const r = await clips; if (!on) return; setSeek(false); if (r) apply(x, pr, r); else setLost(true); x.coming = false;
     })().catch(e => { if (on) { x.coming = false; setErr(errText(e)); } });
     return () => { on = false; x.coming = false; quit.abort(); };
   }, [st, src, id, pid, again]);
@@ -136,7 +137,10 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
   useMedia(st, a, p, track ?? (s?.offer?.over || onDeck && s && !s.atRest ? side?.tracks[s.aim] : undefined), !!track, s);
   // 视角菜单：点一下画面就收起来
   useEffect(() => { const el = host.current; if (panel !== 'views' || !el) return; const f = () => setPanel(''); el.addEventListener('pointerdown', f); return () => el.removeEventListener('pointerdown', f); }, [panel]);
-  const view = s?.view ?? 'auto', toggle = (k: 'tracks' | 'table' | 'crate' | 'views') => setPanel(panel === k ? '' : k);
+  const view = s?.view ?? 'auto', /** 封套还在手里，又有照片可挑 */ faced = ready && T < 0.05 && !s?.auto && !!p?.shots?.length, toggle = (k: 'tracks' | 'table' | 'crate' | 'views' | 'faces') => setPanel(panel === k ? '' : k);
+  useEffect(() => { if (!faced) setPanel(v => v === 'faces' ? '' : v); }, [faced]);
+  // 翻到背面，看到的是画出来的：说一声哪里能换
+  const hinted = useRef(false); useEffect(() => { if (!st || !s?.rear || !faced || panel || hinted.current || !p || p.backUrl || p.bare) return; hinted.current = true; st.say(L('照片里认不准哪张是封底，这面是照资料画的。点右上角的图片可以自己挑', 'No photo is clearly the back cover, so this side is drawn from the listing. Pick one with the photos button above'), 6); }, [st, s?.rear, faced, panel, p]);
   // 画面上看得到的进展，念给用读屏的人
   const at = Math.floor(T + 0.001), up = side && L(`${side.name} 面`, `side ${side.name}`), say = !ready || !s ? '' : track ? L(`正在播放 ${side!.name}${s.spot.track + 1} ${songOf(track.title)}`, `Playing ${side!.name}${s.spot.track + 1}, ${songOf(track.title)}`) : onDeck ? L(`唱片在唱盘上，${up}朝上${s.motor ? '，唱盘在转' : ''}`, `The record is on the platter, ${up} up${s.motor ? ', spinning' : ''}`) : at === 2 ? L(`唱片拿出来了，${up}朝前`, `The record is out, ${up} facing you`) : at === 1 ? L('内袋拿出来了', 'The inner sleeve is out') : L('封套拿在手里', 'You are holding the sleeve');
   return <div role="main" className={['player', s?.dark && 'dark', panel && 'open', tubed && 'tubed', s?.staged && 'staged'].filter(Boolean).join(' ')} data-t={T.toFixed(2)} data-zone={s?.spot.zone} {...drop}><div className="gl" ref={host} />
@@ -145,6 +149,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
     <header role="group" aria-label={L('唱机页工具', 'Player tools')} className="top"><a className="ic" href={`#/album/${src}/${encodeURIComponent(id)}/${encodeURIComponent(p && a?.id === id ? p.id : pid)}`} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); leave(e.currentTarget.hash); }} aria-label={L('返回', 'Back')} title={L('返回', 'Back')}><ChevronLeft /></a>
       <div className="cluster">
         {s?.glow && <IconBtn label={L('开关灯', 'Lights')} on={s.dark} onClick={() => st!.toggleDark()}><Lightbulb /></IconBtn>}
+        {faced && <IconBtn label={L('封套的照片', 'Sleeve photos')} on={panel === 'faces'} onClick={() => toggle('faces')}><Images /></IconBtn>}
         <IconBtn label={L('换视角', 'Change view')} on={panel === 'views'} onClick={() => toggle('views')}><SwitchCamera /></IconBtn>
         <IconBtn label={L('换唱片', 'Records')} on={panel === 'crate'} onClick={() => toggle('crate')}><Library /></IconBtn>
         <IconBtn label={L('场景', 'Scene')} on={panel === 'table'} onClick={() => toggle('table')}><Armchair /></IconBtn>
@@ -152,6 +157,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
       </div></header>
     {err && <div className="sheet" role="alert"><p>{err}</p>{st && <button onClick={() => setAgain(n => n + 1)}><RotateCw />{L('再试一次', 'Try again')}</button>}</div>}
     {panel === 'views' && st && ready && <aside ref={box} className="panel views" aria-label={L('视角', 'View')}><ul>{VIEWS.map(([v, zh, en]) => <li key={v}><button aria-pressed={view === v} onClick={() => { st.setView(v); setPanel(''); }}><Glimpse st={st} v={v} />{L(zh, en)}</button></li>)}</ul></aside>}
+    {panel === 'faces' && faced && a && p && s && <Faces boxRef={box} a={p.title ? { ...a, title: p.title } : a} p={p} rear={s.rear} turn={r => st!.showFace(r)} mended={() => { st!.reface(); addRecent(a, p); renew(a, p); setKept(n => n + 1); }} trimmed={() => st!.recut()} close={() => setPanel('')} />}
     {panel === 'crate' && <aside ref={box} className={typing ? 'panel tall' : 'panel'} aria-label={L('换唱片', 'Records')}>
       <div className="head"><h2>{L('换一张', 'Pick another')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
       <Crate now={`${src}/${id}`} a={a} label={p?.label.split(', ')[0]} go={() => setPanel('')} seeking={setTyping} />
@@ -180,7 +186,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
     <footer role="group" aria-label={L('播放', 'Playback')} className="deck">
       {ready && s && <button className="go" aria-label={running ? L('停下', 'Stop') : L('自动播放', 'Play for me')} title={running ? L('停下', 'Stop') : L('自动播放', 'Play for me')} onClick={() => { if (running) st!.stop(); else void st!.autoplay(); }}>{running ? <Square /> : <Play />}</button>}
       {ready && s && onDeck && song > 1 && <IconBtn label={L('下一首', 'Next track')} disabled={!s.more} onClick={() => st!.nextTrack()}><SkipForward /></IconBtn>}
-      <div className={track ? 'info on' : 'info'} hidden={!!err && !track && !a}><strong>{track ? songOf(track.title) : (s?.offer?.over ? aim : a && titleOf(a)) ?? (err ? '' : L('正在取唱片…', 'Fetching the record…'))}</strong><span>{track && s ? <>{`${side!.name}${s.spot.track + 1}  ${s.hush ? L('没有录音', 'No recording') : s.clip ? `${vids > 0 && full !== 'no' && !track.video ? L('只有试听', 'Preview only') : L('试听', 'Preview')} ${fmt(s.clip.at)}` : fmt(s.spot.time)}`}{!s.hush && <i>{` / ${fmt(s.clip ? s.clip.len : s.plays[s.spot.track] ?? track.duration)}`}</i>}{track.head && `  ${track.head}`}</> : s?.offer?.over ? `${side!.name}${s.aim + 1}  ${s.offer.none ? L('没有试听', 'No preview') : L('试听放完了', 'Preview finished')}` : a && artistOf(a.artist)}</span>{ready && a && p && <IconBtn label={isSaved(a, p) ? L('取消收藏', 'Remove from collection') : L('收藏', 'Save')} on={isSaved(a, p)} onClick={() => { if (toggleSaved(a, p)) st?.say(L('收藏了，收起来以后挂在后面的墙上', 'Saved. It goes on the wall behind when you put it away')); setKept(n => n + 1); }}><Heart /></IconBtn>}</div>
+      <div className={track ? 'info on' : 'info'} hidden={!!err && !track && !a}><strong>{track ? songOf(track.title) : (s?.offer?.over ? aim : a && titleOf(p?.title ? { ...a, title: p.title } : a)) ?? (err ? '' : L('正在取唱片…', 'Fetching the record…'))}</strong><span>{track && s ? <>{`${side!.name}${s.spot.track + 1}  ${s.hush ? L('没有录音', 'No recording') : s.clip ? `${vids > 0 && full !== 'no' && !track.video ? L('只有试听', 'Preview only') : L('试听', 'Preview')} ${fmt(s.clip.at)}` : fmt(s.spot.time)}`}{!s.hush && <i>{` / ${fmt(s.clip ? s.clip.len : s.plays[s.spot.track] ?? track.duration)}`}</i>}{track.head && `  ${track.head}`}</> : s?.offer?.over ? `${side!.name}${s.aim + 1}  ${s.offer.none ? L('没有试听', 'No preview') : L('试听放完了', 'Preview finished')}` : a && artistOf(a.artist)}</span>{ready && a && p && <IconBtn label={isSaved(a, p) ? L('取消收藏', 'Remove from collection') : L('收藏', 'Save')} on={isSaved(a, p)} onClick={() => { if (toggleSaved(a, p)) st?.say(L('收藏了，收起来以后挂在后面的墙上', 'Saved. It goes on the wall behind when you put it away')); setKept(n => n + 1); }}><Heart /></IconBtn>}</div>
       {ready && T === 0 && p && p.sides.length > 2 && <div className="seg discs" role="group" aria-label={L('第几张', 'Disc')}>{p.sides.filter((_, i) => i % 2 === 0).map((x, i) => <button key={i} aria-pressed={s?.disc === i} onClick={() => st!.pickDisc(i)}>{x.name}/{p.sides[i * 2 + 1]?.name ?? ''}</button>)}</div>}
     </footer>
     {over && <div className="dropzone"><p>{over === 'link' && aimed ? L(`松手，《${aim}》就放这个视频`, `Drop to play it as “${aim}”`) : L('松手，放到这张唱片上', 'Drop to play on this record')}</p></div>}

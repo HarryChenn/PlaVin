@@ -1,4 +1,5 @@
 import type { Want } from './bring';
+import { facesOf } from './faces';
 import { centreOf } from './hole';
 import { discsIn } from './edition';
 import { guessSpeed, unsaid } from './speed';
@@ -36,7 +37,7 @@ interface Hit { id: number; master_id?: number; title: string; year?: string; ge
 interface Found { id: number; master_id: number; year?: string; country?: string; label?: string[]; catno?: string; formats?: Fmt[] }
 interface Fmt { name: string; qty: string; text?: string; descriptions?: string[] }
 interface Entry { position: string; type_: string; title: string; duration: string; sub_tracks?: Entry[]; artists?: { name: string; anv?: string; join?: string }[] }
-interface Release { formats?: Fmt[]; tracklist: Entry[]; images?: { type: string; uri: string }[]; identifiers?: { type: string; value: string }[]; notes?: string }
+interface Release { formats?: Fmt[]; tracklist: Entry[]; images?: { uri: string; uri150?: string; width: number; height: number }[]; title?: string; identifiers?: { type: string; value: string }[]; notes?: string }
 
 /** 按黑胶发行来搜，再归到专辑：先出 CD、后来才有黑胶的，按专辑搜会漏。没有归到专辑的单独发行，编号写成 r 加发行号 */
 export async function searchDiscogs(q: string, put: (l: Album[]) => boolean = () => true): Promise<Album[]> {
@@ -240,6 +241,6 @@ export function fitSides(sides: Side[], p: Pick<Pressing, 'size' | 'plates' | 'i
 function detail(b: Base, r: Release, p?: Pressing): Pressing {
   const f = r.formats?.filter(x => x.name === 'Vinyl') ?? []; if (f.length === 1) { const q = +f[0].qty, n = discsIn(q, [f[0].text, ...f[0].descriptions ?? []].join(','), r.tracklist.filter(t => t.type_ === 'track').map(t => t.position)); if (n !== q) r = { ...r, formats: r.formats!.map(x => x === f[0] ? { ...x, qty: String(n) } : x) }; }
   const { full, text, qty, discs, plates, parts } = readFormats(r.formats ?? []), x = full || !p ? crate(fromFormat(b, full, text, discs, plates), qty, parts) : p, say = remarksOf(r.notes), sides = fitSides(discogsSides(r.tracklist, qty), x), y = spun(wrapped(noted(paceOf(x, sides), r.notes), say), sides, say);
-  return { ...sure(y.p), holo: findHolo(x, y.sides, r.notes), notes: withQty(qty, x.notes), sides: y.sides, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, coverUrl: r.images?.[0]?.uri, backUrl: r.images?.[1]?.uri };
+  const out: Pressing = { ...sure(y.p), holo: findHolo(x, y.sides, r.notes), notes: withQty(qty, x.notes), sides: y.sides, title: r.title, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, shots: r.images?.flatMap(i => picOf(i.uri) && i.width > 0 && i.height > 0 ? [{ u: i.uri, t: i.uri150 || i.uri, w: i.width, h: i.height }] : []) }; return { ...out, ...facesOf(out) };
 }
 export const fillDiscogs = async (p: Pressing): Promise<Pressing> => p.sides.length ? p : detail(p, await get<Release>(`/releases/${p.id}`), p);

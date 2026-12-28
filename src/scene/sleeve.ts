@@ -30,7 +30,7 @@ export function buildSleeve(a: Album, p: Pressing, cover?: CanvasImageSource, ba
   const raw = house || p.packaging === 'paper', root = new THREE.Group(), w = raw ? bagSize(p).w : dimsOf(p).far * 2 + 0.13, h = w / 2, T = raw ? 0.006 : 0.01, /** 碟越多越厚 */ gap = Math.max(0.021, thickOf(p) + 0.009) + LEAF / 2 * (bagsOf(p.sides.length) - 1), die = raw && (house || a.plain) ? bagSize(p).r : 0;
   const obi = !raw && obiOf(p), tex = (draw: (g: CanvasRenderingContext2D) => void) => { const [c, g] = canvas(1400); draw(g); return canvasTex(c); };
   const front = tex(g => house ? drawHouse(g, 1400, a, p, die / w) : cover ? g.drawImage(cover, 0, 0, 1400, 1400) : drawCover(g, 1400, a, false, obi ? OBI / w * 1000 : 0));
-  const rear = house ? front : tex(g => back ? g.drawImage(back, 0, 0, 1400, 1400) : drawBack(g, 1400, a, p, cover));
+  const rear = house ? front : tex(g => back ? g.drawImage(back, 0, 0, 1400, 1400) : drawBack(g, 1400, a, p, cover, obi ? OBI * 0.7 / w * 1000 : 0));
   const skin = (map: THREE.Texture) => raw ? paper({ map, roughness: 0.88, bumpMap: fibre(), bumpScale: 2 }) : new THREE.MeshPhysicalMaterial({ map, roughness: 0.55, bumpMap: fibre(), bumpScale: 0.7, clearcoat: 0.35, clearcoatRoughness: 0.32, specularIntensity: 0.7 });
   const bare = paper({ color: raw ? '#b99b6b' : '#dcd6c8', roughness: 0.95, bumpMap: fibre(), bumpScale: 2 }), rim = rimOf(w, [0.012, 0.012, 0.008, 0.008]);
   // 里面有东西，中间微微鼓起；上下和书脊被折边拉住；书脊旁有一道压痕

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { quadOf } from '../catalog/faces';
+import { warpCss } from './warp';
 
 /**
  * Discogs 的图不让跨站读像素，贴不进 3D。画面上该是封面的那一块挖空，图垫在画布后面，照同样的透视摆好，从洞里露出来。
@@ -7,7 +9,7 @@ import * as THREE from 'three';
 export interface Hole { /** 这一面的网格；位置、朝向、大小都照它 */ mesh: THREE.Mesh; /** 网格有好几种材质时，是第几种 */ part?: number; /** 边长，和这一面在网格自己坐标里的中心、前后 */ w: number; at?: THREE.Matrix4; url: string; /** 越大越靠前 */ level?: number; /** 挖空以后用的材质 */ skin: () => THREE.Material; /** 照在上面的光是什么颜色，最亮的一路是 1 */ tone?: () => [number, number, number] }
 /** 封套的一面 */
 export type Side = Omit<Hole, 'url'>;
-interface Pane extends Hole { box: HTMLElement; wash: HTMLElement; img: HTMLImageElement; ok: boolean; was: THREE.Material; own?: THREE.Material }
+interface Pane extends Hole { box: HTMLElement; wash: HTMLElement; img: HTMLImageElement; ok: boolean; /** 裁过的，封套的四个角在照片上的哪里 */ quad?: number[]; was: THREE.Material; own?: THREE.Material }
 /** 图比洞大出这一圈，边上不露缝 */
 const N = 600, OVER = 1.012;
 
@@ -34,9 +36,13 @@ export class Panes {
   set(key: string, h?: Hole) {
     const old = this.all.get(key); if (old) { if (h && old.mesh === h.mesh && old.url === h.url) return; this.all.delete(key); if (old.own) { if (worn(old) === old.own) wear(old, old.was); old.own.dispose(); if (h) old.was.dispose(); } } if (!h) { old?.box.remove(); return; }
     // 图上面盖一层灯光的颜色，正片叠底
-    const same = old?.url === h.url, make = <K extends 'div' | 'i' | 'img'>(k: K) => document.createElement(k), box = same ? old.box : make('div'), img = same ? old.img : make('img'), wash = same ? old.wash : make('i'), p: Pane = { ...h, box, img, wash, ok: false, was: worn(h) }; if (old && !same) old.box.remove(); this.all.set(key, p); box.style.zIndex = String(h.level ?? 0);
+    const same = old?.url === h.url, make = <K extends 'div' | 'i' | 'img'>(k: K) => document.createElement(k), box = same ? old.box : make('div'), img = same ? old.img : make('img'), wash = same ? old.wash : make('i'), p: Pane = { ...h, box, img, wash, ok: false, was: worn(h) }; this.cut(p); if (old && !same) old.box.remove(); this.all.set(key, p); box.style.zIndex = String(h.level ?? 0);
     const on = () => { if (this.all.get(key) !== p || p.ok) return; p.ok = true; p.own = p.skin(); wear(p, p.own); this.worn(p.mesh); }; img.onload = on; if (!same) { img.alt = ''; img.draggable = false; box.style.display = 'none'; img.src = h.url; box.append(img, wash); this.el.append(box); } else if (img.complete && img.naturalWidth) on();
   }
+  /** 裁过的照片，只露出圈起来的那一块 */
+  private cut(p: Pane) { p.quad = quadOf(p.url); const s = p.img.style; s.objectFit = p.quad ? 'fill' : ''; s.transformOrigin = '0 0'; s.transform = p.quad ? warpCss(p.quad, N) : ''; }
+  /** 刚重新裁过 */
+  recut() { for (const p of this.all.values()) this.cut(p); }
   /** 只留这些 */
   keep(prefix: string, keys: Set<string>) { for (const k of [...this.all.keys()]) if (k.startsWith(prefix) && !keys.has(k)) this.set(k); }
   has(key: string) { return !!this.all.get(key)?.ok; }
@@ -59,7 +65,7 @@ export class Panes {
     for (const p of l) {
       let seen = true; for (let o: THREE.Object3D | null = p.mesh; o && seen; o = o.parent) seen = o.visible; if (!seen) continue; this.m.copy(p.mesh.matrixWorld); if (p.at) this.m.multiply(p.at); const n = this.m.elements, r = p.w * OVER / 2;
       if ((cam.position.x - n[12]) * n[8] + (cam.position.y - n[13]) * n[9] + (cam.position.z - n[14]) * n[10] <= 0) continue; const [a, b, c] = [[-r, r], [r, r], [-r, -r]].map(([x, y]) => { at.set(x, y, 0).applyMatrix4(this.m).project(cam); return [(at.x + 1) / 2 * w, (1 - at.y) / 2 * h, at.z]; }); if ([a, b, c].some(v => v[2] > 1)) continue;
-      const { naturalWidth: W, naturalHeight: H } = p.img, k = Math.min(W, H); g.setTransform(b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1], a[0], a[1]); g.drawImage(p.img, (W - k) / 2, (H - k) / 2, k, k, 0, 0, 1, 1); if (p.tone) { g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${p.tone().map(v => Math.round(v * 255)).join(',')})`; g.fillRect(0, 0, 1, 1); g.globalCompositeOperation = 'source-over'; }
+      const { naturalWidth: W, naturalHeight: H } = p.img, k = Math.min(W, H); g.setTransform(b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1], a[0], a[1]); const [x, y] = [0, 1].map(o => p.quad?.filter((_, i) => i % 2 === o)); if (x && y) g.drawImage(p.img, Math.min(...x) * W, Math.min(...y) * H, (Math.max(...x) - Math.min(...x)) * W, (Math.max(...y) - Math.min(...y)) * H, 0, 0, 1, 1); else g.drawImage(p.img, (W - k) / 2, (H - k) / 2, k, k, 0, 0, 1, 1); if (p.tone) { g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${p.tone().map(v => Math.round(v * 255)).join(',')})`; g.fillRect(0, 0, 1, 1); g.globalCompositeOperation = 'source-over'; }
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
   }

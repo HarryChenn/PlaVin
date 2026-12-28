@@ -64,7 +64,7 @@ The keyboard works too:
 
 They work the way the real ones do. The Planar 3 has its switch under the front left corner and changes speed by moving the belt, which happens for you when you change records. The TD 124 starts when you turn its knob to a speed. The Beogram cues and drops its own arm when you press ON. The SL-1210 has START·STOP. The Garrard 301 has its switch on the left and its speed selector on the right. The LP12 and the Debut EVO 2 have a single switch, and the speed is set for you to match the record. The TD 124 and the Garrard 301 also play 78s; in the other scenes a Victor V gramophone takes over for those.
 
-**Also.** The interface is in Chinese and English, fits phones, and can be installed as an app. There are no accounts: your shelf, history and added audio stay on your device. You can share your shelf as a link. If your collection is on Discogs, choose its exported CSV on the Collection page and the vinyl is matched pressing by pressing.
+**Also.** The interface is in Chinese and English, fits phones, and can be installed as an app. There are no accounts: your shelf, history and added audio stay on your device. You can share your shelf as a link. If your collection is on Discogs, choose its exported CSV on the Collection page and the vinyl is matched pressing by pressing. With a Discogs token, sleeves use that pressing's own photos; you can change a wrong back cover and crop out the background.
 
 ## Run it locally
 
@@ -98,7 +98,7 @@ Other commands:
 `dist/` is plain static files, so any static host will do. Keep in mind that it is about 1 GB.
 
 - **GitHub Pages:** in the repository, set Settings → Pages → Source to "GitHub Actions". Every push to the default branch then tests, builds and publishes the site. See `.github/workflows/pages.yml`.
-- **Your own server:** use `npm start`. It also forwards Discogs images, so people who add a Discogs token see each pressing's own cover in 3D. On a static host, the album's cover from Apple is used instead.
+- **Your own server:** use `npm start`, a small server for static files.
 
 The token is optional. Each visitor enters their own on the page and it stays in their browser. Never put one in the code or the build.
 
