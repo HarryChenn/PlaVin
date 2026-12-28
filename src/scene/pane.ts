@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { quadOf } from '../catalog/faces';
-import { warpCss } from './warp';
+import { quadOf, WHOLE } from '../catalog/faces';
+import { halfOf, warpCss } from './warp';
 
 /**
  * Discogs 的图不让跨站读像素，贴不进 3D。画面上该是封面的那一块挖空，图垫在画布后面，照同样的透视摆好，从洞里露出来。
  * 洞的不透明度是那一处的明暗：影子、灯光照样落在封面上。
  */
-export interface Hole { /** 这一面的网格；位置、朝向、大小都照它 */ mesh: THREE.Mesh; /** 网格有好几种材质时，是第几种 */ part?: number; /** 边长，和这一面在网格自己坐标里的中心、前后 */ w: number; at?: THREE.Matrix4; url: string; /** 越大越靠前 */ level?: number; /** 圆的：标芯 */ round?: boolean; /** 正中开着圆孔，半径占边长几成：里面露出来的是后面的唱片 */ gap?: number; /** 会挡在它前面的几面：在哪一面的背后，就垫到那一面底下 */ behind?: string[]; /** 挖空以后用的材质 */ skin: () => THREE.Material; /** 照在上面的光是什么颜色，最亮的一路是 1 */ tone?: () => [number, number, number] }
+export interface Hole { /** 这一面的网格；位置、朝向、大小都照它 */ mesh: THREE.Mesh; /** 网格有好几种材质时，是第几种 */ part?: number; /** 边长，和这一面在网格自己坐标里的中心、前后 */ w: number; at?: THREE.Matrix4; url: string; /** 越大越靠前 */ level?: number; /** 圆的：标芯 */ round?: boolean; /** 正中开着圆孔，半径占边长几成：里面露出来的是后面的唱片 */ gap?: number; /** 折页的照片一张管两面：这一面是左半还是右半 */ half?: 0 | 1; /** 会挡在它前面的几面：在哪一面的背后，就垫到那一面底下 */ behind?: string[]; /** 挖空以后用的材质 */ skin: () => THREE.Material; /** 照在上面的光是什么颜色，最亮的一路是 1 */ tone?: () => [number, number, number] }
 /** 封套的一面 */
 export type Side = Omit<Hole, 'url'>;
 interface Pane extends Hole { box: HTMLElement; wash: HTMLElement; img: HTMLImageElement; ok: boolean; /** 裁过的，封套的四个角在照片上的哪里 */ quad?: number[]; was: THREE.Material; own?: THREE.Material }
@@ -40,7 +40,7 @@ export class Panes {
     const on = () => { if (this.all.get(key) !== p || p.ok) return; p.ok = true; p.own = p.skin(); wear(p, p.own); this.worn(p.mesh); }; img.onload = on; if (!same) { img.alt = ''; img.draggable = false; box.style.display = 'none'; img.src = h.url; box.append(img, wash); this.el.append(box); } else if (img.complete && img.naturalWidth) on();
   }
   /** 裁过的照片，只露出圈起来的那一块 */
-  private cut(p: Pane) { p.quad = quadOf(p.url); const s = p.img.style; s.objectFit = p.quad ? 'fill' : ''; s.transformOrigin = '0 0'; s.transform = p.quad ? warpCss(p.quad, N) : ''; }
+  private cut(p: Pane) { const q = quadOf(p.url); p.quad = p.half === undefined ? q : halfOf(q ?? WHOLE, p.half); const s = p.img.style; s.objectFit = p.quad ? 'fill' : ''; s.transformOrigin = '0 0'; s.transform = p.quad ? warpCss(p.quad, N) : ''; }
   /** 刚重新裁过 */
   recut() { for (const p of this.all.values()) this.cut(p); }
   /** 只留这些 */
