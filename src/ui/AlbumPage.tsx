@@ -23,6 +23,7 @@ import { DiscIcon, errText, IconBtn, packOf, place, rpmText, Sleeve, Token, useO
 import { Nav } from './Nav';
 import { settle } from './trail';
 import { Others } from './Others';
+import { Photos } from './Photos';
 import { useTitle } from './media';
 import { prime } from '../audio/prime';
 import { consent } from '../audio/tube';
@@ -115,14 +116,16 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
     // 名字一样、样子不一样的，把差在哪儿说出来：备注里才写半透明的、带蚀刻的、多碟各不相同的；还分不开就连商品名一起写
     differ = (p: Pressing) => { const n = nameOf(p), h = p.holo && HOLO[p.holo.kind]; return !twice(named, n) ? n : (p.look.style === 'translucent' && !/透明|trans|clear/i.test(n) ? L('半透明', 'Translucent ') : '') + n + (h ? L(` + ${h[0]}`, ` + ${h[1].toLowerCase()}`) : '') + (p.looks ? ` × ${p.looks.length}` : ''); },
     told = [...groups.values()].map(l => differ(l[0])), called = (l: Pressing[], p: Pressing) => twice(told, differ(l[0])) ? nameOf(l.find(x => /\[/.test(x.look.text)) ?? p, false) : differ(l[0]) === nameOf(l[0]) ? nameOf(p) : differ(p);
-  const cur = a.pressings.find(p => p.id === hover) ?? picked, kept = !!picked && isSaved(a, picked), href = picked && `#/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(picked.id)}`, play = L('放上唱机', 'Play on the turntable'), same = ask.trim() ? rows : picked && groups.get(alike(picked)) || [], /** 颜色太多时先摆几行，剩下的收在最后一格里 */ room = innerWidth > 820 ? 20 : 12, tiles = [...groups].filter(([, l], i) => wide || groups.size < room + 2 || i < room - 1 || l.some(p => p.id === picked?.id)), discs = cur ? Number(/^(\d+) ?×/.exec(cur.notes ?? '')?.[1] ?? 1) : 1, more = cur ? detail(cur).join('，') : '';
+  const cur = a.pressings.find(p => p.id === hover) ?? picked, kept = !!picked && isSaved(a, picked), href = picked && `#/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(picked.id)}`, play = L('放上唱机', 'Play on the turntable'), same = ask.trim() ? rows : picked && groups.get(alike(picked)) || [], /** 颜色太多时先摆几行，剩下的收在最后一格里 */ room = innerWidth > 820 ? 20 : 12, tiles = [...groups].filter(([, l], i) => wide || groups.size < room + 2 || i < room - 1 || l.some(p => p.id === picked?.id)), /** 这一版自己的名字和专辑名不一样的，写出来 */ mine = cur?.title ? titleOf({ ...a, title: cur.title }) : '', own = mine && fold(mine) !== fold(titleOf(a)) && fold(mine) !== fold(otherTitle(a) ?? '') ? mine : '', discs = cur ? Number(/^(\d+) ?×/.exec(cur.notes ?? '')?.[1] ?? 1) : 1, more = cur ? detail(cur).join('，') : '';
   const peek = (id: string) => ({ onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') setHover(id); }, onPointerLeave: () => setHover('') });
   return <main><Nav />
     <div className="album"><section className="stand">{href ? <a href={href} tabIndex={-1} aria-hidden="true"><Sleeve seek a={a} p={cur} out={1} size={800} /></a> : <Sleeve seek a={a} size={800} />}
+        {picked?.shots && <Photos key={picked.id} l={picked.shots} link={`https://www.discogs.com/release/${picked.id}`} />}
         {picked && (picked.sides.length ? <Songs p={picked} find={vids} spot={spot} href={href} /> : songs.current && !bad ? <Songs old p={songs.current} find={vids} /> : <p className={bad ? 'note bad' : 'note'} role={bad ? 'alert' : undefined}>{bad || L('正在读取曲目…', 'Loading tracks…')}{bad && <button className="text" onClick={() => setAgain(n => n + 1)}>{L('再试一次', 'Try again')}</button>}</p>)}</section>
       <section className="about"><div className="head-info"><h1 className="title">{titleOf(a)}</h1>{otherTitle(a) && <p className="also">{otherTitle(a)}</p>}<p className="by"><Credit a={a} /></p><p className="meta">{[calledOf(a) && L(`又叫 ${calledOf(a)}`, `aka ${calledOf(a)}`), a.year, tr(a.genre)].filter(Boolean).join(' · ')}<Moods a={a} />{a.link && <a href={a.link} target="_blank" rel="noreferrer">{a.source === 'archive' ? 'Internet Archive' : a.source === 'musicbrainz' ? 'MusicBrainz' : 'Discogs'}<ExternalLink /></a>}{a.source === 'picks' && <a href={`#/album/discogs/${id}`}>{L('全部版本', 'All pressings')}</a>}</p>
         {picked && <div className="pick"><a className="go" href={href} aria-label={play} title={play} onClick={() => prime()}><Play /></a><IconBtn label={kept ? L('取消收藏', 'Remove from collection') : L('收藏', 'Save')} on={kept} onClick={() => { toggleSaved(a, picked); setTick(n => n + 1); }}><Heart /></IconBtn><Follow href={href!} p={picked} a={a} /></div>}
         {cur && <div className="spec" ref={spec}><h2>{hueText(cur)}</h2>
+          {own && <p className="own">{own}</p>}
           {cur.looks && cur.looks.length > 2 && <Hues p={cur} a={a} />}
           <p>{[cur.year, countryName(cur.country)].filter(Boolean).map(x => `${x} · `)}{cur.label ? cur.label.split(', ').map((x, i) => <span key={i}>{i > 0 && ', '}<Maker name={x} /></span>) : makerText(cur)} {cur.catno}</p>
           <p>{[discs > 1 && L(`${discs} 张`, `${discs} discs`), [`${cur.inch ?? cur.size}″`, ...bonus(cur)].join(' + '), cur.shape && L(...SHAPE[cur.shape]), L(`${speeds(cur)} 转`, `${speeds(cur)} rpm`), `${cur.weight} g`, packOf(a, cur), cur.obi && !/\bobi\b/i.test(cur.notes ?? '') && L('带侧标', 'obi strip')].filter(Boolean).join(' · ')}</p>
