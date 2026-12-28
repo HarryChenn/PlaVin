@@ -4,7 +4,7 @@
 
 在网页里放黑胶。挑一张唱片、挑一个版本，把它从封套里抽出来，放上唱机，拖唱针落下去，开始听。
 
-**打开就能用：https://harrychenn.github.io/Vinyl_Player_Simulator/**
+**打开就能用：https://harrychenn.github.io/PlaVin/**
 
 ![胡桃木唱机上放着一张橙色大理石纹的唱片](public/share.jpg)
 
@@ -121,6 +121,6 @@ token 是可选的，由用的人自己在页面里填，只存在他的浏览�
 - 唱片资料来自 Discogs 每月公开的数据（CC0）和 [MusicBrainz](https://musicbrainz.org/)。
 - 封面在打开时向 Apple、[Cover Art Archive](https://coverartarchive.org/) 和 Discogs 取，试听来自 Apple，整首由 YouTube 自己的播放器播放。仓库里没有录音，也没有真实封面。
 - 唱机按实物的公开尺寸重新建模，前四台和留声机对照过照片，后三台只按文字资料做，细节可能有出入；型号名只用来说明做的是哪一台。Rega、Thorens、SME、Bang & Olufsen、Technics、Garrard、Linn、Pro-Ject、Victor 等商标归各自的所有者，本项目和它们没有关系。铭牌用开源字体（Besley、Jost）排字，没有用厂家的标志图形。音响和房间是原创。本页图里的唱片是虚构的。
-- 字体、程序库和拼音数据的许可写在网站的 [licenses.txt](https://harrychenn.github.io/Vinyl_Player_Simulator/licenses.txt)。
+- 字体、程序库和拼音数据的许可写在网站的 [licenses.txt](https://harrychenn.github.io/PlaVin/licenses.txt)。
 - 本项目和 Discogs、MusicBrainz、Apple、YouTube、Internet Archive 都没有从属关系。
 - 仓库目前没有附开源许可证。想把代码用在别处，请先开 issue 问一声。
