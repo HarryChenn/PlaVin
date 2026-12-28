@@ -10,7 +10,7 @@ import { loadCovers, loadPreviews, untitled } from '../catalog/apple';
 import { picks } from '../catalog/picks';
 import { audioOnly, filesIn, lengthOf, listFrom, planFiles, restoreAudio, saveAudio, saveList, saveLong, spread } from '../catalog/localAudio';
 import { fetchFull } from '../catalog/old';
-import { addRecent, isSaved, readShelf, type ShelfItem, toggleSaved } from '../catalog/shelf';
+import { addRecent, homeOf, isSaved, readShelf, type ShelfItem, toggleSaved } from '../catalog/shelf';
 import { deepVideos, plain } from '../catalog/deep';
 import { linkOf, searchFor, setLink, videoIn, withLinks } from '../catalog/linked';
 import { fmt } from '../audio/groove';
@@ -218,9 +218,9 @@ function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱�
   // 手机键盘盖住多高，列表底下就多留多高
   useEffect(() => { const v = window.visualViewport, e = document.documentElement.style; if (!v) return; const f = () => e.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - v.height - v.offsetTop))}px`); f(); v.addEventListener('resize', f); v.addEventListener('scroll', f); return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f); e.removeProperty('--kb'); }; }, []);
   useEffect(() => { setBad(''); if (!text) return setGot(undefined); let on = true; const t = setTimeout(() => void searchAll(text, x => { if (on) setGot(x); }, () => on).catch(() => {}), 200); return () => { on = false; clearTimeout(t); }; }, [text]);
-  const words = fold(text).split(' ').filter(Boolean), seen = new Set([text ? '' : now]), once = (k: string) => !seen.has(k) && !!seen.add(k);
-  const mine = [...readShelf('saved'), ...readShelf('recent')].filter(x => words.every(w => fold(`${x.artist} ${x.title}`).includes(w)) && once(`${x.src}/${x.id}`)).slice(0, text ? 6 : 30).map(x => ({ a: { ...x, source: x.src, year: '', genre: '', pressings: [] } as Album, pid: x.pid, url: x.pressing.coverUrl })), had = new Set(mine.map(x => x.a.id));
-  const mark = (a: Album) => fold(`${tongues(a.artist)[0]} ${tongues(a.title)[0]}`), rest = text ? [] : pk.filter(a => once(`picks/${a.id}`) && !(cur && mark(a) === mark(cur))).map(a => ({ a, pid: a.star ?? a.pressings[0].id, url: undefined })), hit = got && text ? got : undefined, songs = hit?.songs ?? [], list = hit?.list.filter(a => !had.has(a.id)).slice(0, 60) ?? [];
+  const words = fold(text).split(' ').filter(Boolean), seen = new Set([text ? '' : now.replace(/^picks\//, 'discogs/')]), once = (k: string) => !seen.has(k) && !!seen.add(k);
+  const mine = [...readShelf('saved'), ...readShelf('recent')].filter(x => words.every(w => fold(`${x.artist} ${x.title}`).includes(w)) && once(`${homeOf(x.src)}/${x.id}`)).slice(0, text ? 6 : 30).map(x => ({ a: { ...x, source: x.src, year: '', genre: '', pressings: [] } as Album, pid: x.pid, url: x.pressing.coverUrl })), had = new Set(mine.map(x => x.a.id));
+  const mark = (a: Album) => fold(`${tongues(a.artist)[0]} ${tongues(a.title)[0]}`), rest = text ? [] : pk.filter(a => once(`discogs/${a.id}`) && !(cur && mark(a) === mark(cur)) && !mine.some(m => mark(m.a) === mark(a))).map(a => ({ a, pid: a.star ?? a.pressings[0].id, url: undefined })), hit = got && text ? got : undefined, songs = hit?.songs ?? [], list = hit?.list.filter(a => !had.has(a.id)).slice(0, 60) ?? [];
   // 搜到的还不知道有哪些版本：先取资料，用最早的（精选用指定的）那一版。从歌曲点进来的，放上去就落到那首
   const take = async (a: Album, song?: string, pid?: string) => {
     const k = a.id + (song ?? ''); setBusy(k); setBad('');

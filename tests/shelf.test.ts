@@ -15,6 +15,9 @@ describe('最近播放', () => {
     addRecent(al('picks', '9'), pr('x')); addRecent(al('discogs', '1', 'rumours'), pr('a')); expect(got()).toEqual(['discogs/1/a']);
     addRecent(al('discogs', '5', 'Weezer', 'Weezer'), pr('blue')); addRecent(al('discogs', '6', 'Weezer', 'Weezer'), pr('green')); expect(got()).toEqual(['discogs/6/green', 'discogs/5/blue', 'discogs/1/a']);
   });
+  it('从精选收藏的，搜出来的那一页上也是已收藏，不会收两份', () => {
+    toggleSaved(al('picks', '4805'), pr('137')); expect(isSaved(al('discogs', '4805'), pr('137'))).toBe(true); expect(isSaved(al('discogs', '4805'), pr('138'))).toBe(false); expect(toggleSaved(al('discogs', '4805'), pr('137'))).toBe(false); expect(readShelf('saved')).toHaveLength(0);
+  });
   it('以前存下的重复也合成一条；收藏可以留几个版本', () => {
     const o = (id: string, pid: string) => ({ src: 'discogs', id, pid, title: 'T' + id, artist: 'A', pressing: {}, at: 0 }); localStorage.setItem('vinyl-recent', JSON.stringify([o('1', 'b'), o('2', 'c'), o('1', 'a')])); expect(got()).toEqual(['discogs/1/b', 'discogs/2/c']);
     toggleSaved(al('discogs', '1'), pr('a')); toggleSaved(al('discogs', '1'), pr('b')); expect(readShelf('saved')).toHaveLength(2); expect(isSaved(al('discogs', '1'), pr('a'))).toBe(true);

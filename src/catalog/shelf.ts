@@ -7,10 +7,12 @@ const SRC = ['picks', 'musicbrainz', 'discogs', 'archive'];
 type Kind = 'saved' | 'recent';
 const KEY = (k: Kind) => `vinyl-${k}`;
 export function readShelf(k: Kind): ShelfItem[] { try { const v = JSON.parse(localStorage.getItem(KEY(k)) ?? '[]'), l: ShelfItem[] = Array.isArray(v) ? v.filter(x => SRC.includes(x?.src)) : []; return k === 'recent' ? l.filter((x, i) => l.findIndex(y => sameAlbum(x, y)) === i) : l; } catch { return []; } }
+/** 精选也是 Discogs 上的专辑，编号同一套：从精选进来的和搜出来的是同一张 */
+export const homeOf = (src: ShelfItem['src']) => src === 'picks' ? 'discogs' : src;
 /** 最近播放按专辑算，换个版本、换个资料来源还是同一张。同一来源里同名的可能真是两张（如几张同名专辑），只认编号 */
-const sameAlbum = (x: ShelfItem, y: ShelfItem) => x.src === y.src ? x.id === y.id : fold(x.title) === fold(y.title) && fold(x.artist) === fold(y.artist);
+const sameAlbum = (x: ShelfItem, y: ShelfItem) => x.src === y.src ? x.id === y.id : homeOf(x.src) === homeOf(y.src) && x.id === y.id || fold(x.title) === fold(y.title) && fold(x.artist) === fold(y.artist);
 const write = (k: Kind, v: ShelfItem[]) => { try { localStorage.setItem(KEY(k), JSON.stringify(v)); } catch { /* 空间不足或禁用存储时不影响播放 */ } };
-const same = (x: ShelfItem, a: Album, p: Pressing) => x.src === a.source && x.id === a.id && x.pid === p.id;
+const same = (x: ShelfItem, a: Album, p: Pressing) => homeOf(x.src) === homeOf(a.source) && x.id === a.id && x.pid === p.id;
 /** 只留展示需要的字段，曲目回到数据源再取 */
 export const item = (a: Album, p: Pressing): ShelfItem => ({ src: a.source, id: a.id, pid: p.id, title: a.title, artist: a.artist, coverUrl: p.coverUrl ?? a.coverUrl ?? a.spareUrl, spareUrl: a.spareUrl, palette: a.palette, plain: a.plain, pressing: { ...p, sides: [] }, at: Date.now() });
 export const isSaved = (a: Album, p: Pressing) => readShelf('saved').some(x => same(x, a, p));
@@ -41,5 +43,5 @@ export async function openShelf(s: string): Promise<ShelfItem[]> {
   });
 }
 /** 收下别人发来的：已经有的不重复 */
-export const missing = (l: ShelfItem[]) => { const mine = readShelf('saved'); return l.filter((x, i) => ![...mine, ...l.slice(0, i)].some(y => y.src === x.src && y.id === x.id && y.pid === x.pid)); };
+export const missing = (l: ShelfItem[]) => { const mine = readShelf('saved'); return l.filter((x, i) => ![...mine, ...l.slice(0, i)].some(y => homeOf(y.src) === homeOf(x.src) && y.id === x.id && y.pid === x.pid)); };
 export const takeAll = (l: ShelfItem[]) => write('saved', [...missing(l), ...readShelf('saved')]);
