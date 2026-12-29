@@ -8,7 +8,7 @@ import { Tube } from '../audio/tube';
 import { buildInner, buildSleeve } from './sleeve';
 import { buildRecord, disposeTree, HALF } from './record';
 import { buildTurntable, type TurntableRig } from './turntable';
-import { L } from '../i18n';
+import { L, M } from '../i18n';
 import { aloof, cover, frontOf, large, opens, pic } from '../pics';
 import { bagged } from './house';
 import { Sharp } from './sharp';
@@ -282,7 +282,7 @@ export class Stage {
     if (!t) return; const all = this.pressing!.sides.flatMap(s => s.tracks);
     if (!a.sounds(t)) { const next = all.some(x => a.sounds(x)) && (this.after(i) >= 0 || this.cont && this.onward >= 0); if (!this.hush || this.hush.next !== next) { this.hush = { next }; this.emit(); } if (next && (this.mute += dt) > 3.6) { this.mute = 0; this.nextTrack(); } return; }
     if (!t.clip || !a.offer || a.takes(t)) return; const mixed = all.some(x => a.takes(x) || x.audioUrl && !x.clip), key = mixed ? this.spotKey(i) : 'all'; if (this.told === key) return; this.told = key;
-    this.say(!mixed ? L('这张没有整首，每首放 30 秒试听', 'No full songs for this record, only 30-second previews') : this.after(i) >= 0 || this.onward >= 0 ? L('这首只有 30 秒试听，不想听可以跳到下一首', 'Only a 30-second preview for this one. You can skip to the next.') : L('这首只有 30 秒试听', 'Only a 30-second preview for this one'), 4.5);
+    this.say(!mixed ? M('这张没有整首，每首放 30 秒试听', 'No full songs for this record, only 30-second previews', '这张没有整首，每首放 30 秒试听', 'No full songs for this CD, only 30-second previews') : this.after(i) >= 0 || this.onward >= 0 ? L('这首只有 30 秒试听，不想听可以跳到下一首', 'Only a 30-second preview for this one. You can skip to the next.') : L('这首只有 30 秒试听', 'Only a 30-second preview for this one'), 4.5);
   }
   /** 声音要等第一次点击才能启动；那时唱片已经在盘上的话，补装这一面的音频 */
   unlock() { if (this.audio.unlock() && this.T > 2.98) this.seat(); }
@@ -331,7 +331,7 @@ export class Stage {
   /** 换到看唱机的视角时，手里的唱片先靠墙放着，不挡在中间；回到“自动”再拿起来。自己转着看时不动它 */
   setView(v: View) {
     this.view = v; this.ctl.enabled = v === 'free' && !this.two; if (v !== 'free') this.parked = v !== 'auto';
-    if (this.parked && this.T < 2.5 && this.record && v !== 'free') { this.gateGoal = this.yawGoal = this.pitchGoal = 0; if (!this.toldLay && !this.auto) { this.toldLay = true; this.say(L('唱片先靠墙放着，选“自动”再拿起来', 'Record set aside. Choose Auto to pick it up again')); } } this.emit();
+    if (this.parked && this.T < 2.5 && this.record && v !== 'free') { this.gateGoal = this.yawGoal = this.pitchGoal = 0; if (!this.toldLay && !this.auto) { this.toldLay = true; this.say(M('唱片先靠墙放着，选“自动”再拿起来', 'Record set aside. Choose Auto to pick it up again', 'CD 先放在一边，选“自动”再拿起来', 'CD set aside. Choose Auto to pick it up again')); } } this.emit();
   }
   protected parked = false; protected laid = 0; protected toldLay = false;
   stopAuto() { this.auto = false; this.brisk = false; this.autoRun++; }

@@ -7,7 +7,9 @@ import type { ShelfItem } from '../catalog/shelf';
 import { DIMS, dimsOf } from '../audio/groove';
 import { bagged, bagOf, bagSize, bareOf, drawBagged } from '../scene/house';
 import { drawCover, drawDiscIcon, drawFace, drawDiscPair, kraftSheet, loadArtFont } from '../scene/art';
-import { L, tr } from '../i18n';
+import { L, M, tr } from '../i18n';
+import { CD } from '../medium';
+import { drawCdIcon } from '../cd/icon';
 import { queueCover, spareCover, wants } from '../catalog';
 import { discogsToken, dress } from '../catalog/discogs';
 import { note, patience } from '../pics';
@@ -57,7 +59,12 @@ function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
   if (hold) return <div className="cover" role="img" aria-label={alt} />; const quad = src && !round && quadOf(src); if (quad) return <Cut src={src} quad={quad} alt={alt} bad={() => setBad(l => [...l, src])} />;
   return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!bag && !faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => { dropArt(src); setBad(l => [...l, src]); }} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
 }
-export function DiscIcon({ p, a, size = 56, pair }: { p: Pressing; a: Album; size?: number; pair?: boolean }) {
+/** 版本的小图：黑胶按胶色画，CD 画读取面 */
+export const DiscIcon = (x: { p: Pressing; a: Album; size?: number; pair?: boolean }) => CD ? <CdIcon {...x} /> : <WaxIcon {...x} />;
+function CdIcon({ p, size = 56 }: { p: Pressing; size?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null), { gold, small } = p.cd ?? {}; useEffect(() => { const c = ref.current!, s = size * 2; c.width = c.height = s; c.getContext('2d')!.drawImage(drawCdIcon(s, p.cd), 0, 0); }, [gold, size]); const w = small ? size * 0.72 : size; return <span className="disc-icon" style={{ width: size, height: size }}><canvas ref={ref} style={{ width: w, height: w }} /></span>;
+}
+function WaxIcon({ p, a, size = 56, pair }: { p: Pressing; a: Album; size?: number; pair?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), look = p.look, pic = [look, ...p.looks ?? []].some(l => l.style === 'picture'), [face, setFace] = useState<HTMLImageElement>();
   useEffect(() => { if (!pic) return; const f = (x: Album) => { if (x === a) setFace(faces.get(a)); }; f(a); waiting.add(f); return () => { waiting.delete(f); }; }, [a, pic]);
   useEffect(() => { const c = ref.current!, s = size * 2; c.width = c.height = s; c.getContext('2d')!.drawImage((pair ? drawDiscPair : drawDiscIcon)(s, p, a, pic ? face : undefined), 0, 0); }, [p, look, a, size, pair, pic, face]);
@@ -89,23 +96,25 @@ export const useOnline = (on: boolean, f: () => void) => useEffect(() => { if (!
 export function errText(e: unknown) {
   // 断网、超时在各家浏览器里的说法都不一样
   const said = e instanceof Error ? e.message : '', m = /fetch|network|load failed|timed? ?out|connection/i.test(said) ? '断网' : said;
-  return m === '要 token' ? L('免登录的数据库里没有这张唱片的资料。它在 Discogs 上有，连接后就能看版本和播放。', 'The open databases have no data for this record. Discogs does; connect it to see pressings and play it.') : m === 'HTTP 401' ? L('Discogs 没有接受这个 token，请检查后重新填写。', 'Discogs did not accept this token. Check it and try again.') : m === 'HTTP 503' || m === 'HTTP 429' ? L('数据库那边请求太多，等几秒再试。', 'The database is busy. Wait a few seconds and try again.') : m.startsWith('HTTP') ? L(`数据库返回了错误（${m}），稍后再试。`, `The database returned an error (${m}). Try again later.`) : m === '断网' ? L('连不上数据库。检查网络，或先放“精选”里的唱片。', 'Could not reach the database. Check your connection, or stay with Picks for now.') : tr(m) || L('出错了', 'Something went wrong');
+  return m === '要 token' ? M('免登录的数据库里没有这张唱片的资料。它在 Discogs 上有，连接后就能看版本和播放。', 'The open databases have no data for this record. Discogs does; connect it to see pressings and play it.', '免登录的数据库里没有这张 CD 的资料。它在 Discogs 上有，连接后就能看版本和播放。', 'The open databases have no data for this CD. Discogs does; connect it to see versions and play it.') : m === 'HTTP 401' ? L('Discogs 没有接受这个 token，请检查后重新填写。', 'Discogs did not accept this token. Check it and try again.') : m === 'HTTP 503' || m === 'HTTP 429' ? L('数据库那边请求太多，等几秒再试。', 'The database is busy. Wait a few seconds and try again.') : m.startsWith('HTTP') ? L(`数据库返回了错误（${m}），稍后再试。`, `The database returned an error (${m}). Try again later.`) : m === '断网' ? L('连不上数据库。检查网络，或先放“精选”里的唱片。', 'Could not reach the database. Check your connection, or stay with Picks for now.') : tr(m) || L('出错了', 'Something went wrong');
 }
 export function IconBtn({ label, on, children, ...x }: { label: string; on?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) { return <button className="ic" aria-label={label} title={label} aria-pressed={on} {...x}>{children}</button>; }
 
 /** 封套里露出半张唱片；胶色跟着版本走 */
 export function Sleeve({ a, p, out = 0, size = 480, seek }: { a: Album; p?: Pressing; out?: number; size?: number; seek?: boolean | 'slow' }) {
+  // CD 装在塑料盒里：左边一条带齿的合页，封面嵌在盒盖里；纸做的包装就是一张封面
+  if (CD) { const kind = p?.cd?.case ?? 'jewel', box = /^(jewel|slim|fat)$/.test(kind); return <div className={`sleeve cdcase${box ? ' plastic' : ''}`} style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<div className="shell"><Cover a={a} size={size} url={p?.coverUrl} seek={seek} p={p} /></div></div>; }
   return <div className="sleeve" style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<Cover a={a} size={size} url={a.source === 'archive' ? p?.sides[0]?.label : p?.coverUrl} seek={seek} p={p} /></div>;
 }
 /** Discogs 的 token 是可选的：不填也能找、能放，填了版本更全、有胶色 */
 export function Token({ onChange }: { onChange: () => void }) {
   const [open, setOpen] = useState(false), [v, setV] = useState(''), has = !!discogsToken.get(), save = (t: string) => { discogsToken.set(t); setV(''); setOpen(false); onChange(); };
-  if (!open) return <p>{has ? L('已连接 Discogs，版本、曲目和封面从那里取。', 'Connected to Discogs for pressings, tracks and covers.') : L('连接 Discogs 后，还能看到每一版自己的封面。', 'Connect Discogs to see the cover of each pressing.')} <button className="text" onClick={() => setOpen(true)}>{has ? L('更换 token', 'Change token') : L('连接 Discogs', 'Connect Discogs')}</button>{has && <> <button className="text" onClick={() => save('')}>{L('断开', 'Disconnect')}</button></>}</p>;
+  if (!open) return <p>{has ? M('已连接 Discogs，版本、曲目和封面从那里取。', 'Connected to Discogs for pressings, tracks and covers.', '已连接 Discogs，版本、曲目和封面从那里取。', 'Connected to Discogs for versions, tracks and covers.') : M('连接 Discogs 后，还能看到每一版自己的封面。', 'Connect Discogs to see the cover of each pressing.', '连接 Discogs 后，还能看到每一版自己的封面。', 'Connect Discogs to see the cover of each version.')} <button className="text" onClick={() => setOpen(true)}>{has ? L('更换 token', 'Change token') : L('连接 Discogs', 'Connect Discogs')}</button>{has && <> <button className="text" onClick={() => save('')}>{L('断开', 'Disconnect')}</button></>}</p>;
   return <form className="token" onSubmit={e => { e.preventDefault(); if (v.trim()) save(v); }}><label htmlFor="tok">{L('Discogs 个人 token', 'Discogs personal token')}</label><div><input id="tok" type="password" value={v} onChange={e => setV(e.target.value)} autoComplete="off" autoFocus /><button className="primary">{L('保存', 'Save')}</button></div><p>{L('在 ', 'Create one at ')}<a href="https://www.discogs.com/settings/developers" target="_blank" rel="noreferrer">discogs.com/settings/developers</a>{L(' 里生成，要有 Discogs 账号。只存在这台设备上。', '. You need a Discogs account. It stays on this device.')}</p></form>;
 }
 
 /** 房间和唱机还没搬好时挡在前面的幕布 */
 /** 等模型时转着的小唱片，外面一圈是搬到了几成 */
-export const Moving = ({ done, part = 0 }: { done?: boolean; part?: number }) => <div className={done ? 'moving done' : 'moving'} aria-hidden={done}><div><i /><svg viewBox="0 0 92 92" aria-hidden><circle cx="46" cy="46" r="44" stroke="#ddd5c7" /><circle cx="46" cy="46" r="44" pathLength="1" stroke="#2b2824" strokeDasharray="1" style={{ strokeDashoffset: 1 - part }} /></svg></div><p>{L('正在搬唱机…', 'Setting up the turntable…')}</p></div>;
+export const Moving = ({ done, part = 0 }: { done?: boolean; part?: number }) => <div className={done ? 'moving done' : 'moving'} aria-hidden={done}><div><i /><svg viewBox="0 0 92 92" aria-hidden><circle cx="46" cy="46" r="44" stroke="#ddd5c7" /><circle cx="46" cy="46" r="44" pathLength="1" stroke="#2b2824" strokeDasharray="1" style={{ strokeDashoffset: 1 - part }} /></svg></div><p>{M('正在搬唱机…', 'Setting up the turntable…', '正在搬 CD 机…', 'Setting up the CD player…')}</p></div>;
 /** 手机键盘盖住多高，列表底下就多留多高（样式里的 --kb） */
 export const useKeyboard = () => useEffect(() => { const v = window.visualViewport, e = document.documentElement.style; if (!v) return; const f = () => e.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - v.height - v.offsetTop))}px`); f(); v.addEventListener('resize', f); v.addEventListener('scroll', f); return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f); e.removeProperty('--kb'); }; }, []);

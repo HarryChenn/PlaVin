@@ -9,7 +9,7 @@ import { artistOf, songOf, titleOf } from '../catalog/named';
 import { plainAsk } from '../catalog/plain';
 import { type Found, noBarcode, ready, searchAll } from '../catalog/seek';
 import { styleName } from '../catalog/styles';
-import { getLang, L } from '../i18n';
+import { getLang, L, M } from '../i18n';
 import { asks, forget, remember, ways } from './asks';
 import { Cover, errText, IconBtn, place, useKeyboard } from './bits';
 import { ScanBtn } from './Scan';
@@ -27,7 +27,7 @@ export function Asked({ ask, changed }: { ask: (q: string) => void; changed?: ()
 /** 搜索框底下那句话：正在找、换了什么写法、没找到。none：什么都还没列出来 */
 export function saidOf(text: string, hit: Found | undefined, none: boolean): string {
   if (hit?.of !== text) return L('正在找…', 'Searching…');
-  if (hit.guess && hit.fix) { const to = hit.fix.to; return hit.fix.whose ? L(`没有找到“${text}”，下面是${to}的唱片`, `Nothing for “${text}”. Records by ${to}`) : hit.fix.han ? L(`下面是 ${to}`, `Showing ${to}`) : L(`没有“${text}”，下面是 ${to}`, `Nothing for “${text}”. Showing ${to}`); }
+  if (hit.guess && hit.fix) { const to = hit.fix.to; return hit.fix.whose ? M(`没有找到“${text}”，下面是${to}的唱片`, `Nothing for “${text}”. Records by ${to}`, `没有找到“${text}”，下面是${to}的 CD`, `Nothing for “${text}”. CDs by ${to}`) : hit.fix.han ? L(`下面是 ${to}`, `Showing ${to}`) : L(`没有“${text}”，下面是 ${to}`, `Nothing for “${text}”. Showing ${to}`); }
   return !none ? '' : !hit.done ? L('正在找…', 'Searching…') : hit.err ? errText(hit.err) : noBarcode(text) || L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.');
 }
 

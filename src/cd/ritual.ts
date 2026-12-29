@@ -16,7 +16,7 @@ export interface CdPose { box: Pose; disc: Pose; /** 盖子转了多少（弧度
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), clamp = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); }, seg = (x: number, a: number, b: number) => ease((x - a) / (b - a));
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), rot = (ax: THREE.Vector3, a: number) => new THREE.Quaternion().setFromAxisAngle(ax, a), blend = (a: Pose, b: Pose, k: number): Pose => ({ p: a.p.clone().lerp(b.p, k), q: a.q.clone().slerp(b.q, k) });
 /** 手里的东西在哪儿；盒子放在桌上哪儿（右边的小架子） */
-export const HAND = V(0, 2.5, 3.1), REST = V(3.32, 0.1, 0.95), REST_TILT = 0.3, REST_TURN = -0.26;
+export const HAND = V(0.35, 2.5, 3.1), REST = V(3.32, 0.1, 0.95), REST_TILT = 0.3, REST_TURN = -0.26;
 /** 第二步里“拿出来”占的比例；碟要离开原位多远才算拿出来了 */
 export const LIFT = 0.55, FREE = 0.55;
 const TILT = -0.1;

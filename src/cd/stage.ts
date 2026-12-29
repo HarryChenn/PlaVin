@@ -160,7 +160,7 @@ export class CdStage extends Stage {
     if (view === 'needle') { g.t.set(sx, sy, 1.4); g.p.set(sx - 0.25, sy + 0.55, 1.4 + 2.1 * Math.max(1, 1.15 / room)); return 1; }
     // 手里：盒子小，镜头靠近；打开以后左右两半都要看得见。放进机器：从前面稍高的地方看着面板和桌上的盒子
     const k = Math.min(1, Math.max(0, (this.T - 2.05) / 0.85)), open = (1 - slim * 0.75) * sm(this.T, 0, 0.9) * (1 - sm(this.T, 1.6, 2)), need = Math.max(1, tall, (1 + 0.62 * open) * 1.05 / room), held = HAND.clone().add(new THREE.Vector3(0, 0.02 + slim * 0.06, 0)), hp = held.clone().add(new THREE.Vector3(0, 0.62, 4.3 * need)), wide = Math.max(1, 1.42 / room, tall), hi = sm(room, 1.3, 2);
-    const low = slim * (1 - Math.min(1, Math.abs(this.pad.y) / (0.1 * this.span.y))), dt0 = new THREE.Vector3(0.85 - 0.25 * hi - 0.3 * slim, top + 0.12 + 0.95 * low, 0.6), dp = new THREE.Vector3(0.7 - 0.2 * hi - 0.2 * slim, top + 2.15 + 1.1 * (wide - 1) + 0.3 * slim, 0.6 + 6.5 * wide); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k).sub(g.t).multiplyScalar(lens).add(g.t);
+    const low = slim * (1 - Math.min(1, Math.abs(this.pad.y) / (0.1 * this.span.y))), dt0 = new THREE.Vector3(0.85 - 0.25 * hi - 0.3 * slim, top + 0.12 + 0.5 * low, 0.6), dp = new THREE.Vector3(0.7 - 0.2 * hi - 0.2 * slim, top + 2.15 + 1.1 * (wide - 1) + 0.3 * slim, 0.6 + 6.5 * wide); g.t.lerpVectors(held, dt0, k); g.p.lerpVectors(hp, dp, k).sub(g.t).multiplyScalar(lens).add(g.t);
     const m = this.berth ? 0.55 * (1 - sm(this.held, 0.25, 0.95)) : 0; let zoom = lens; if (m > 0) { const far = { p: new THREE.Vector3(), t: new THREE.Vector3() }; zoom += (super.stand('room', far) - zoom) * m; g.p.lerp(far.p, m); g.t.lerp(far.t, m); } return zoom;
   }
 }

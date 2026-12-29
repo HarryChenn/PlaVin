@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Crop, RotateCcw, X } from 'lucide-react';
 import { fair, facesOf, pickFace, pickOf, quadOf, setQuad, shotKey, spreads, WHOLE, type Side } from '../catalog/faces';
 import type { Album, Pressing } from '../catalog/types';
-import { L } from '../i18n';
+import { L, M } from '../i18n';
 import { canvas, drawBack, drawGate } from '../scene/art';
 import { drawBagged } from '../scene/house';
 import { drawLabel } from '../scene/label';
@@ -18,7 +18,7 @@ export function Faces({ a, p, rear, tag, gate, turn, mended, trimmed, close, box
     if (lab && v !== '-' && !p.labels?.[tag ^ 1] && !pickOf(p.id, tag ^ 1) && p.sides[tag ^ 1]) { const s = shots[shots.findIndex(x => shotKey(x.u) === v) + (tag % 2 ? -1 : 1)]; if (s && ![p.coverUrl, p.backUrl, p.bagUrl, p.bagBack].includes(s.u)) pickFace(p.id, tag ^ 1, shotKey(s.u)); }
     Object.assign(p, facesOf(p)); mended();
   }, /** 不用照片时是什么样：封底、标芯照资料画；单曲装进纸袋；专辑用这张专辑的封面 */ other = gate || lab || rear || !lp ? '-' : '=', others = gate || lab || (rear ? !p.bagUrl : !lp || !!a.coverUrl && !shots.some(s => shotKey(s.u) === shotKey(a.coverUrl!)));
-  const name = gate ? L('折页的照片', 'Gatefold photos') : lab ? L('标芯的照片', 'Label photos') : L('封套的照片', 'Sleeve photos'), face = lab ? p.sides[tag]?.name ?? '' : '';
+  const name = gate ? L('折页的照片', 'Gatefold photos') : lab ? M('标芯的照片', 'Label photos', '盘面的照片', 'Disc photos') : M('封套的照片', 'Sleeve photos', '盒子的照片', 'Case photos'), face = lab ? p.sides[tag]?.name ?? '' : '';
   useEffect(() => setCut(''), [side, p.id]);
   return <aside ref={boxRef} className="panel faces" aria-label={name}>
     <div className="head">{cut ? <h2>{lab ? L('圈出标芯', 'Crop to the label') : L('裁掉背景', 'Crop')}</h2>  : gate ? <h2>{L('折页里面', 'Inside the gatefold')}</h2> : lab ? <h2>{L(`${face} 面标芯`, `Side ${face} label`)}</h2> : <div className="seg" role="group" aria-label={L('哪一面', 'Side')}>{[false, true].map(r => <button key={+r} aria-pressed={rear === r} onClick={() => turn(r)}>{r ? L('封底', 'Back') : L('封面', 'Front')}</button>)}</div>}

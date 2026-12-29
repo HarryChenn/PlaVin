@@ -1,6 +1,6 @@
 import type { Album, Pressing } from './types';
 import { own } from '../again';
-import { CD, FIND } from '../medium';
+import { CD, FIND, OTHER } from '../medium';
 import { cdFromDump } from '../cd/parse';
 import { type Entry, fold, isBy, peekRow, toEntry, type Row } from './all';
 import { fromDump } from './discogs';
@@ -17,7 +17,7 @@ function once<T>(k: string, f: () => Promise<T>): Promise<T> {
   let p = kept.get(k) as Promise<T> | undefined; if (p) { kept.delete(k); kept.set(k, p); return p; } kept.set(k, p = f()); p.catch(() => { if (kept.get(k) === p) kept.delete(k); });
   const like = /^a\d/.test(k), all = [...kept.keys()].filter(x => /^a\d/.test(x) === like); if (all.length > ROOM(k)) kept.delete(all.find(x => !/meta$|^styles$/.test(x))!); return p;
 }
-const file = async (n: string) => { const r = await own(FIND + n); if (r.status === 404 || r.headers.get('content-type')?.startsWith('text/html')) return; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
+const file = async (n: string, home = FIND) => { const r = await own(home + n); if (r.status === 404 || r.headers.get('content-type')?.startsWith('text/html')) return; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
 /** 碎片都是 gzip 过的：网站上限 1 GB，不压放不下 */
 const open = async (n: string) => { const r = await file(n + '.z'); return r?.body ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) : undefined; };
 const bin = (n: string) => once(n, async () => { const r = await open(n); return r && new Uint8Array(await r.arrayBuffer()); });
@@ -215,6 +215,12 @@ export async function stylesOf(id: string): Promise<string[]> {
   // 先是各张的编号（差值），再是各有几种，最后是哪几种
   const r = new Bytes(b), n = r.int(); let at = -1, skip = 0, len = 0; for (let i = 0, p = 0; i < n; i++) { p += r.int(); if (p === k) at = i; } if (at < 0) return []; for (let i = 0; i < n; i++) { const c = r.int(); if (i < at) skip += c; else if (i === at) len = c; }
   while (skip--) r.int(); return Array.from({ length: len }, () => s.list[r.int()][0]);
+}
+/** 这张专辑在另一边（黑胶、CD）有没有：只看编号，不取名单 */
+export async function deepTwin(id: string): Promise<boolean> {
+  const k = keyOf(id); if (!Number.isFinite(k)) return false; const m = await once('twin-meta', async () => { const r = await file('meta.json', OTHER); return r && await r.json() as Meta; }); if (!m) return false;
+  const b = await once(`twin-i${Math.floor(k / 2) % m.ids}`, async () => { const r = await file(`i/${Math.floor(k / 2) % m.ids}.z`, OTHER); return r?.body ? new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : undefined; }); if (!b) return false;
+  const r = new Bytes(b); for (let p = 0; !r.end;) { p += r.int(); r.int(); if (p === k) return true; if (p > k) return false; } return false;
 }
 /** 按编号取一张 */
 export async function deepRow(id: string): Promise<Album | undefined> {
