@@ -87,7 +87,7 @@ For CDs, each scene has a CD player instead:
 
 The turntables work the way the real ones do. The Planar 3 has its switch under the front left corner and changes speed by moving the belt, which happens for you when you change records. The TD 124 starts when you turn its knob to a speed. The Beogram cues and drops its own arm when you press ON. The SL-1210 has START·STOP. The Garrard 301 has its switch on the left and its speed selector on the right. The LP12 and the Debut EVO 2 have a single switch, and the speed is set for you to match the record. The TD 124 and the Garrard 301 also play 78s; in the other scenes a Victor V gramophone takes over for those.
 
-**Also.** The interface is in Chinese and English, fits phones, and can be installed as an app. There are no accounts: your shelf, history and added audio stay on your device. You can share your shelf as a link. If your collection is on Discogs, choose its exported CSV on the Collection page and the vinyl is matched pressing by pressing. With a Discogs token, sleeves and labels use that pressing's own photos; you can swap a wrong one and crop out the background.
+**Also.** The interface is in Chinese and English, fits phones, and can be installed as an app. There are no accounts: your shelf, history and added audio stay on your device. You can share your shelf as a link. If your collection is on Discogs, choose its exported CSV on the Collection page and the vinyl is matched pressing by pressing. With a Discogs token, sleeves and labels use that pressing's own photos; you can swap a wrong sleeve photo and crop out the background.
 
 ## Run it locally
 

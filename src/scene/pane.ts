@@ -40,7 +40,7 @@ export class Panes {
     const on = () => { if (this.all.get(key) !== p || p.ok) return; p.ok = true; if (p.spine) this.cut(p); p.own = p.skin(); wear(p, p.own); this.worn(p.mesh); }; img.onload = on; if (!same) { img.alt = ''; img.draggable = false; box.style.display = 'none'; img.src = h.url; box.append(img, wash); this.el.append(box); } else if (img.complete && img.naturalWidth) on();
   }
   /** 裁过的照片，只露出圈起来的那一块 */
-  private cut(p: Pane) { const { naturalWidth: W, naturalHeight: H } = p.img, x = p.spine && W / H > p.spine + 0.06 ? (1 - p.spine * H / W) / 2 : 0, q = quadOf(p.url) ?? (p.spine ? [x, 0, 1 - x, 0, 1 - x, 1, x, 1] : undefined); p.quad = p.half === undefined ? q : halfOf(q ?? WHOLE, p.half); const s = p.img.style; s.objectFit = p.quad ? 'fill' : ''; s.transformOrigin = '0 0'; s.transform = p.quad ? warpCss(p.quad, N) : ''; }
+  private cut(p: Pane) { const { naturalWidth: W, naturalHeight: H } = p.img, x = p.spine && W / H > p.spine + 0.06 ? (1 - p.spine * H / W) / 2 : 0, q = (p.round ? undefined : quadOf(p.url)) ?? (p.spine ? [x, 0, 1 - x, 0, 1 - x, 1, x, 1] : undefined); p.quad = p.half === undefined ? q : halfOf(q ?? WHOLE, p.half); const s = p.img.style; s.objectFit = p.quad ? 'fill' : ''; s.transformOrigin = '0 0'; s.transform = p.quad ? warpCss(p.quad, N) : ''; }
   /** 刚重新裁过 */
   recut() { for (const p of this.all.values()) this.cut(p); }
   /** 只留这些 */
