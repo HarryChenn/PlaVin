@@ -405,6 +405,12 @@ export class Stage {
   onHover?: (id: string, x: number, y: number) => void; protected hover = '';
   protected setHover(id: string, x: number, y: number) { if (id !== this.hover) { this.rig.light(this.hover, 0); this.rig.light(id, 0.16); this.hifi.light(id === 'vol' ? 0.16 : 0); this.hover = id; } this.onHover?.(id, x, y); }
   protected aim(e: PointerEvent) { const b = this.r.domElement.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), this.cam); }
+  /** 手指比键粗：什么都没点中时，十几个像素以内最近的那个键就算按着了 */
+  protected nearKey(e: PointerEvent): string {
+    if (e.pointerType !== 'touch' || this.T < 2.9 || this.view === 'room') return ''; const b = this.r.domElement.getBoundingClientRect(), box = new THREE.Box3(), v = new THREE.Vector3(), X = e.clientX - b.left, Y = e.clientY - b.top; let best = 17, id = '';
+    for (const o of this.rig.hits) { const n = o.userData.hit as string; if (!this.isKey(n)) continue; const { min, max } = box.setFromObject(o); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).project(this.cam); const x = (v.x + 1) / 2 * b.width, y = (1 - v.y) / 2 * b.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } const d = Math.hypot(Math.max(x0 - X, 0, X - x1), Math.max(y0 - Y, 0, Y - y1)); if (d < best) { best = d; id = n; } }
+    return id;
+  }
   protected pick(e: PointerEvent): string {
     if (this.held < 1) return '';
     this.aim(e); const h = this.ray.intersectObjects([...this.rig.hits, this.hifi.knob, this.sleeve, ...this.bags, this.record].filter((o): o is THREE.Group => !!o), true), ids = h.map(x => x.object.userData.hit as string), T = this.T;
@@ -424,6 +430,7 @@ export class Stage {
     if (id === 'sleeve' ? T > 0.9 : id === 'inner') return 'store';
     // 唱片拿在手里时，点一下唱机就放上去
     if (T < 2.9 && this.rig.hits.some(o => o.userData.hit === id)) return T >= 1.9 ? 'deck' : '';
+    if (!id) { const k = this.nearKey(e); if (k) return k; }
     // 房间里的灯和柜子里的唱片：转着看的时候才能点，免得误触。墙上的收藏看得见就能点
     if (!id && this.view !== 'needle') { const h = this.ray.intersectObjects(this.wall.hits.filter(o => o.visible), false)[0]; if (h) return h.object.userData.hit; }
     if (!id && (this.view === 'free' || this.view === 'room')) return this.ray.intersectObjects(this.spots, false)[0]?.object.userData.hit ?? '';

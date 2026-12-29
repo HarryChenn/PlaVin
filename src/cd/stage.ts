@@ -141,7 +141,7 @@ export class CdStage extends Stage {
     else if (T < 1.9) { if (id === 'disc') return T > 0.6 ? 'disc' : 'leaf'; if (id === 'sleeve') { if (this.bookish && this.sleeve!.worldToLocal(hit!.point.clone()).x < -(this.sleeve!.userData.w as number) / 2) return 'book'; if (hit!.object.userData.wallet) return T > 0.6 ? 'disc' : 'leaf'; /* 正中间是孔和卡扣，点那里也是拿碟 */ const q = this.record!.worldToLocal(hit!.point.clone()); return T > 0.6 && Math.hypot(q.x, q.z) < cdR(this.pressing!) * 0.4 ? 'disc' : 'leaf'; } }
     else if (id === 'sleeve') return 'store'; else if (id === 'disc') return T >= 3 ? 'lift' : 'disc';
     // 碟拿在手里时，点机器就是放进去
-    if (T < 2.9 && this.rig.hits.some(o => o.userData.hit === id)) return T >= 1.9 ? 'deck' : ''; if (T >= 3 && id === 'door' && this.deck.door > 0.4) return 'door';
+    if (T < 2.9 && this.rig.hits.some(o => o.userData.hit === id)) return T >= 1.9 ? 'deck' : ''; if (T >= 3 && id === 'door' && this.deck.door > 0.4) return 'door'; if (!id) { const k = this.nearKey(e); if (k) return k; }
     if (!id && this.view !== 'needle') { const w = this.ray.intersectObjects(this.wall.hits.filter(o => o.visible), false)[0]; if (w) return w.object.userData.hit; } if (!id && (this.view === 'free' || this.view === 'room')) return this.ray.intersectObjects(this.spots, false)[0]?.object.userData.hit ?? '';
     return id;
   }
