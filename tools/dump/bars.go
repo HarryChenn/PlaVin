@@ -98,8 +98,7 @@ func barred(file, dir string) {
 	var mu sync.Mutex
 	var seen, wrote, codes atomic.Int64
 	each(file, func(r []byte) {
-		f := in(r, "formats")
-		if !bytes.Contains(f, []byte(`name="Vinyl"`)) && !bytes.Contains(f, []byte(`name="Shellac"`)) {
+		if !ours(in(r, "formats")) {
 			return
 		}
 		seen.Add(1)

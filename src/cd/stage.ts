@@ -7,6 +7,7 @@ import { contactShadow } from '../scene/extras';
 import type { RoomSpec } from '../scene/rooms';
 import { type Cue, type Grip, Stage, type StageState, type View } from '../scene/stage';
 import type { TurntableSpec } from '../scene/turntables';
+import { clear } from './clear';
 import { buildCase, caseReady, sizeOf } from './case';
 import { CdDeck, cdGroove } from './deck';
 import { buildDisc, cdR } from './disc';
@@ -80,7 +81,7 @@ export class CdStage extends Stage {
     if (this.held < 1) return ''; this.aim(e); const T = this.T, inside = T >= 3 && this.deck.door < 0.4, h = this.ray.intersectObjects([...this.rig.hits, this.hifi.knob, this.sleeve, inside ? undefined : this.record].filter((o): o is THREE.Group => !!o), true), hit = h.find(x => x.object.visible), id = (hit?.object.userData.hit as string) ?? '';
     if (this.laid > 0 && (id === 'sleeve' || id === 'disc')) return 'hold';
     if (T < 0.05) { if (id === 'disc') return 'leaf'; if (id === 'sleeve') return Math.abs(this.yaw) < 0.35 && this.sleeve!.worldToLocal(hit!.point.clone()).x > 0.05 ? 'leaf' : 'sleeve'; }
-    else if (T < 1.9) { if (id === 'disc') return T > 0.6 ? 'disc' : 'leaf'; if (id === 'sleeve') return 'leaf'; }
+    else if (T < 1.9) { if (id === 'disc') return T > 0.6 ? 'disc' : 'leaf'; if (id === 'sleeve') { /* 正中间是孔和卡扣，点那里也是拿碟 */ const q = this.record!.worldToLocal(hit!.point.clone()); return T > 0.6 && Math.hypot(q.x, q.z) < cdR(this.pressing!) * 0.4 ? 'disc' : 'leaf'; } }
     else if (id === 'sleeve') return 'store'; else if (id === 'disc') return T >= 3 ? 'lift' : 'disc';
     // 碟拿在手里时，点机器就是放进去
     if (T < 2.9 && this.rig.hits.some(o => o.userData.hit === id)) return T >= 1.9 ? 'deck' : ''; if (T >= 3 && id === 'door' && this.deck.door > 0.4) return 'door';
@@ -152,7 +153,7 @@ export class CdStage extends Stage {
   }
   protected ground() {}
   /** 桌上那个亚克力小架子：盒子立在上面 */
-  private easel = (() => { const g = new THREE.Group(), glass = new THREE.MeshPhysicalMaterial({ color: '#f2f7f7', roughness: 0.06, transparent: true, opacity: 0.32, clearcoat: 1, clearcoatRoughness: 0.03, depthWrite: false }), put = (w: number, h: number, d: number, x: number, y: number, z: number, r: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glass); o.position.set(x, y, z); o.rotation.x = r; o.castShadow = false; o.receiveShadow = true; g.add(o); return o; };
+  private easel = (() => { const g = new THREE.Group(), glass = clear(0.3, { color: '#b4c1c6', roughness: 0.06 }), put = (w: number, h: number, d: number, x: number, y: number, z: number, r: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glass); o.position.set(x, y, z); o.rotation.x = r; o.castShadow = false; o.receiveShadow = true; g.add(o); return o; };
     // 背板斜着，盒子靠在上面；底下一道托，前沿一条小挡边
     const a = REST_TILT, c = Math.cos(a), s = Math.sin(a), at = (u: number, n: number): [number, number] => [REST.y + u * c - n * s, -u * s - n * c + 0]; const [by, bz] = at(0.42, 0.085); put(0.7, 0.92, 0.02, 0, by, bz + 0.0, -a); const [ty, tz] = at(-0.012, 0.0); put(0.7, 0.02, 0.17, 0, ty, tz, -a); const [ly, lz] = at(0.02, -0.078); put(0.7, 0.06, 0.016, 0, ly, lz, -a); put(0.02, 0.62, 0.02, 0, 0.3, -0.42, 0.55).castShadow = false; const m = contactShadow(1.7, 0.9, 0.5); m.position.z = -0.12; g.add(m); g.userData.under = m; g.position.set(REST.x, 0, REST.z); g.rotation.y = REST_TURN; return g; })();
   protected stand(view: View, g: { p: THREE.Vector3; t: THREE.Vector3 }) {

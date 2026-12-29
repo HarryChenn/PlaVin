@@ -8,6 +8,7 @@ import { obiCanvas } from '../scene/extras';
 import { model } from '../scene/models';
 import { pierce, type Side } from '../scene/pane';
 import { canvasTex } from '../scene/record';
+import { clear } from './clear';
 import { CD_T } from './disc';
 
 /** 塑料盒 142 × 125 × 10.4 毫米；碟心比盒子正中偏右 5.2 毫米。都是一半的长度 */
@@ -23,12 +24,6 @@ let kit: { scene: THREE.Group; ao: THREE.Texture | null } | undefined, coming: P
 /** 塑料盒的模型先取来，之后造盒子就不用等 */
 export const caseReady = () => coming ??= model('cd-case').then(k => { kit = k; if (k.ao) k.ao.userData.keep = true; }).catch(e => { coming = undefined; throw e; });
 
-/** 透明塑料：底下的东西照样看得清，只有反光是实的 */
-function clear(opacity: number, more: THREE.MeshPhysicalMaterialParameters = {}) {
-  const m = new THREE.MeshPhysicalMaterial({ color: '#eef4f5', roughness: 0.05, transparent: true, opacity, premultipliedAlpha: true, depthWrite: false, specularIntensity: 1, ...more });
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(totalDiffuse * diffuseColor.a + totalSpecular, diffuseColor.a);').replace('#include <premultiplied_alpha_fragment>', ''); };
-  m.customProgramCacheKey = () => 'clear-case'; return m;
-}
 const TRAY = { black: { color: '#17181a', roughness: 0.42 }, grey: { color: '#4b4e52', roughness: 0.46 }, white: { color: '#e9e8e4', roughness: 0.4 } };
 
 const spineInk = (hex: string) => lum(hex) < 0.5 ? '#f4f0e6' : '#161616';
@@ -69,7 +64,7 @@ export function buildCase(a: Album, p: Pressing, cover?: CanvasImageSource, back
   const spine = [...pal].sort((x, y) => Math.abs(lum(y) - 0.5) - Math.abs(lum(x) - 0.5))[0], side = (mesh: THREE.Mesh, w: number, h: number, more: Partial<Side> = {}): Side => ({ mesh, w, at: new THREE.Matrix4().makeScale(1, h / w, 1), skin: skinOf, ...more }); let seat = new THREE.Matrix4(), f: Side, r: Side;
   const page = (left: boolean) => tex(1000, 1000, g => drawGate(g, 1000, a, p, left, cover));
   if (shell === 'hinge') {
-    const rim = clear(0.2, { roughness: 0.08 }), pane = clear(0.045), t = p.cd?.tray === 'clear' ? clear(0.16, { roughness: 0.1 }) : new THREE.MeshPhysicalMaterial({ ...TRAY[p.cd?.tray as 'black' | 'grey' | 'white'] ?? TRAY.black, aoMap: kit?.ao ?? null });
+    const rim = clear(0.3, { color: '#a3b0b5', roughness: 0.08 }), pane = clear(0.03), t = p.cd?.tray === 'clear' ? clear(0.14, { color: '#c3ced2', roughness: 0.1 }) : new THREE.MeshPhysicalMaterial({ ...TRAY[p.cd?.tray as 'black' | 'grey' | 'white'] ?? TRAY.black, aoMap: kit?.ao ?? null });
     for (const o of kit?.scene.children ?? []) { const m = o as THREE.Mesh, own = m.name.startsWith('lid') ? lid : base; m.traverse(n => { const q = n as THREE.Mesh; if (!q.isMesh) return; const name = (q.material as THREE.Material).name, mat = name === 'tray' ? t : name === 'clear' ? pane : rim, c = new THREE.Mesh(q.geometry.clone(), mat); q.updateWorldMatrix(true, false); c.applyMatrix4(q.matrixWorld); c.applyMatrix4(UP); if (own === lid) c.position.x += S.w; c.castShadow = name === 'tray'; c.receiveShadow = true; c.renderOrder = name === 'tray' ? p.cd?.tray === 'clear' ? 2 : 0 : 4; own.add(c); }); }
     lid.position.x = -S.w;
     // 歌词本：封面朝外，背面（打开时朝人的那面）是最后一页
@@ -83,7 +78,7 @@ export function buildCase(a: Album, p: Pressing, cover?: CanvasImageSource, back
     const w = S.w * 2, h = S.h * 2, t = 0.013, edge = new THREE.MeshStandardMaterial({ color: '#e6e2d8', roughness: 0.9 }), cv = board(w, h, t, paper(front), paper(page(true)), edge), hind = board(w, h, t, paper(page(false)), paper(inlay(1400, 1250)), edge); cv.position.set(S.w, 0, S.d - t / 2); lid.position.x = -S.w; lid.add(cv); hind.position.z = -S.d + t / 2; base.add(hind);
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(h, S.d * 2), paper(canvasTex(drawSpine(a, p, 1250, 72, spine)))); sp.rotation.y = -Math.PI / 2; sp.rotateZ(-Math.PI / 2); sp.position.x = -S.w - 0.0004; base.add(sp);
     // 贴在右页上的碟托
-    const mat = p.cd?.tray === 'clear' ? clear(0.2, { roughness: 0.1 }) : new THREE.MeshPhysicalMaterial({ ...TRAY[p.cd?.tray as 'black' | 'grey' | 'white'] ?? TRAY.black, aoMap: kit?.ao ?? null });
+    const mat = p.cd?.tray === 'clear' ? clear(0.2, { color: '#c3ced2', roughness: 0.1 }) : new THREE.MeshPhysicalMaterial({ ...TRAY[p.cd?.tray as 'black' | 'grey' | 'white'] ?? TRAY.black, aoMap: kit?.ao ?? null });
     kit?.scene.traverse(n => { const q = n as THREE.Mesh; if (!q.isMesh || (q.material as THREE.Material).name !== 'tray') return; const c = new THREE.Mesh(q.geometry.clone(), mat); q.updateWorldMatrix(true, false); c.applyMatrix4(q.matrixWorld); c.applyMatrix4(UP); c.scale.multiplyScalar(0.985); c.position.z += -S.d + t + 0.037; c.position.x += -0.022; c.castShadow = c.receiveShadow = true; c.renderOrder = p.cd?.tray === 'clear' ? 2 : 0; base.add(c); });
     f = side(cv, w, h, { part: 4, at: new THREE.Matrix4().makeTranslation(0, 0, t / 2).multiply(new THREE.Matrix4().makeScale(1, h / w, 1)) }); r = side(hind, w, h, { part: 5, at: new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -t / 2).multiply(new THREE.Matrix4().makeScale(1, h / w, 1)) }); seat = new THREE.Matrix4().makeTranslation(S.cx, 0, -S.d + t + 0.034).multiply(UP);
   } else {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clear } from './clear';
 import type { Album, Pressing, Side, Track } from '../catalog/types';
 import { songOf, titleOf, artistOf } from '../catalog/named';
 import { canvasTex } from '../scene/record';
@@ -77,14 +78,14 @@ export interface DiscKit { group: THREE.Group; top: THREE.Mesh }
 /** 一张 CD，盘面朝 +y，圆心在原点 */
 export function buildDisc(a: Album, p: Pressing, k: number, cover?: CanvasImageSource, photo?: HTMLCanvasElement): THREE.Group {
   const root = new THREE.Group(), R = cdR(p), H = CD_T / 2, gold = !!p.cd?.gold, put = (geo: THREE.BufferGeometry, m: THREE.Material, y = 0) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.castShadow = o.receiveShadow = true; root.add(o); return o; };
-  const clear = new THREE.MeshPhysicalMaterial({ color: '#eef3f5', transparent: true, opacity: 0.26, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide, depthWrite: false }), foil = new THREE.MeshPhysicalMaterial({ color: gold ? '#dcab48' : '#c9cbce', metalness: 1, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.12 });
+  const hub = clear(0.24, { color: '#b9c5ca', side: THREE.DoubleSide }), foil = new THREE.MeshPhysicalMaterial({ color: gold ? '#dcab48' : '#c9cbce', metalness: 1, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.12 });
   // 上面：铝膜（里圈一窄条能看见），再印一层
   put(ring(0.222, R - 0.012, H, true, R), foil); const print = photo ? canvasTex(photo) : canvasTex(drawDisc(a, p, k, cover)), ink = new THREE.MeshPhysicalMaterial({ map: print, transparent: true, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.18, specularIntensity: 0.7 }), top = put(ring(0.222, R - 0.012, H + 0.0006, true, R), ink); top.castShadow = false; top.renderOrder = 1;
   // 下面：数据面
   put(ring(0.222, R - 0.012, -H, false, R), dataSkin(gold));
   // 透明塑料：中间一圈、外沿一圈，叠放用的凸棱
-  for (const up of [true, false]) { put(ring(HOLE, 0.222, (up ? 1 : -1) * H, up, R), clear).castShadow = false; put(ring(R - 0.012, R, (up ? 1 : -1) * H, up, R), clear).castShadow = false; }
-  put(new THREE.CylinderGeometry(R, R, CD_T, 128, 1, true), clear).castShadow = false; put(new THREE.CylinderGeometry(HOLE, HOLE, CD_T, 48, 1, true), clear).castShadow = false; const rib = put(new THREE.TorusGeometry(0.17, 0.003, 6, 72), clear, -H); rib.rotation.x = Math.PI / 2; rib.castShadow = false;
+  for (const up of [true, false]) { put(ring(HOLE, 0.222, (up ? 1 : -1) * H, up, R), hub).castShadow = false; put(ring(R - 0.012, R, (up ? 1 : -1) * H, up, R), hub).castShadow = false; }
+  put(new THREE.CylinderGeometry(R, R, CD_T, 128, 1, true), hub).castShadow = false; put(new THREE.CylinderGeometry(HOLE, HOLE, CD_T, 48, 1, true), hub).castShadow = false; const rib = put(new THREE.TorusGeometry(0.17, 0.003, 6, 72), hub, -H); rib.rotation.x = Math.PI / 2; rib.castShadow = false;
   const skin = () => pierce(new THREE.MeshPhysicalMaterial({ roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.18, specularIntensity: 0.7 }), true), tag: Face = { mesh: top, w: R * 2, at: new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, H + 0.001, 0), skin, gap: 0.222 / R / 2 };
   root.userData = { half: H, glows: [], rims: [], tags: [tag, undefined], r: R }; return root;
 }

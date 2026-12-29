@@ -24,8 +24,7 @@ func tagged(file, dir string) {
 	var mu sync.Mutex
 	ids, names, all := map[string]int{}, []string{}, map[string]*styled{}
 	each(file, func(r []byte) {
-		f := in(r, "formats")
-		if !bytes.Contains(f, []byte(`name="Vinyl"`)) && !bytes.Contains(f, []byte(`name="Shellac"`)) {
+		if !ours(in(r, "formats")) {
 			return
 		}
 		l := list(in(r, "styles"), "style")

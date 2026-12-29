@@ -1,4 +1,5 @@
 import { printed, printedBy } from '../catalog/named';
+import { CD } from '../medium';
 import { L } from '../i18n';
 import type { Album, Pressing, Track, VinylLook } from '../catalog/types';
 import { rng } from '../rng';
@@ -76,7 +77,7 @@ export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist
   g.save(); g.scale(size / 1000, size / 1000); g.beginPath(); g.rect(0, 0, 1000, 1000); g.clip(); g.fillStyle = p0; g.fillRect(0, 0, 1000, 1000);
   if (a.plain) { g.strokeStyle = p1; g.lineWidth = 6; g.strokeRect(46, 46, 908, 908); g.strokeRect(62, 62, 876, 876); if (!inside) { // 两面各一首的，歌名分两行
     const name = printed(a.title), two = name.split(' / '), pair = two.length === 2 && name.length > 24; g.textAlign = 'center'; g.fillStyle = p2; if (pair) two.forEach((t, i) => { fit(g, t, 780, 50, 800); g.fillText(t, 500, 146 + i * 60); }); else { g.fillText(brief(g, printed(a.title), 760, 84, 800), 500, 200); } g.fillStyle = p1; g.fillText(brief(g, printedBy(a.artist), 760, 44, 500), 500, 262); g.textAlign = 'left'; } }
-  else if (!inside) { const q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : ink; disc(g, 690, 690, 250, q); disc(g, 690, 690, 86, p2); disc(g, 690, 690, 10, p0); pair(166, 112); }
+  else if (!inside) { const q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : ink; disc(g, 690, 690, 250, q); disc(g, 690, 690, CD ? 94 : 86, p2); disc(g, 690, 690, CD ? 31 : 10, p0); pair(166, 112); }
   // 纸张颗粒
   g.globalAlpha = 0.05; for (let i = 0; i < 2600; i++) { g.fillStyle = i % 2 ? '#fff' : '#000'; g.fillRect(R() * 1000, R() * 1000, 2.2, 2.2); }
   g.restore();

@@ -5,6 +5,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { Bytes, codesOf, put, SLOT, slotOf } from '../src/catalog/words.ts';
+/** 打好的包在哪个目录：黑胶在 public/find；做 CD 的时候写 FIND=目录 */
+const HOME = process.env.FIND ?? 'public/find';
 /** 同一个编号最多记几张：1001 这样的谁家都有 */
 const SAME = 40;
 /** 每张专辑是名单里的第几张、有多热门 */
@@ -22,4 +24,4 @@ export function codes(root) {
   slots.forEach((l, s) => { let same = 0, last = -1; l.sort((x, y) => x[0] - y[0] || pop[y[1]] - pop[x[1]] || x[1] - y[1]); l = l.filter(([k]) => { same = k === last ? same + 1 : 0; last = k; return same < SAME; }); if (!l.length) return; const o = []; put(o, l.length); let p = 0; for (const [k] of l) { put(o, k - p); p = k; } for (const d of [16, 8, 0]) for (const [, r] of l) o.push(r >> d & 255); const z = gzipSync(Buffer.from(o), { level: 9 }); writeFileSync(`${root}/c/${s}.z`, z); n += l.length; bytes += z.length; });
   return { n, bytes };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const { n, bytes } = codes('public/find'); console.log(`${n} 条，${(bytes / 1e6).toFixed(1)} MB`); }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const { n, bytes } = codes(HOME); console.log(`${n} 条，${(bytes / 1e6).toFixed(1)} MB`); }

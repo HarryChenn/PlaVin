@@ -6,6 +6,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { binOf, Bytes, folder, put } from '../src/catalog/words.ts';
+/** 打好的包在哪个目录：黑胶在 public/find；做 CD 的时候写 FIND=目录 */
+const HOME = process.env.FIND ?? 'public/find';
 const BINS = 1024, MOST = +(process.env.MOST ?? 480), POP = +(process.env.POP ?? 4), NONE = /^(not on label.*|unknown.*|self[- ]released.*|none|inc\.?|ltd\.?|llc\.?|co\.?|limited|corp\.?)$/i;
 /** 一张热门专辑对这家厂牌来说有多热门：只沾一点边的（Depeche Mode 有一个地区版挂着 Motown；麦当娜在台湾由飞碟代理，179 个版本里占一个）往后放。share 是所有版本里这家出的占多少，
  * early 是最早那一年的版本里占多少：Blue Note 首版、后来各家都再版过的，还算 Blue Note 的 */
@@ -30,4 +32,4 @@ export function labels(root, t2s, LEAST = 5) {
   bins.forEach((x, b) => { /* 一家都没有的也写一个空的，网页去取才不会 404 */ const head = [], body = []; put(head, x.length); for (const [, l] of x.sort((p, q) => p[0] < q[0] ? -1 : 1)) { const u = Buffer.from([...l.names].sort((p, q) => q[1] - p[1])[0][0]), kept = l.rows.sort((p, q) => q[1] - p[1] || p[0] - q[0]).slice(0, MOST).sort((p, q) => p[0] - q[0]), from = body.length; let p = 0; for (const [r, w] of kept) { put(body, (r - p) * 16 + w); p = r; } put(head, u.length); head.push(...u); put(head, l.n); put(head, kept.length); put(head, body.length - from); n++; hits += kept.length; } const z = gzipSync(Buffer.concat([Buffer.from(head), Buffer.from(body)]), { level: 9 }); writeFileSync(`${root}/l/${b}.z`, z); bytes += z.length; });
   return { n, hits, bytes };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const r = labels('public/find', JSON.parse(readFileSync('src/catalog/t2s.json', 'utf8'))); console.log(`${r.n} 家，${r.hits} 条，${(r.bytes / 1e6).toFixed(1)} MB`); }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const r = labels(HOME, JSON.parse(readFileSync('src/catalog/t2s.json', 'utf8'))); console.log(`${r.n} 家，${r.hits} 条，${(r.bytes / 1e6).toFixed(1)} MB`); }

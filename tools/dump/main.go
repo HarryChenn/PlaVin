@@ -102,6 +102,20 @@ func format(b []byte) (text, kind string) {
 	return strings.Join(out, ";"), kind
 }
 
+// 是不是这次要收的：黑胶和虫胶，或者 CD 和 SACD
+func ours(formats []byte) bool {
+	l := []string{"Vinyl", "Shellac"}
+	if Disc {
+		l = []string{"CD", "SACD"}
+	}
+	for _, n := range l {
+		if bytes.Contains(formats, []byte(`name="`+n+`"`)) {
+			return true
+		}
+	}
+	return false
+}
+
 func text1(s string) string { return strings.TrimSpace(spaces.ReplaceAllString(s, " ")) }
 
 func one(b []byte) *Rel {
