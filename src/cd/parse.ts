@@ -7,23 +7,25 @@ export const itemsOf = (f: string): Item[] => f.split(';').filter(Boolean).map(x
 const CASES: [CdCase, RegExp][] = [
   ['mini', /\bmini[- ]?lp\b|\bpaper ?sleeve collection\b|紙ジャケ|\blp[- ]?(?:style |replica )?(?:mini )?(?:sleeve|replica)|\bvinyl replica\b/i],
   ['snap', /\bsnap[- ]?pack\b|\btanzaku\b|短冊|\b3["”]? ?snap/i],
-  ['book', /\bdigi ?book|\bhard ?(?:cover|back)|\bmedia ?book|\bear ?book|\bbook(?:let)? (?:style|format|case)|\bbound book/i],
-  ['digipak', /\bdigi[- ]?pac?ks?\b|\bdigi[- ]?file|\bdigifile|\beco[- ]?pac?k|\bgatefold digi/i],
-  ['card', /\bcard(?:board)?[- ]?(?:sleeve|wallet|cover|case|slip|jacket)|\bcardsleeve|\bdigi[- ]?sleeve|\bgatefold(?: (?:sleeve|cover|card\w*|wallet))?\b|\bwallet\b|\bjakebox|\bsoftpack/i],
+  ['book', /\bdigi ?book|\bhard ?(?:cover|back)|\bmedia ?book|\bear ?book|\bbook(?:let)? (?:style|format|case)|\bbound book|(?:^|, )book(?=,|$)/i],
+  ['digipak', /\bdigi[- ]?pa(?:c|k|ck)s?\b|\bdigi[- ]?file|\bdigifile|\beco[- ]?pac?k|\bgatefold digi|(?:^|, )digi(?=,|$)/i],
+  ['card', /\bcard(?:board)?[- ]?(?:sleeve|wallet|cover|case|slip(?! ?case)|jacket)|(?:^|, )card(?:board)?(?=,|$)|\bcarboard sleeve|\bcardsleeve|\bdigi[- ]?sleeve|\bgatefold(?: (?:sleeve|cover|card\w*|wallet))?\b|\bwallet\b|\bjakebox|\bsoftpack/i],
   ['paper', /\bpaper[- ]?(?:sleeve|wallet)|\bplastic sleeve|\bpvc (?:sleeve|wallet)/i],
   ['fat', /\b(?:fat|double|2 ?cd|multi)[- ]?(?:jewel|box|case)|\bfatbox/i],
-  ['slim', /\bslim(?:line)?\b|\bmaxi[- ]?(?:single )?case/i],
-  ['box', /\bbox ?set\b|\bclam ?shell|\blong[- ]?box\b|\btin\b|\bwooden box|\bbox\b(?! ?\w*case)/i],
+  ['slim', /\bslim(?:line|case)?\b|\bmaxi[- ]?(?:single )?case/i],
+  ['box', /\bbox ?set\b|\bclam ?shell|\btin\b|\bwooden box|\bbox\b(?! ?\w*case)/i],
   ['jewel', /\bjewel/i],
 ];
-const caseIn = (t: string) => CASES.find(([, r]) => r.test(t))?.[0];
-const TECH: [string, RegExp][] = [['SHM-SACD', /\bshm[- ]?sacd/i], ['SHM-CD', /\bshm[- ]?cd/i], ['Blu-spec CD2', /\bblu[- ]?spec ?cd ?2|\bbscd ?2/i], ['Blu-spec CD', /\bblu[- ]?spec(?! ?cd ?2)/i], ['UHQCD', /\buhq ?cd/i], ['HQCD', /\bhq ?cd|\bhi ?quality ?cd/i], ['K2HD', /\bk2 ?hd/i], ['XRCD', /\bxrcd/i], ['HDCD', /\bhdcd\b/i], ['MQA-CD', /\bmqa/i]];
+/** 美国早年的长条外盒（longbox）里头照样是塑料盒，不是套装盒 */
+const LONG = /\blong[- ]?box\b/i;
+export const caseIn = (t: string): CdCase | undefined => { const s = t.replace(/\blong[- ]?box\b/gi, ''); return CASES.find(([, r]) => r.test(s))?.[0]; };
+export const TECH: [string, RegExp][] = [['SHM-SACD', /\bshm[- ]?sacd/i], ['SHM-CD', /\bshm[- ]?cd/i], ['Blu-spec CD2', /\bblu[- ]?spec ?cd ?2|\bbscd ?2/i], ['Blu-spec CD', /\bblu[- ]?spec(?! ?cd ?2)/i], ['UHQCD', /\buhq ?cd/i], ['HQCD', /\bhq ?cd|\bhi ?quality ?cd/i], ['K2HD', /\bk2 ?hd/i], ['XRCD', /\bxrcd/i], ['HDCD', /\bhdcd\b/i], ['MQA-CD', /\bmqa/i]];
 const HUE = /\b(clear|transparent|black|white|gr[ae]y|red|blue|yellow|green)[- ](?:cd |disc |inner )?tray/i;
 /** 八十年代的盒子托盘是灰的、黑的，1993 年前后透明的托盘才普遍 */
 export function specOf(f: string, notes = '', year = 0): { cd: CdSpec; discs: number; assumed: string[] } {
   const l = itemsOf(f), cds = l.filter(x => x.mark !== '+'), all = l.map(x => x.text).join(', '), tags = new Set(l.flatMap(x => x.tags)), told = /^(?:.*\W)?([2-9]|1\d) ?x? ?cds?\b/i.exec(all), qty = cds.reduce((n, x) => n + x.n, 0), /* 张数那格填了 1，说明里写着 2CD */ discs = Math.max(1, Math.min(60, qty < 2 && told ? +told[1] : qty)), assumed: string[] = [];
   const small = tags.has('Mini') || /\b(?:3 ?(?:["”]|inch)|8 ?cm|mini[- ]?(?:cd|disc))/i.test(all), boxed = l.some(x => x.mark === '+' && /box set/i.test(x.name)), single = tags.has('Single') || tags.has('Maxi-Single');
-  let kind = caseIn(all) ?? (boxed ? 'box' : undefined) ?? caseIn(notes); if (kind === 'card' && small && single) kind = 'snap'; if (boxed && kind && kind !== 'box' && discs > 2) kind = 'box';
+  let kind = caseIn(all) ?? (boxed ? 'box' : undefined) ?? caseIn(notes) ?? (LONG.test(`${all} ${notes}`) ? 'jewel' : undefined); if (kind === 'card' && small && single) kind = 'snap'; if (boxed && kind && kind !== 'box' && discs > 2) kind = 'box';
   if (!kind) { assumed.push('包装'); kind = small && single ? 'snap' : discs > 4 ? 'box' : discs > 2 ? 'fat' : single && !small ? 'slim' : 'jewel'; }
   if (kind === 'jewel' && discs > 2) kind = 'fat'; const cd: CdSpec = { kind: cds.some(x => x.mark === '%') || tags.has('Hybrid') ? 'hybrid' : cds.some(x => x.mark === '$') ? 'sacd' : 'cd', case: kind };
   if (small) cd.small = true; if (/\bgold (?:cd|disc|plated)|\b24[- ]?(?:k|kt|karat)\b/i.test(`${all} ${notes}`)) cd.gold = true;

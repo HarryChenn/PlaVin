@@ -22,7 +22,7 @@ import { getLang, L, M, tr, useLang } from '../i18n';
 import { fmt } from '../audio/groove';
 import { DiscIcon, errText, IconBtn, packOf, place, rpmText, Sleeve, Token, useOnline } from './bits';
 import { Nav } from './Nav';
-import { cdAlike, cdFacts, cdLabel, cdTile, trackNo } from '../cd/words';
+import { cdAlike, cdFacts, cdLabel, cdNotes, cdTile, trackNo } from '../cd/words';
 import { settle } from './trail';
 import { Others } from './Others';
 import { Photos } from './Photos';
@@ -31,6 +31,8 @@ import { prime } from '../audio/prime';
 import { consent } from '../audio/tube';
 import { discOf } from '../catalog/discogs';
 
+/** 这一版和别的版本不同在哪 */
+const notesOf = CD ? cdNotes : detail;
 /** 署名里的每个名字都能点，去看这个人的其他唱片；合辑和佚名没有这样的一页 */
 const Credit = ({ a }: { a: Album }) => <>{creditOf(a.artist).map((x, i) => <Fragment key={i}>{x.raw ? <a href={`${R}/by/${encodeURIComponent(x.raw)}`}>{x.name}</a> : x.name}{x.also && <em className="also">{x.also}</em>}</Fragment>)}</>;
 /** 流派后面跟着风格，能点，去看同一种风格的唱片；最多三种 */
@@ -97,7 +99,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
   const maker = useRef(place.label); useEffect(() => { place.label = ''; }, []);
   const choose = (p: string) => { setSel(p); settle(`${R}/album/${src}/${encodeURIComponent(id)}/${encodeURIComponent(p)}`); };
   useEffect(() => { const l = fold(maker.current); if (busy || !a || !l) return; maker.current = ''; const p = !sel && byYear(a.pressings).find(p => fold(p.label).includes(l)); if (p) choose(p.id); }, [a, busy]);
-  const pool = useMemo(() => byYear(a?.pressings ?? []).filter(p => !land || p.country === land), [a, land, tick]), rows = useMemo(() => ask.trim() ? pickOut(pool, ask, p => wordsIn({ tags: tagsOf(p), year: p.year, lands: [p.country, countryName(p.country)], code: p.barcode, rest: [p.catno, p.label, CD ? cdLabel(p) : hueText(p), p.look.text, p.notes, ...detail(p)] })) : pool, [pool, ask, getLang()]);
+  const pool = useMemo(() => byYear(a?.pressings ?? []).filter(p => !land || p.country === land), [a, land, tick]), rows = useMemo(() => ask.trim() ? pickOut(pool, ask, p => wordsIn({ tags: tagsOf(p), year: p.year, lands: [p.country, countryName(p.country)], code: p.barcode, rest: [p.catno, p.label, CD ? cdLabel(p) : hueText(p), p.look.text, p.notes, ...notesOf(p)] })) : pool, [pool, ask, getLang()]);
   // 打字只筛下面的列表，上面选中的那一版不跟着换，点了才换
   const picked = a?.pressings.find(p => p.id === sel) ?? pool.find(p => p.id === a?.star) ?? pool[0], want = !busy && picked && (!picked.sides.length || lacksPhotos(a!, picked)) ? picked.id : '';
   // 哪几首有整首的视频，和版本资料存在一起
@@ -123,7 +125,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
     // 名字一样、样子不一样的，把差在哪儿说出来：备注里才写半透明的、带蚀刻的、多碟各不相同的；还分不开就连商品名一起写
     differ = (p: Pressing) => { const n = nameOf(p), h = p.holo && HOLO[p.holo.kind]; return !twice(named, n) ? n : (p.look.style === 'translucent' && !/透明|trans|clear/i.test(n) ? L('半透明', 'Translucent ') : '') + n + (h ? L(` + ${h[0]}`, ` + ${h[1].toLowerCase()}`) : '') + (p.looks ? ` × ${p.looks.length}` : ''); },
     told = CD ? [] : [...groups.values()].map(l => differ(l[0])), called = (l: Pressing[], p: Pressing) => CD ? cdTile(p, groups.size < 2) : twice(told, differ(l[0])) ? nameOf(l.find(x => /\[/.test(x.look.text)) ?? p, false) : differ(l[0]) === nameOf(l[0]) ? nameOf(p) : differ(p);
-  const cur = a.pressings.find(p => p.id === hover) ?? picked, kept = !!picked && isSaved(a, picked), href = picked && `${R}/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(picked.id)}`, play = M('放上唱机', 'Play on the turntable', '放进 CD 机', 'Play in the CD player'), same = ask.trim() ? rows : picked && groups.get(alike(picked)) || [], /** 颜色太多时先摆几行，剩下的收在最后一格里 */ room = innerWidth > 820 ? 20 : 12, tiles = [...groups].filter(([, l], i) => wide || groups.size < room + 2 || i < room - 1 || l.some(p => p.id === picked?.id)), /** 这一版自己的名字和专辑名不一样的，写出来 */ mine = cur?.title ? titleOf({ ...a, title: cur.title }) : '', own = mine && fold(mine) !== fold(titleOf(a)) && fold(mine) !== fold(otherTitle(a) ?? '') ? mine : '', discs = cur ? Number(/^(\d+) ?×/.exec(cur.notes ?? '')?.[1] ?? 1) : 1, more = cur ? detail(cur).join('，') : '';
+  const cur = a.pressings.find(p => p.id === hover) ?? picked, kept = !!picked && isSaved(a, picked), href = picked && `${R}/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(picked.id)}`, play = M('放上唱机', 'Play on the turntable', '放进 CD 机', 'Play in the CD player'), same = ask.trim() ? rows : picked && groups.get(alike(picked)) || [], /** 颜色太多时先摆几行，剩下的收在最后一格里 */ room = innerWidth > 820 ? 20 : 12, tiles = [...groups].filter(([, l], i) => wide || groups.size < room + 2 || i < room - 1 || l.some(p => p.id === picked?.id)), /** 这一版自己的名字和专辑名不一样的，写出来 */ mine = cur?.title ? titleOf({ ...a, title: cur.title }) : '', own = mine && fold(mine) !== fold(titleOf(a)) && fold(mine) !== fold(otherTitle(a) ?? '') ? mine : '', discs = cur ? Number(/^(\d+) ?×/.exec(cur.notes ?? '')?.[1] ?? 1) : 1, more = cur ? notesOf(cur).join('，') : '';
   const peek = (id: string) => ({ onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') setHover(id); }, onPointerLeave: () => setHover('') });
   return <main><Nav twin={twin ? ['album', 'discogs', id] : undefined} />
     <div className="album"><section className="stand">{href ? <a href={href} tabIndex={-1} aria-hidden="true"><Sleeve seek a={a} p={cur} out={1} size={800} /></a> : <Sleeve seek a={a} size={800} />}
@@ -147,7 +149,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
         {err && <p className="note bad" role="alert">{err}<button className="text" onClick={() => setAgain(n => n + 1)}>{L('再试一次', 'Try again')}</button></p>}
         {!busy && !err && !rows.length && <p className="note">{a.pressings.length ? M('没有符合条件的版本。', 'No pressings match.', '没有符合条件的版本。', 'No versions match.') : a.source === 'musicbrainz' ? M('MusicBrainz 上还没有登记这张专辑的黑胶版本。', 'MusicBrainz lists no vinyl pressings for this album.', 'MusicBrainz 上还没有登记这张专辑的 CD 版本。', 'MusicBrainz lists no CD versions of this album.') : M('这张专辑没有登记黑胶版本。', 'No vinyl pressings are listed for this album.', '这张专辑没有登记 CD 版本。', 'No CD versions are listed for this album.')}</p>}
         {!ask.trim() && <ul className="versions" ref={grid}>{a.guess !== 'none' && a.guess !== 'missed' && tiles.map(([k, l]) => { const p = l.find(x => x.id === picked?.id) ?? l.find(x => x.id === a.star) ?? l[0], on = same === l, name = called(l, p); return <li key={k} data-id={p.id}><button aria-pressed={on} onClick={() => { choose(p.id); setFull(false); }} {...peek(p.id)}><DiscIcon pair p={p} a={a} size={72} /><span>{name}</span>{' '}<small>{l.length === 1 && p.year || many(l.length)}</small></button></li>; })}{tiles.length < groups.size && <li><button onClick={() => setWide(true)}><i className="rest">+{groups.size - tiles.length}</i><span>{M('更多胶色', 'More colors', '更多版本', 'More versions')}</span></button></li>}</ul>}
-        {same.length > (ask.trim() ? 0 : 1) && <ul className="prints" aria-label={ask.trim() ? M('找到的版本', 'Pressings found', '找到的版本', 'Versions found') : M('这种胶色的各个版本', 'Pressings in this color', '这一种的各个版本', 'Versions of this kind')}>{same.filter((p, i) => full || i < MORE || p.id === picked?.id).map(p => <li key={p.id}><button aria-pressed={picked?.id === p.id} onClick={() => choose(p.id)} {...peek(p.id)}><b>{p.year || '—'}</b><span>{landText(p.country)}</span><span>{makerText(p)} <em>{p.catno}</em></span><i>{[ask.trim() && (CD ? cdLabel(p) : p.look.style !== 'black' && hueText(p)), ...detail(p).slice(0, 3)].filter(Boolean).join(L('，', ', '))}</i></button></li>)}</ul>}
+        {same.length > (ask.trim() ? 0 : 1) && <ul className="prints" aria-label={ask.trim() ? M('找到的版本', 'Pressings found', '找到的版本', 'Versions found') : M('这种胶色的各个版本', 'Pressings in this color', '这一种的各个版本', 'Versions of this kind')}>{same.filter((p, i) => full || i < MORE || p.id === picked?.id).map(p => <li key={p.id}><button aria-pressed={picked?.id === p.id} onClick={() => choose(p.id)} {...peek(p.id)}><b>{p.year || '—'}</b><span>{landText(p.country)}</span><span>{makerText(p)} <em>{p.catno}</em></span><i>{[ask.trim() && (CD ? cdLabel(p) : p.look.style !== 'black' && hueText(p)), ...notesOf(p).slice(0, 3)].filter(Boolean).join(L('，', ', '))}</i></button></li>)}</ul>}
         {same.length > MORE && !full && <button className="text rest" onClick={() => setFull(true)}>{L(`全部 ${same.length} 个`, `Show all ${same.length}`)}</button>}
         {!busy && src === 'discogs' && <div className="fine"><Token onChange={() => setAgain(n => n + 1)} /></div>}</div>}
       </section></div>{!busy && <Others a={a} label={a.pressings[0]?.label.split(', ')[0] ?? ''} />}</main>;

@@ -45,8 +45,10 @@ export async function load(work, cache) {
   for (const dir of (cache ?? '').split(',').filter(Boolean)) { if (existsSync(`${dir}/rows.ndjson`)) for await (const l of lines(`${dir}/rows.ndjson`)) if (l) { const r = JSON.parse(l); if (r[4] > (have.get(r[0]) ?? 0)) have.set(r[0], r[4]); }
   if (existsSync(`${dir}/links.ndjson`)) for await (const l of lines(`${dir}/links.ndjson`)) if (l) for (const [id, g] of JSON.parse(l)[1]) mb.set(id, Buffer.from(g.replace(/-/g, ''), 'hex').toString('base64url')); }
   console.log(`收藏人数 ${have.size} 张，MusicBrainz 编号 ${mb.size} 张`);
+  // 专辑自己的年份和流派（tools/dump/masters.go）；没有的才用各个版本合起来的。“华语”“日本”那两位宁多勿漏，合起来的照留
+  const own = new Map(); if (existsSync(`${work}/masters.tsv`)) for await (const l of lines(`${work}/masters.tsv`)) { const [id, y, b] = l.split('\t'); own.set(+id, +y * 131072 + +b); } const REGION = 3 << 15, of = (k, y, b) => { const v = own.get(k) ?? 0, year = Math.floor(v / 131072), bits = v % 131072; return [year && y ? Math.min(year, y) : year || y, bits & 0x7fff ? bits | b & REGION : b]; };
   // 没有收藏人数的，按有几个版本排
-  const list = []; for await (const l of lines(`${work}/list.tsv`)) { const [id, title, who, y, bits, kind, n, ids] = l.split('\t'), k = id[0] === 'r' ? -id.slice(1) : +id; list.push([k < 0 ? id : k, title, bare(who), +y, +bits, mb.get(k) ?? '', kind, have.get(k) ?? +n, ids]); }
+  const list = []; for await (const l of lines(`${work}/list.tsv`)) { const [id, title, who, y, bits, kind, n, ids] = l.split('\t'), k = id[0] === 'r' ? -id.slice(1) : +id; list.push([k < 0 ? id : k, title, bare(who), ...of(k, +y, +bits), mb.get(k) ?? '', kind, have.get(k) ?? +n, ids]); }
   list.have = have; return list;
 }
 /** 艺人名册很大，只留名单里用得上的 */

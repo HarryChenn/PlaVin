@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cdFromDump, discsOf, sec, specOf } from '../src/cd/parse';
+import { cdNotes } from '../src/cd/words';
+import { setLang } from '../src/i18n';
 const at = (...l: string[]) => l.map(x => { const [a, t = 'x', d = '3:00'] = x.split('|'); return [a, t, d, '']; }), counts = (l: string[][], n = 1) => discsOf(l, n).filter((_, i) => i % 2 === 0).map(s => s.tracks.length);
 describe('CD 的规格', () => {
   it('盒子', () => {
@@ -8,6 +10,12 @@ describe('CD 的规格', () => {
     expect(specOf('1|Mini-LP Sleeve, SHM-CD|Album,Reissue').cd).toMatchObject({ case: 'mini', tech: ['SHM-CD'] }); expect(specOf('1||Mini,Single').cd).toMatchObject({ case: 'snap', small: true });
     expect(specOf('1||Maxi-Single').cd.case).toBe('slim'); expect(specOf('3||Compilation').cd.case).toBe('fat'); expect(specOf('6||Compilation;+1|Box Set||').cd.case).toBe('box');
     expect(specOf('1||Album', 'standard jewel case,clear tray,16-page booklet')).toMatchObject({ cd: { case: 'jewel', tray: 'clear', pages: 16 }, assumed: [] });
+  });
+  it('长条外盒里头是塑料盒；只写了一个字的也认', () => { expect(specOf('1|Longbox|Album')).toMatchObject({ cd: { case: 'jewel' }, assumed: [] }); expect(specOf('3|Long Box|').cd.case).toBe('fat'); expect(specOf('1|Cardboard|Album').cd.case).toBe('card'); expect(specOf('1|Digi|').cd.case).toBe('digipak'); expect(specOf('1|Cardboard Slipcase|Album').assumed).toEqual(['包装']); });
+  it('格子上写过的不重复，别的说中文', () => {
+    const say = (f: string, year = '1999') => cdNotes(cdFromDump(['1', year, 'Germany', 'X', 'Y', f, '0', ''])); setLang('zh');
+    expect(say('1|Digipak|Album,Reissue')).toEqual(['再版']); expect(say('1|Paper Sleeve, SHM-CD|Album,Limited Edition')).toEqual(['限量版']); expect(say('$1||Hybrid,Multichannel')).toEqual(['多声道']); expect(say('1|Longbox|Album')).toEqual(['长条外盒']); expect(say('1|PDO, Germany|Album')).toEqual(['PDO 压制', '德国']); expect(say('1|PMDC Pressing|Copy Protected')).toEqual(['防拷', 'PMDC 压制']);
+    expect(say('1|Target|Album', '1985')).toEqual(['靶心盘面']); expect(say('1|Picture Disc|')).not.toEqual([]); expect(say('1|CBS/Sony Records, Inc.|Album')).toEqual(['CBS/Sony Records Inc.']); setLang('en'); expect(say('1|Digipak|Album,Reissue')).toEqual(['Reissue']); setLang('zh');
   });
   it('SACD、附带的碟', () => { expect(specOf('$1||Hybrid,Album').cd.kind).toBe('hybrid'); expect(specOf('$1||Album').cd.kind).toBe('sacd'); expect(specOf('1||Album;+1|DVD||NTSC').cd.extra).toEqual(['DVD']); expect(specOf('1|2CD|Album').discs).toBe(2); });
 });
