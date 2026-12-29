@@ -11,16 +11,16 @@ import { arrange, inLink, item, missing, openShelf, type Order, packShelf, readS
 import { lookText } from '../catalog/terms';
 import type { Album } from '../catalog/types';
 import { getLang, L } from '../i18n';
-import { albumOf, errText, IconBtn, Sleeve, useMore } from './bits';
+import { albumOf, errText, IconBtn, Sleeve, Strip, useMore } from './bits';
 import { Nav } from './Nav';
 import { useTitle } from './media';
 // 只替前几张找备用封面，Apple 那边一分钟只让问二十来次
 /** 点开先到专辑页，停在收藏的那个版本上。收藏的是哪一版要看得出来：彩胶露一点边，写上颜色 */
 const tint = (x: ShelfItem) => { const l = x.pressing?.look; return l && l.style !== 'black' && x.src !== 'archive' ? lookText(l.text, true) : ''; };
 const linkTo = (x: ShelfItem) => `#/album/${x.src}/${encodeURIComponent(x.id)}/${encodeURIComponent(x.pid)}`;
-function Row({ list, start, keep }: { list: ShelfItem[]; /** 退回来时先画到上次那么多 */ start?: number; keep?: (n: number) => void }) {
+function Row({ list, reel, start, keep }: { list: ShelfItem[]; /** 只占一条，横着翻 */ reel?: boolean; /** 退回来时先画到上次那么多 */ start?: number; keep?: (n: number) => void }) {
   const [n, end] = useMore(list.length, 48, start); useEffect(() => keep?.(n), [n]); const /** 同一张专辑收了几版的，写上是哪一版 */ many = useMemo(() => { const c = new Map<string, number>(); for (const x of list) c.set(x.id, (c.get(x.id) ?? 0) + 1); return c; }, [list]), which = (x: ShelfItem) => many.get(x.id)! > 1 && x.pressing ? [countryName(x.pressing.country), x.pressing.year.slice(0, 4)].filter(Boolean).join(' ') : '';
-  return <><ul className="crate">{list.slice(0, n).map((x, i) => { const a = albumOf(x); return <li key={x.src + x.id + x.pid}><a href={linkTo(x)}><Sleeve a={a} p={x.pressing} out={tint(x) ? 0.28 : 0} seek={i < 8 || 'slow'} /><strong>{titleOf(x)}</strong><span>{[artistOf(x.artist), which(x), tint(x)].filter(Boolean).join(' · ')}</span></a></li>; })}</ul><div ref={end} /></>;
+  const cells = list.slice(0, n).map((x, i) => { const a = albumOf(x); return <li key={x.src + x.id + x.pid}><a href={linkTo(x)}><Sleeve a={a} p={x.pressing} out={tint(x) ? 0.28 : 0} seek={i < 8 || 'slow'} /><strong>{titleOf(x)}</strong><span>{[artistOf(x.artist), which(x), tint(x)].filter(Boolean).join(' · ')}</span></a></li>; }); return reel ? <Strip n={list.length} name="crate">{cells}</Strip> : <><ul className="crate">{cells}</ul><div ref={end} /></>;
 }
 /** 收藏的链接：手机上叫出系统的分享，电脑上复制。链接要先备好，点下去那一刻才来得及复制 */
 function Send({ list }: { list: ShelfItem[] }) {
@@ -51,7 +51,7 @@ export function Shelf() {
   useEffect(() => { if (m?.added) setSaved(readShelf('saved')); }, [m?.added]);
   useState(() => { if (memo.of !== mark(saved)) Object.assign(memo, { q: '', n: 48, y: 0 }); }); const [q, setQ] = useState(memo.q), [by, setBy] = useState(memo.by), start = useRef(memo.n), big = saved.length > 24;
   useLayoutEffect(() => { if (memo.y) scrollTo(0, memo.y); const f = () => { memo.y = scrollY; }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f); }, []); useEffect(() => { Object.assign(memo, { of: mark(saved), q, by }); }, [saved, q, by]);
-  const list = useMemo(() => arrange(sift(saved, q), by, artistOf, getLang()), [saved, q, by]), fresh = () => { start.current = 48; }, last = useRef(''), lucky = () => { const l = list.filter(x => x.pid !== last.current), x = l[Math.floor(Math.random() * l.length)] ?? list[0]; if (x) { last.current = x.pid; location.hash = linkTo(x); } }, played = recent.length > 0 && !q.trim() && <section className={big ? 'strip' : undefined}><h2 className="sub">{L('最近播放', 'Recently played')}</h2><Row list={recent} /></section>;
+  const list = useMemo(() => arrange(sift(saved, q), by, artistOf, getLang()), [saved, q, by]), fresh = () => { start.current = 48; }, last = useRef(''), lucky = () => { const l = list.filter(x => x.pid !== last.current), x = l[Math.floor(Math.random() * l.length)] ?? list[0]; if (x) { last.current = x.pid; location.hash = linkTo(x); } }, played = recent.length > 0 && !q.trim() && <section className={big ? 'strip' : undefined}><h2 className="sub">{L('最近播放', 'Recently played')}</h2><Row list={recent} reel={big} /></section>;
   return <main onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }} onDrop={e => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); setOpen(true); void moveIn(f); } }}><Nav on="shelf" /><div className="topline"><h1 className="title">{L('收藏', 'Collection')}</h1>{saved.length > 0 && <Send list={saved} />}<IconBtn label={bring} aria-expanded={open || !!m} onClick={() => setOpen(x => !x)}><Import /></IconBtn></div>
     <Bring open={open} close={() => setOpen(false)} />
     {big && played}

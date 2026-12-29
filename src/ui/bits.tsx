@@ -1,5 +1,6 @@
 import { titleOf } from '../catalog/named';
 import type React from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Album, Packaging, Pressing, VinylStyle } from '../catalog/types';
 import type { ShelfItem } from '../catalog/shelf';
@@ -67,6 +68,14 @@ const PLAIN: Record<string, [string, string]> = { white: ['白色', 'white'], bl
 const PACK: Record<Packaging, [string, string]> = { single: ['单封套', 'Single sleeve'], gatefold: ['折门封套', 'Gatefold'], paper: ['开窗纸套', 'Paper sleeve'], box: ['盒装', 'Box set'] };
 export const styleName = (s: VinylStyle) => L(...STYLE[s]), /** 装在厂牌纸袋里的写纸套；只是照年代和国家猜的不写 */ packOf = (a: Album, p: Pressing) => { const b = bagged(a, p, false), c = b && bareOf(bagOf(p), p.size); if (b === 'likely') return ''; if (!c) return L(...PACK[b ? 'paper' : p.packaging]); const cut = bagSize(p).r > 0, [zh, en] = PLAIN[c] ?? PLAIN.white; return L(cut ? `${zh}开窗纸套` : `素面${zh.replace('色', '')}封套`, `Plain ${en} ${cut ? 'die-cut ' : ''}sleeve`); };
 export { rpmText } from '../scene/turntables';
+/** 一排横着翻的封面：停下来总是整张，后面还有就在边上给个箭头，点一下翻一屏 */
+export function Strip({ n, name, children }: { n: number; name?: string; children: React.ReactNode }) {
+  const list = useRef<HTMLUListElement>(null), [more, setMore] = useState([false, false]);
+  const look = () => { const e = list.current; if (!e) return; const l = e.scrollLeft > 4, r = e.scrollLeft < e.scrollWidth - e.clientWidth - 4; setMore(m => m[0] === l && m[1] === r ? m : [l, r]); };
+  useEffect(() => { look(); const o = new ResizeObserver(look); o.observe(list.current!); return () => o.disconnect(); }, [n]);
+  const turn = (d: number) => { const e = list.current!; e.scrollBy({ left: d * (e.clientWidth - 16), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  return <div className="reel"><ul ref={list} className={name} onScroll={look}>{children}</ul>{more[0] && <button className="turn prev" aria-label={L('往前翻', 'Previous')} onClick={() => turn(-1)}><i><ChevronLeft /></i></button>}{more[1] && <button className="turn next" aria-label={L('往后翻', 'Next')} onClick={() => turn(1)}><i><ChevronRight /></i></button>}</div>;
+}
 /** 长列表看到哪里画到哪里：先画 step 个，底下那条线快露出来时再多画一截 */
 export function useMore(total: number, step = 48, start = step): [n: number, end: React.RefObject<HTMLDivElement | null>] {
   const [n, setN] = useState(start), end = useRef<HTMLDivElement>(null);

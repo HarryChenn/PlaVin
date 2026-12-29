@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { artistOf, otherSong, songOf, titleOf } from '../catalog/named';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Armchair, ChevronLeft, ChevronRight, ExternalLink, Heart, Images, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Music, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Unlink, Volume2, X } from 'lucide-react';
+import { Armchair, ChevronLeft, ExternalLink, Heart, Images, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Music, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Unlink, Volume2, X } from 'lucide-react';
 import { getAlbum, getPressing, leadOf, queueCover, type Source } from '../catalog';
 import { fold } from '../catalog/all';
 import { type Found, searchAll, ready, sift } from '../catalog/seek';
@@ -30,7 +30,7 @@ import { caa } from '../catalog/all';
 import { nobody, tongues } from '../catalog/words';
 import { L, tr, useLang } from '../i18n';
 import { useMedia } from './media';
-import { albumOf, Cover, errText, IconBtn, Moving, place, rpmText, useMore, useOnline, useKeyboard } from './bits';
+import { albumOf, Cover, errText, IconBtn, Moving, place, rpmText, Strip, useKeyboard, useMore, useOnline } from './bits';
 import { saidOf } from './Finder';
 import { ScanBtn } from './Scan';
 import { leave, settle } from './trail';
@@ -233,14 +233,6 @@ async function seekCover(x: ShelfItem): Promise<string | undefined> {
 }
 
 /** 柜子里的唱片：收藏的、最近放过的，再加上精选；打字就在全部唱片里找，点哪张就换哪张 */
-/** 一排横着翻的封面：停下来总是整张，后面还有就在边上给个箭头，点一下翻一屏 */
-function Strip({ n, children }: { n: number; children: React.ReactNode }) {
-  const list = useRef<HTMLUListElement>(null), [more, setMore] = useState([false, false]);
-  const look = () => { const e = list.current; if (!e) return; const l = e.scrollLeft > 4, r = e.scrollLeft < e.scrollWidth - e.clientWidth - 4; setMore(m => m[0] === l && m[1] === r ? m : [l, r]); };
-  useEffect(() => { look(); const o = new ResizeObserver(look); o.observe(list.current!); return () => o.disconnect(); }, [n]);
-  const turn = (d: number) => { const e = list.current!; e.scrollBy({ left: d * (e.clientWidth - 16), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
-  return <div className="row"><ul ref={list} onScroll={look}>{children}</ul>{more[0] && <button className="turn prev" aria-label={L('往前翻', 'Previous')} onClick={() => turn(-1)}><i><ChevronLeft /></i></button>}{more[1] && <button className="turn next" aria-label={L('往后翻', 'Next')} onClick={() => turn(1)}><i><ChevronRight /></i></button>}</div>;
-}
 function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱机上这张 */ a?: Album; label?: string; go: () => void; /** 在打字、在看搜索结果：手机上面板要占满，不被键盘挡住 */ seeking: (on: boolean) => void }) {
   const [pk, setPk] = useState<Album[]>([]), [q, setQ] = useState(''), [got, setGot] = useState<Found>(), [busy, setBusy] = useState(''), [bad, setBad] = useState(''), [like, setLike] = useState<Row[]>([]), [focus, setFocus] = useState(false), field = useRef<HTMLInputElement>(null), alive = useRef(true), text = plainAsk(q), typing = focus || !!q;
   useEffect(() => { let on = true; void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); alive.current = true; const t = setTimeout(ready, 200); return () => { on = alive.current = false; clearTimeout(t); }; }, []);
