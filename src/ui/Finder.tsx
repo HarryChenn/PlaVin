@@ -1,3 +1,4 @@
+import { R } from '../medium';
 import { ArrowLeft, ArrowRight, Disc3, History, LayoutGrid, Music2, Search, X } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rankOf } from '../catalog/all';
@@ -70,8 +71,8 @@ export function Finder({ close, home }: { close: () => void; /** 是从首页点
           {genre !== undefined && <li><a href={toHash({ tab: genre, q: '', dec: era, kind: '' })} onClick={() => leave(0)}><span className="face"><LayoutGrid /></span><span><strong>{kindName(genre)}</strong><small>{[L('分类', 'Category'), era && eraName(era)].filter(Boolean).join(' · ')}</small></span></a></li>}
           {genre === undefined && at?.style && <li><a href={listAt('style', at.style, era)} onClick={() => leave()}><span className="face"><Music2 /></span><span><strong>{styleName(at.style)}</strong><small>{L('风格', 'Style')}</small></span></a></li>}
           {houseFirst(text, at?.label, stars, rankOf) ? [house, who] : [who, house]}
-          {list.slice(0, songs.length ? 5 : 7).map(a => <li key={a.source + a.id}><a href={`#/album/${a.source}/${encodeURIComponent(a.id)}${no.has(a.id) ? `/${encodeURIComponent(no.get(a.id)!.p.id)}` : ''}`} onClick={() => leave()}><Cover a={a} size={160} seek="slow" /><span><strong>{titleOf(a)}</strong><small>{[artistOf(a.artist), no.get(a.id)?.no ?? a.year].filter(Boolean).join(' · ')}</small></span></a></li>)}
-          {songs.map(x => <li key={'s' + x.a.id + x.title}><a href={`#/album/discogs/${x.a.id}`} onClick={() => { leave(); place.song = x.title; }}><Cover a={x.a} size={160} seek="slow" /><span><strong>{songOf(x.title)}</strong><small>{[L('歌曲', 'Song'), artistOf(x.artist), titleOf(x.a)].join(' · ')}</small></span></a></li>)}
+          {list.slice(0, songs.length ? 5 : 7).map(a => <li key={a.source + a.id}><a href={`${R}/album/${a.source}/${encodeURIComponent(a.id)}${no.has(a.id) ? `/${encodeURIComponent(no.get(a.id)!.p.id)}` : ''}`} onClick={() => leave()}><Cover a={a} size={160} seek="slow" /><span><strong>{titleOf(a)}</strong><small>{[artistOf(a.artist), no.get(a.id)?.no ?? a.year].filter(Boolean).join(' · ')}</small></span></a></li>)}
+          {songs.map(x => <li key={'s' + x.a.id + x.title}><a href={`${R}/album/discogs/${x.a.id}`} onClick={() => { leave(); place.song = x.title; }}><Cover a={x.a} size={160} seek="slow" /><span><strong>{songOf(x.title)}</strong><small>{[L('歌曲', 'Song'), artistOf(x.artist), titleOf(x.a)].join(' · ')}</small></span></a></li>)}
           {!none && <li className="more"><a href={toHash({ tab: 'all', q, dec: '', kind: '' })} onClick={() => leave(0)}><span className="face"><ArrowRight /></span><strong>{L('全部结果', 'All results')}</strong></a></li>}
         </ul></div>}
     </div></dialog>;

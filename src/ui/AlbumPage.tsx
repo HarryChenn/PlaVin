@@ -1,3 +1,4 @@
+import { R } from '../medium';
 import { artistOf, creditOf, otherSong, otherTitle, songOf, titleOf } from '../catalog/named';
 import type React from 'react';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -30,16 +31,16 @@ import { consent } from '../audio/tube';
 import { discOf } from '../catalog/discogs';
 
 /** 署名里的每个名字都能点，去看这个人的其他唱片；合辑和佚名没有这样的一页 */
-const Credit = ({ a }: { a: Album }) => <>{creditOf(a.artist).map((x, i) => <Fragment key={i}>{x.raw ? <a href={`#/by/${encodeURIComponent(x.raw)}`}>{x.name}</a> : x.name}{x.also && <em className="also">{x.also}</em>}</Fragment>)}</>;
+const Credit = ({ a }: { a: Album }) => <>{creditOf(a.artist).map((x, i) => <Fragment key={i}>{x.raw ? <a href={`${R}/by/${encodeURIComponent(x.raw)}`}>{x.name}</a> : x.name}{x.also && <em className="also">{x.also}</em>}</Fragment>)}</>;
 /** 流派后面跟着风格，能点，去看同一种风格的唱片；最多三种 */
 function Moods({ a }: { a: Album }) {
   const [l, set] = useState<string[]>([]); useEffect(() => { let on = true; if (a.source === 'discogs' || a.source === 'picks') stylesOf(a.id).then(x => { if (on) set(x.slice(0, 3)); }, () => {}); return () => { on = false; }; }, [a.source, a.id]);
-  return <>{l.filter(s => styleName(s) !== tr(a.genre)).map(s => <a key={s} href={`#/style/${encodeURIComponent(s)}`}>{styleName(s)}</a>)}</>;
+  return <>{l.filter(s => styleName(s) !== tr(a.genre)).map(s => <a key={s} href={`${R}/style/${encodeURIComponent(s)}`}>{styleName(s)}</a>)}</>;
 }
 /** 厂牌的名字能点，去看这一家出的其他唱片；只出过几张的小厂牌没有这样的一页 */
 function Maker({ name }: { name: string }) {
   const [has, set] = useState(''); useEffect(() => { let on = true; findLabel(name, false).then(l => { if (on) set(l?.name ?? ''); }, () => {}); return () => { on = false; }; }, [name]);
-  return has ? <a href={`#/label/${encodeURIComponent(has)}`}>{name}</a> : <>{name}</>;
+  return has ? <a href={`${R}/label/${encodeURIComponent(has)}`}>{name}</a> : <>{name}</>;
 }
 /** 看上去一样的压片放在一起：胶色、尺寸、外形、盘面图案都相同 */
 /** 套装里比封套小的那几张是几寸 */
@@ -93,7 +94,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
   useEffect(() => { let on = true; setBusy(true); setErr(''); getAlbum(src, id, true).then(x => { if (on) { setA(x); setBusy(false); } }, e => { if (on) { setErr(errText(e)); setBusy(false); } }); return () => { on = false; }; }, [src, id, again]);
   useOnline(!!err || !!bad, () => setAgain(n => n + 1));
   const maker = useRef(place.label); useEffect(() => { place.label = ''; }, []);
-  const choose = (p: string) => { setSel(p); settle(`#/album/${src}/${encodeURIComponent(id)}/${encodeURIComponent(p)}`); };
+  const choose = (p: string) => { setSel(p); settle(`${R}/album/${src}/${encodeURIComponent(id)}/${encodeURIComponent(p)}`); };
   useEffect(() => { const l = fold(maker.current); if (busy || !a || !l) return; maker.current = ''; const p = !sel && byYear(a.pressings).find(p => fold(p.label).includes(l)); if (p) choose(p.id); }, [a, busy]);
   const pool = useMemo(() => byYear(a?.pressings ?? []).filter(p => !land || p.country === land), [a, land, tick]), rows = useMemo(() => ask.trim() ? pickOut(pool, ask, p => wordsIn({ tags: tagsOf(p), year: p.year, lands: [p.country, countryName(p.country)], code: p.barcode, rest: [p.catno, p.label, hueText(p), p.look.text, p.notes, ...detail(p)] })) : pool, [pool, ask, getLang()]);
   // 打字只筛下面的列表，上面选中的那一版不跟着换，点了才换
@@ -119,13 +120,13 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
     // 名字一样、样子不一样的，把差在哪儿说出来：备注里才写半透明的、带蚀刻的、多碟各不相同的；还分不开就连商品名一起写
     differ = (p: Pressing) => { const n = nameOf(p), h = p.holo && HOLO[p.holo.kind]; return !twice(named, n) ? n : (p.look.style === 'translucent' && !/透明|trans|clear/i.test(n) ? L('半透明', 'Translucent ') : '') + n + (h ? L(` + ${h[0]}`, ` + ${h[1].toLowerCase()}`) : '') + (p.looks ? ` × ${p.looks.length}` : ''); },
     told = [...groups.values()].map(l => differ(l[0])), called = (l: Pressing[], p: Pressing) => twice(told, differ(l[0])) ? nameOf(l.find(x => /\[/.test(x.look.text)) ?? p, false) : differ(l[0]) === nameOf(l[0]) ? nameOf(p) : differ(p);
-  const cur = a.pressings.find(p => p.id === hover) ?? picked, kept = !!picked && isSaved(a, picked), href = picked && `#/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(picked.id)}`, play = L('放上唱机', 'Play on the turntable'), same = ask.trim() ? rows : picked && groups.get(alike(picked)) || [], /** 颜色太多时先摆几行，剩下的收在最后一格里 */ room = innerWidth > 820 ? 20 : 12, tiles = [...groups].filter(([, l], i) => wide || groups.size < room + 2 || i < room - 1 || l.some(p => p.id === picked?.id)), /** 这一版自己的名字和专辑名不一样的，写出来 */ mine = cur?.title ? titleOf({ ...a, title: cur.title }) : '', own = mine && fold(mine) !== fold(titleOf(a)) && fold(mine) !== fold(otherTitle(a) ?? '') ? mine : '', discs = cur ? Number(/^(\d+) ?×/.exec(cur.notes ?? '')?.[1] ?? 1) : 1, more = cur ? detail(cur).join('，') : '';
+  const cur = a.pressings.find(p => p.id === hover) ?? picked, kept = !!picked && isSaved(a, picked), href = picked && `${R}/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(picked.id)}`, play = L('放上唱机', 'Play on the turntable'), same = ask.trim() ? rows : picked && groups.get(alike(picked)) || [], /** 颜色太多时先摆几行，剩下的收在最后一格里 */ room = innerWidth > 820 ? 20 : 12, tiles = [...groups].filter(([, l], i) => wide || groups.size < room + 2 || i < room - 1 || l.some(p => p.id === picked?.id)), /** 这一版自己的名字和专辑名不一样的，写出来 */ mine = cur?.title ? titleOf({ ...a, title: cur.title }) : '', own = mine && fold(mine) !== fold(titleOf(a)) && fold(mine) !== fold(otherTitle(a) ?? '') ? mine : '', discs = cur ? Number(/^(\d+) ?×/.exec(cur.notes ?? '')?.[1] ?? 1) : 1, more = cur ? detail(cur).join('，') : '';
   const peek = (id: string) => ({ onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') setHover(id); }, onPointerLeave: () => setHover('') });
   return <main><Nav />
     <div className="album"><section className="stand">{href ? <a href={href} tabIndex={-1} aria-hidden="true"><Sleeve seek a={a} p={cur} out={1} size={800} /></a> : <Sleeve seek a={a} size={800} />}
         {picked?.shots && <Photos key={picked.id} l={picked.shots} link={`https://www.discogs.com/release/${picked.id}`} />}
         {picked && (picked.sides.length ? <Songs p={picked} find={vids} spot={spot} href={href} /> : songs.current && !bad ? <Songs old p={songs.current} find={vids} /> : <p className={bad ? 'note bad' : 'note'} role={bad ? 'alert' : undefined}>{bad || L('正在读取曲目…', 'Loading tracks…')}{bad && <button className="text" onClick={() => setAgain(n => n + 1)}>{L('再试一次', 'Try again')}</button>}</p>)}</section>
-      <section className="about"><div className="head-info"><h1 className="title">{titleOf(a)}</h1>{otherTitle(a) && <p className="also">{otherTitle(a)}</p>}<p className="by"><Credit a={a} /></p><p className="meta">{[calledOf(a) && L(`又叫 ${calledOf(a)}`, `aka ${calledOf(a)}`), a.year, tr(a.genre)].filter(Boolean).join(' · ')}<Moods a={a} />{a.link && <a href={a.link} target="_blank" rel="noreferrer">{a.source === 'archive' ? 'Internet Archive' : a.source === 'musicbrainz' ? 'MusicBrainz' : 'Discogs'}<ExternalLink /></a>}{a.source === 'picks' && <a href={`#/album/discogs/${id}`}>{L('全部版本', 'All pressings')}</a>}</p>
+      <section className="about"><div className="head-info"><h1 className="title">{titleOf(a)}</h1>{otherTitle(a) && <p className="also">{otherTitle(a)}</p>}<p className="by"><Credit a={a} /></p><p className="meta">{[calledOf(a) && L(`又叫 ${calledOf(a)}`, `aka ${calledOf(a)}`), a.year, tr(a.genre)].filter(Boolean).join(' · ')}<Moods a={a} />{a.link && <a href={a.link} target="_blank" rel="noreferrer">{a.source === 'archive' ? 'Internet Archive' : a.source === 'musicbrainz' ? 'MusicBrainz' : 'Discogs'}<ExternalLink /></a>}{a.source === 'picks' && <a href={`${R}/album/discogs/${id}`}>{L('全部版本', 'All pressings')}</a>}</p>
         {picked && <div className="pick"><a className="go" href={href} aria-label={play} title={play} onClick={() => prime()}><Play /></a><IconBtn label={kept ? L('取消收藏', 'Remove from collection') : L('收藏', 'Save')} on={kept} onClick={() => { toggleSaved(a, picked); setTick(n => n + 1); }}><Heart /></IconBtn><Follow href={href!} p={picked} a={a} /></div>}
         {cur && <div className="spec" ref={spec}><h2>{hueText(cur)}</h2>
           {own && <p className="own">{own}</p>}

@@ -1,3 +1,4 @@
+import { R } from '../medium';
 import { OLD_KINDS } from '../catalog/old';
 import { split } from '../catalog/words';
 import { GENRES } from '../catalog/all';
@@ -16,7 +17,7 @@ const SHORT: Partial<Record<number, [string, string]>> = { 15: ['华语', 'Chine
 export const kindName = (t: number) => SHORT[t] ? L(...SHORT[t]) : tr(GENRES[t]);
 export const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
 /** 厂牌页、风格页的地址；dec：直接看哪个年代 */
-export const listAt = (kind: 'label' | 'style', name: string, dec = '') => `#/${kind}/${seg(name)}${dec ? `/${dec}` : ''}`;
+export const listAt = (kind: 'label' | 'style', name: string, dec = '') => `${R}/${kind}/${seg(name)}${dec ? `/${dec}` : ''}`;
 export const isDecade = (x?: string) => DECADES.some(d => `${d}` === x);
 /** 年代的叫法 */
 export const eraName = (dec: string | number) => `${dec}` === '1950' ? L('1950 年代及更早', '1950s and earlier') : L(`${dec} 年代`, `${dec}s`);
@@ -28,8 +29,8 @@ export const inDecade = (a: { year: string }, dec: string) => !!a.year && +a.yea
 export const byYear = (way: string) => (a: { year: string }, b: { year: string }) => !a.year || !b.year ? +!a.year - +!b.year : way === 'new' ? +b.year - +a.year : +a.year - +b.year;
 export function toHash({ tab, q, dec, kind }: Where): string {
   const t = q.trim(), aged = tab === 'old' ? AGED[OLD_KINDS.indexOf(kind)] ?? '' : dec, end = aged ? `/${aged}` : '';
-  if (t) return `#/find/${seg(t)}${end}`;
-  return tab === 'all' && !dec ? '#/' : `#/in/${typeof tab === 'number' ? SLUG[tab] : tab}${end}`;
+  if (t) return `${R}/find/${seg(t)}${end}`;
+  return tab === 'all' && !dec ? `${R}/` : `${R}/in/${typeof tab === 'number' ? SLUG[tab] : tab}${end}`;
 }
 /** 地址按 / 切开、解过码的各段 → 要看什么；认不出的当首页 */
 export function fromHash([kind, x = '', y = '']: string[]): Where {

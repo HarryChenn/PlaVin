@@ -1,3 +1,4 @@
+import { R } from '../medium';
 import { artistOf, titleOf } from '../catalog/named';
 import { Check, Heart, HeartPlus, Import, Search, Share, Shuffle, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ import { useTitle } from './media';
 // 只替前几张找备用封面，Apple 那边一分钟只让问二十来次
 /** 点开先到专辑页，停在收藏的那个版本上。收藏的是哪一版要看得出来：彩胶露一点边，写上颜色 */
 const tint = (x: ShelfItem) => { const l = x.pressing?.look; return l && l.style !== 'black' && x.src !== 'archive' ? lookText(l.text, true) : ''; };
-const linkTo = (x: ShelfItem) => `#/album/${x.src}/${encodeURIComponent(x.id)}/${encodeURIComponent(x.pid)}`;
+const linkTo = (x: ShelfItem) => `${R}/album/${x.src}/${encodeURIComponent(x.id)}/${encodeURIComponent(x.pid)}`;
 function Row({ list, reel, start, keep }: { list: ShelfItem[]; /** 只占一条，横着翻 */ reel?: boolean; /** 退回来时先画到上次那么多 */ start?: number; keep?: (n: number) => void }) {
   const [n, end] = useMore(list.length, 48, start); useEffect(() => keep?.(n), [n]); const /** 同一张专辑收了几版的，写上是哪一版 */ many = useMemo(() => { const c = new Map<string, number>(); for (const x of list) c.set(x.id, (c.get(x.id) ?? 0) + 1); return c; }, [list]), which = (x: ShelfItem) => many.get(x.id)! > 1 && x.pressing ? [countryName(x.pressing.country), x.pressing.year.slice(0, 4)].filter(Boolean).join(' ') : '';
   const cells = list.slice(0, n).map((x, i) => { const a = albumOf(x); return <li key={x.src + x.id + x.pid}><a href={linkTo(x)}><Sleeve a={a} p={x.pressing} out={tint(x) ? 0.28 : 0} seek={i < 8 || 'slow'} /><strong>{titleOf(x)}</strong><span>{[artistOf(x.artist), which(x), tint(x)].filter(Boolean).join(' · ')}</span></a></li>; }); return reel ? <Strip n={list.length} name="crate">{cells}</Strip> : <><ul className="crate">{cells}</ul><div ref={end} /></>;
@@ -66,6 +67,6 @@ export function Shared({ data }: { data: string }) {
   const label = L('全部加入我的收藏', 'Add all to my collection'), n = list?.length ?? 0;
   if (!list) return <main><Nav on="shelf" /></main>;
   return <main><Nav on="shelf" /><div className="topline"><h1 className="title">{L('分享的收藏', 'Shared collection')}</h1></div>
-    {n ? <><div className="pick">{fresh.length > 0 && <button className="go" aria-label={label} title={label} onClick={() => { takeAll(list); location.hash = '#/shelf'; }}><HeartPlus /></button>}<span className="said">{fresh.length ? L(`${n} 张唱片`, `${n} record${n > 1 ? 's' : ''}`) + (fresh.length < n ? L(`，其中 ${n - fresh.length} 张你已经有了`, `, ${n - fresh.length} already in yours`) : '') : L(`${n} 张唱片，都在你的收藏里了`, `${n} record${n > 1 ? 's' : ''}, all in your collection already`)}</span></div><Row list={list} /></>
+    {n ? <><div className="pick">{fresh.length > 0 && <button className="go" aria-label={label} title={label} onClick={() => { takeAll(list); location.hash = `${R}/shelf`; }}><HeartPlus /></button>}<span className="said">{fresh.length ? L(`${n} 张唱片`, `${n} record${n > 1 ? 's' : ''}`) + (fresh.length < n ? L(`，其中 ${n - fresh.length} 张你已经有了`, `, ${n - fresh.length} already in yours`) : '') : L(`${n} 张唱片，都在你的收藏里了`, `${n} record${n > 1 ? 's' : ''}, all in your collection already`)}</span></div><Row list={list} /></>
       : <p className="note">{L('这个链接不完整，打不开。请对方重新发一次。', 'This link is incomplete. Ask for it to be sent again.')}</p>}</main>;
 }
