@@ -22,6 +22,8 @@ export function opens(u: string): Promise<boolean> { let p = shown.get(u); if (!
 /** 几张里先到的那张；都打不开就是没有 */
 export const first = (l: Promise<Pic>[]) => new Promise<Pic>(ok => { let n = l.length; if (!n) ok(undefined); for (const p of l) void p.then(i => { if (i || !--n) ok(i); }, () => { if (!--n) ok(undefined); }); });
 const LATE = Symbol(), late = (ms: number) => new Promise<typeof LATE>(ok => setTimeout(() => ok(LATE), ms));
+/** Cover Art Archive 的图有大一号的，封底的小字看得清；没有大的再用原来那张 */
+export const large = (u: string) => u.replace(/^(https:\/\/coverartarchive\.org\/.*-)500$/, '$11200');
 /** 唱机上用的那张封面：这一版自己的，没有就用专辑的 */
 export const frontOf = (a: Album, p: Pressing) => p.coverUrl ?? (a.plain || p.bare ? undefined : a.coverUrl?.replace('600x600bb', '1200x1200bb'));
 /** 先等第一选择；过了时限或打不开，再叫备用的一起等 more 毫秒。now 是手上能用的，soon 是还在路上的 */

@@ -1,4 +1,5 @@
-import { pickOf, spreads } from '../catalog/faces';
+import { knownBack } from '../catalog/back';
+import { facesOf, pickOf, spreads } from '../catalog/faces';
 import { flushSync } from 'react-dom';
 import { artistOf, otherSong, songOf, titleOf } from '../catalog/named';
 import type React from 'react';
@@ -52,7 +53,7 @@ export const warm = () => peek(savedRoom());
 
 export default function Player({ src, id, pid }: { src: Source; id: string; pid: string }) {
   useLang();
-  const host = useRef<HTMLDivElement>(null), [st, setSt] = useState<Stage | null>(null), [a, setA] = useState<Album>(), [p, setP] = useState<Pressing>(), [s, setS] = useState<StageState>(), [err, setErr] = useState(''), [seek, setSeek] = useState(false), [lost, setLost] = useState(false), [part, setPart] = useState(0), [again, setAgain] = useState(0), [panel, setPanel] = useState<'' | 'tracks' | 'table' | 'crate' | 'views' | 'faces'>(''), [msg, setMsg] = useState(''), [store, setStore] = useState(''), [ready, setReady] = useState(false), [full, setFull] = useState(consent.get), [vids, setVids] = useState(0), [open, setOpen] = useState(false), tube = useRef<HTMLDivElement>(null), found = useRef<Awaited<ReturnType<typeof deepVideos>>>(undefined);
+  const host = useRef<HTMLDivElement>(null), [st, setSt] = useState<Stage | null>(null), [a, setA] = useState<Album>(), [p, setP] = useState<Pressing>(), [s, setS] = useState<StageState>(), [err, setErr] = useState(''), [seek, setSeek] = useState(false), /** 封底找过了的那一版 */ [sought, setSought] = useState(''), [lost, setLost] = useState(false), [part, setPart] = useState(0), [again, setAgain] = useState(0), [panel, setPanel] = useState<'' | 'tracks' | 'table' | 'crate' | 'views' | 'faces'>(''), [msg, setMsg] = useState(''), [store, setStore] = useState(''), [ready, setReady] = useState(false), [full, setFull] = useState(consent.get), [vids, setVids] = useState(0), [open, setOpen] = useState(false), tube = useRef<HTMLDivElement>(null), found = useRef<Awaited<ReturnType<typeof deepVideos>>>(undefined);
   // 房间和唱机只搭一次；换唱片时留着，只换手里那张
   useEffect(() => {
     let on = true, x: Stage; carry(); try { x = new Stage(host.current!); } catch { setErr(L('这个浏览器打不开 3D（WebGL）。换一个浏览器，或打开硬件加速。', 'This browser cannot show 3D (WebGL). Try another browser or turn on hardware acceleration.')); return; }
@@ -81,7 +82,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
       for (const t of songs) { t.video = clip(t.title); if (!t.video) continue; if (!t.video.len) t.video.len = t.duration; else if (t.assumed) t.duration = t.video.len; } setVids(whole(pr));
       // 唱片上没写时长的，等一等 Apple 上同一首的长度，槽宽和唱针走多久才对得上；不当成这一版的资料显示
       if (!untitled(pr) && songs.some(t => t.assumed && !t.video)) { const r = await Promise.race([clips, new Promise<null>(ok => setTimeout(() => ok(null), 2500))]); if (!on) return; let k = 0; for (const sd of pr.sides) for (const t of sd.tracks) { const n = r?.lens[k++]; if (n && t.assumed && !t.video) t.duration = n; } }
-      await x.load(own, pr, al.source === 'picks' ? undefined : clips.then(r => r?.cover ?? (al.mb && caa(al.mb)))); if (!on) return; al.palette ??= own.palette; setS(x.state()); setReady(true); told(); start(pr); const r = await clips; if (!on) return; setSeek(false); if (r) apply(x, pr, r); else setLost(true); x.coming = false;
+      await x.load(own, pr, al.source === 'picks' ? undefined : clips.then(r => r?.cover ?? (al.mb && caa(al.mb)))); if (!on) return; al.palette ??= own.palette; setS(x.state()); setReady(true); told(); start(pr); /* 封底还是照资料画的：找找有没有写明是封底的图，到了再换上 */ if (!pr.backUrl) void knownBack(al, pr).catch(() => undefined).then(u => { if (!on) return; if (u && !pr.backUrl) { pr.knownBack = u; pr.backUrl = pr.shots ? facesOf(pr).backUrl : u; if (pr.backUrl) x.reface(); } setSought(pr.id); }); else setSought(pr.id); const r = await clips; if (!on) return; setSeek(false); if (r) apply(x, pr, r); else setLost(true); x.coming = false;
     })().catch(e => { if (on) { x.coming = false; setErr(errText(e)); } });
     return () => { on = false; x.coming = false; quit.abort(); };
   }, [st, src, id, pid, again]);
@@ -144,7 +145,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
   // 有实拍照片，标芯却是画的：头一回说一声能换
   useEffect(() => { if (!st || !p || !tagged || T < 1 || panel || p.labels || (p.shots?.length ?? 0) < 3) return; try { if (localStorage.getItem('vinyl-tagged')) return; localStorage.setItem('vinyl-tagged', '1'); } catch { return; } st.say(L('这一版有实拍照片。点右上角的图片，可以把真标芯贴上去', 'This pressing has photos. Use the photos button above to put the real label on'), 6); }, [st, p, tagged, T >= 1, panel]);
   // 翻到背面，看到的是画出来的：说一声哪里能换
-  const hinted = useRef(false); useEffect(() => { if (!st || !s?.rear || !faced || panel || hinted.current || !p || p.backUrl || p.bare || p.bagUrl) return; hinted.current = true; st.say(L('照片里认不准哪张是封底，这面是照资料画的。点右上角的图片可以自己挑', 'No photo is clearly the back cover, so this side is drawn from the listing. Pick one with the photos button above'), 6); }, [st, s?.rear, faced, panel, p]);
+  const hinted = useRef(false); useEffect(() => { if (!st || !s?.rear || !faced || panel || sought !== p?.id || hinted.current || !p || p.backUrl || p.bare || p.bagUrl) return; hinted.current = true; st.say(L('照片里认不准哪张是封底，这面是照资料画的。点右上角的图片可以自己挑', 'No photo is clearly the back cover, so this side is drawn from the listing. Pick one with the photos button above'), 6); }, [st, s?.rear, faced, panel, p, sought]);
   // 画面上看得到的进展，念给用读屏的人
   const at = Math.floor(T + 0.001), up = side && L(`${side.name} 面`, `side ${side.name}`), say = !ready || !s ? '' : track ? L(`正在播放 ${side!.name}${s.spot.track + 1} ${songOf(track.title)}`, `Playing ${side!.name}${s.spot.track + 1}, ${songOf(track.title)}`) : onDeck ? L(`唱片在唱盘上，${up}朝上${s.motor ? '，唱盘在转' : ''}`, `The record is on the platter, ${up} up${s.motor ? ', spinning' : ''}`) : at === 2 ? L(`唱片拿出来了，${up}朝前`, `The record is out, ${up} facing you`) : at === 1 ? L('内袋拿出来了', 'The inner sleeve is out') : L('封套拿在手里', 'You are holding the sleeve');
   return <div role="main" className={['player', s?.dark && 'dark', panel && 'open', tubed && 'tubed', s?.staged && 'staged'].filter(Boolean).join(' ')} data-t={T.toFixed(2)} data-zone={s?.spot.zone} {...drop}><div className="gl" ref={host} />
