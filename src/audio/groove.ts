@@ -34,7 +34,7 @@ const GAP = 0.012;
 
 export interface Band { track: number; r0: number; r1: number; play: number }
 /** end：最里面那圈音乐的半径；way：唱针往哪边走，-1 往里，1 往外（从里往外刻的），这时 r0 比 r1 小 */
-export interface GrooveMap { dims: DiscDims; bands: Band[]; end: number; way: 1 | -1 }
+export interface GrooveMap { dims: DiscDims; bands: Band[]; end: number; way: 1 | -1; /** CD：两首之间隔多宽，几乎没有。没写就是唱片的 */ gap?: number }
 export type NeedleZone = 'off' | 'leadIn' | 'track' | 'gap' | 'runOut' | 'locked' | 'label';
 export interface NeedleSpot { zone: NeedleZone; track: number; time: number }
 
@@ -64,7 +64,7 @@ export const aheadOf = (g: GrooveMap, r: number) => g.bands.findIndex(b => (b.r1
 /** 正好在第 i 首放完的地方 */
 export const pastOf = (g: GrooveMap, i: number) => g.bands[i].r1 + g.way * 1e-6;
 /** 要放第 i 首，唱针往哪儿落：第一首落在引入槽里，后面的落在两首之间的空槽 */
-export const dropFor = (g: GrooveMap, i: number) => i ? g.bands[i].r0 - g.way * 0.005 : (g.way > 0 ? g.end : g.dims.outer) - g.way * 0.012;
+export const dropFor = (g: GrooveMap, i: number) => i ? g.bands[i].r0 - g.way * Math.min(0.005, (g.gap ?? 1) * 0.4) : (g.way > 0 ? g.end : g.dims.outer) - g.way * 0.012;
 
 export function spotAt(g: GrooveMap, r: number): NeedleSpot {
   const none = { track: -1, time: 0 };

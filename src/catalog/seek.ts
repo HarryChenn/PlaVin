@@ -10,7 +10,7 @@ import { matchPick, searchOnline } from './index';
 import { kindsIn, kinRows } from './kinds';
 import { joined, sounded, spelled, warm } from './near';
 import { nicked, spelt } from './nick';
-import { getLang, L } from '../i18n';
+import { getLang, L, M } from '../i18n';
 import { matchOld, oldRecords } from './old';
 import { picks } from './picks';
 import { looseAsk, plainAsk, shortAsk } from './plain';
@@ -85,7 +85,7 @@ export function merge(text: string, { pk, all, deep, more, old, fix, nos = [], m
 }
 
 /** 条码、链接没找到时怎么说；都不是就是空的 */
-export const noBarcode = (text: string) => { const b = barcodeOf(text), l = linkOf(text); return l && !l.master && !l.words && !discogsToken.get() ? L('这条链接里只有编号，没有名字，对不出是哪一张。换成带名字的链接，或者直接搜艺人和专辑名。', 'This link has a number but no name, so it cannot be matched. Use the full link, or search by artist and title.') : l ? L('没有找到这一张。它可能不是黑胶，也可能是最近才登记的。', 'This one was not found. It may not be a vinyl release, or it was added to Discogs recently.') : !b ? '' : b.ok ? L('没有找到这个条码。试试书脊上的编号，或者搜艺人和专辑名。', 'No record found for this barcode. Try the catalog number on the spine, or search by artist and title.') : L('条码的最后一位对不上，可能打错了一位。', 'The last digit does not match, so one digit may be wrong.'); };
+export const noBarcode = (text: string) => { const b = barcodeOf(text), l = linkOf(text); return l && !l.master && !l.words && !discogsToken.get() ? L('这条链接里只有编号，没有名字，对不出是哪一张。换成带名字的链接，或者直接搜艺人和专辑名。', 'This link has a number but no name, so it cannot be matched. Use the full link, or search by artist and title.') : l ? M('没有找到这一张。它可能不是黑胶，也可能是最近才登记的。', 'This one was not found. It may not be a vinyl release, or it was added to Discogs recently.', '没有找到这一张。它可能不是 CD，也可能是最近才登记的。', 'This one was not found. It may not be a CD release, or it was added to Discogs recently.') : !b ? '' : b.ok ? M('没有找到这个条码。试试书脊上的编号，或者搜艺人和专辑名。', 'No record found for this barcode. Try the catalog number on the spine, or search by artist and title.', '没有找到这个条码。试试盒脊上的编号，或者搜艺人和专辑名。', 'No CD found for this barcode. Try the catalog number on the spine, or search by artist and title.') : L('条码的最后一位对不上，可能打错了一位。', 'The last digit does not match, so one digit may be wrong.'); };
 /** 先把搜索要用的名单取好，打字时就不用等 */
 export const ready = () => { if (getLang() === 'zh') warm(); void picks(); void loadAll(deepMeta()).catch(() => {}); };
 const said = new WeakMap<ShelfItem, string>();

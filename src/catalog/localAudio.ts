@@ -1,5 +1,7 @@
 import type { Pressing, Side, Track } from './types';
 import { splitSides } from './guess';
+import { cdSides } from '../cd/live';
+import { CD } from '../medium';
 /** 用户自己的音频文件，只存在这台设备的 IndexedDB 里 */
 const open = () => new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('vinyl', 1); r.onupgradeneeded = () => r.result.createObjectStore('audio'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const tx = async <T,>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => { const db = await open(); return new Promise<T>((ok, no) => { const r = f(db.transaction('audio', mode).objectStore('audio')); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
@@ -27,7 +29,7 @@ export function matchFiles(names: string[], titles: string[]): (number | -1)[] {
 
 /** 读出音频文件多长；读不出来是 0 */
 export const lengthOf = (f: File) => new Promise<number>(ok => { const a = new Audio(), url = URL.createObjectURL(f), end = (n: number) => { clearTimeout(t); URL.revokeObjectURL(url); ok(isFinite(n) ? n : 0); }, t = setTimeout(() => end(0), 5000); a.preload = 'metadata'; a.onloadedmetadata = () => end(a.duration); a.onerror = () => end(0); a.src = url; });
-const sideIn = (name: string, sides: Side[]) => { const x = /(?:^|[^a-z])side[ _.-]*([a-z]|\d)(?![a-z0-9])/i.exec(name)?.[1] ?? /(?:^|[^a-z])([a-z]) ?面/i.exec(name)?.[1] ?? /^([a-z])\.[a-z0-9]+$/i.exec(name)?.[1]; if (!x) return -1; return /\d/.test(x) ? +x - 1 < sides.length ? +x - 1 : -1 : sides.findIndex(s => s.name.toUpperCase() === x.toUpperCase()); };
+const sideIn = (name: string, sides: Side[], cd = CD) => { if (cd) { const n = +(/(?:^|[^a-z])(?:cd|dis[ck])[ _.-]*(\d{1,2})(?![a-z0-9])/i.exec(name)?.[1] ?? 0); return n && n * 2 <= sides.length ? n * 2 - 2 : -1; } const x = /(?:^|[^a-z])side[ _.-]*([a-z]|\d)(?![a-z0-9])/i.exec(name)?.[1] ?? /(?:^|[^a-z])([a-z]) ?面/i.exec(name)?.[1] ?? /^([a-z])\.[a-z0-9]+$/i.exec(name)?.[1]; if (!x) return -1; return /\d/.test(x) ? +x - 1 < sides.length ? +x - 1 : -1 : sides.findIndex(s => s.name.toUpperCase() === x.toUpperCase()); };
 const sum = (sd: Side) => sd.tracks.reduce((n, t) => n + t.duration, 0), before = (names: string[]) => (a: number, b: number) => names[a].localeCompare(names[b], undefined, { numeric: true });
 /** 一批文件怎么放：long 是整面、整张录成一个的，其余按歌名、再按顺序配到每首 */
 export function planFiles(names: string[], lens: number[], sides: Side[]): { long: (Long & { file: number })[]; songs: { file: number; side: number; track: number }[] } {
@@ -40,8 +42,10 @@ export function planFiles(names: string[], lens: number[], sides: Side[]): { lon
   return { long, songs: slots.flatMap((x, k) => m[k] >= 0 ? [{ file: rest[m[k]], side: x.side, track: x.track }] : []) };
 }
 /** 唱片没有曲目时，拿文件名当曲目：A1、B2 开头的按面分，没有就按时长分 */
-export function listFrom(names: string[], lens: number[], discs: number): { sides: Side[]; order: number[] } {
+export function listFrom(names: string[], lens: number[], discs: number, cd = CD): { sides: Side[]; order: number[] } {
   const order = names.map((_, i) => i).sort(before(names)), at = (i: number) => /^([A-Z])\d{1,2}(?![a-z0-9])/i.exec(names[i])?.[1].toUpperCase(), song = (i: number): Track => ({ id: `f${i}`, title: names[i].replace(/\.[a-z0-9]+$/i, '').replace(/^(?:[A-Z]\d{1,2}|\d{1,3})(?![a-z0-9])[ ._-]*/i, '').trim() || names[i], duration: lens[i] || 210 });
+  // CD：“1-01”“2-05”，前一个数是第几张
+  if (cd) { const disc = (i: number) => +(/^(\d)[-.]\d{1,2}(?!\d)/.exec(names[i])?.[1] ?? 0), top = Math.max(...order.map(disc)); if (top > 1 && order.every(disc)) { const sides: Side[] = Array.from({ length: Math.max(top, discs) * 2 }, (_, k) => ({ name: k % 2 ? '' : `${k / 2 + 1}`, tracks: [] })); for (const i of order) sides[disc(i) * 2 - 2].tracks.push({ ...song(i), title: song(i).title.replace(/^[-.]?\d{1,2}[ ._-]+/, '') }); return { sides, order: sides.flatMap(s => s.tracks.map(t => +t.id.slice(1))) }; } return { sides: cdSides(order.map(song), discs), order }; }
   if (order.every(at)) { const n = Math.max(...order.map(i => at(i)!.charCodeAt(0) - 64)), sides: Side[] = Array.from({ length: n + n % 2 }, (_, k) => ({ name: String.fromCharCode(65 + k), tracks: [] })); for (const i of order) sides[at(i)!.charCodeAt(0) - 65].tracks.push(song(i)); return { sides, order: sides.flatMap(s => s.tracks.map(t => +t.id.slice(1))) }; }
   return { sides: splitSides(order.map(song), discs), order };
 }

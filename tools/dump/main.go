@@ -1,5 +1,6 @@
 // 把 Discogs 每月公开的整份数据（CC0，https://data.discogs.com/）收成网站用的切片：出过黑胶、虫胶的每张专辑、每个版本、真实曲目。
 // 用法：go run tools/dump/*.go discogs_YYYYMMDD_releases.xml.gz 工作目录（同一目录里要有 …_artists.xml.gz）；后面加 names 只重做艺人名册，加 slice 只重新切片，加 styles 只取风格（给 tools/pack-styles.mjs），加 barcodes 只取条码（给 tools/pack-bars.mjs），加 remarks 只取备注里用得上的句子（给 tools/pack-notes.mjs）
+// 命令最后再加一个 cd，收的就是 CD 和 SACD（cd.go），产出的样子一样。
 // 产出：工作目录/a/<n>.z（gzip，按专辑编号分的切片，读法在 src/catalog/deep.ts）；list.tsv（一行一张专辑）和 names.tsv（艺人的各种写法），给 tools/pack-find.mjs 做搜索索引
 package main
 
@@ -101,10 +102,28 @@ func format(b []byte) (text, kind string) {
 	return strings.Join(out, ";"), kind
 }
 
+// 是不是这次要收的：黑胶和虫胶，或者 CD 和 SACD
+func ours(formats []byte) bool {
+	l := []string{"Vinyl", "Shellac"}
+	if Disc {
+		l = []string{"CD", "SACD"}
+	}
+	for _, n := range l {
+		if bytes.Contains(formats, []byte(`name="`+n+`"`)) {
+			return true
+		}
+	}
+	return false
+}
+
 func text1(s string) string { return strings.TrimSpace(spaces.ReplaceAllString(s, " ")) }
 
 func one(b []byte) *Rel {
-	f, kind := format(in(b, "formats"))
+	read := format
+	if Disc {
+		read = pressed
+	}
+	f, kind := read(in(b, "formats"))
 	if f == "" {
 		return nil
 	}
@@ -140,7 +159,9 @@ func one(b []byte) *Rel {
 			r.Bits |= 1 << i
 		}
 	}
-	if n := in(b, "notes"); telling.Match(n) {
+	if n := in(b, "notes"); Disc {
+		r.Notes = aside(n)
+	} else if telling.Match(n) {
 		var l []string
 		for _, x := range sentence.Split(string(n), -1) {
 			if telling.MatchString(x) && len(l) < 3 && len(x) < 300 {
@@ -277,12 +298,15 @@ func sift(file, dir string) {
 		check(outs[i].Flush())
 		check(files[i].Close())
 	}
-	fmt.Printf("提取 %.0f 秒，看过 %d 版，黑胶和虫胶 %d 版\n", time.Since(t0).Seconds(), seen.Load(), kept.Load())
+	fmt.Printf("提取 %.0f 秒，看过 %d 版，收了 %d 版\n", time.Since(t0).Seconds(), seen.Load(), kept.Load())
 }
 
 func main() {
 	dir := os.Args[2]
 	check(os.MkdirAll(dir, 0o755))
+	if n := len(os.Args); n > 3 && os.Args[n-1] == "cd" {
+		Disc, os.Args = true, os.Args[:n-1]
+	}
 	if len(os.Args) > 3 && os.Args[3] == "styles" {
 		tagged(os.Args[1], dir)
 		return

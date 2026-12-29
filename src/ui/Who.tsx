@@ -1,3 +1,4 @@
+import { R } from '../medium';
 import { useEffect, useState } from 'react';
 import type { Artist } from '../catalog/artists';
 import { faceOf } from '../catalog/discogs';
@@ -5,7 +6,7 @@ import { creditOf } from '../catalog/named';
 import type { Album } from '../catalog/types';
 import { Cover } from './bits';
 
-export const byLink = (raw: string) => `#/by/${encodeURIComponent(raw)}`;
+export const byLink = (raw: string) => `${R}/by/${encodeURIComponent(raw)}`;
 /** 名字和另一种写法 */
 export const calledOf = (raw: string) => { const l = creditOf(raw); return { name: l.map(x => x.name).join(''), also: l.map(x => x.also).filter(Boolean).join(' / ') }; };
 /** 歌手的圆像：连着 Discogs 时用它的照片，否则用最热门那张唱片的封面 */

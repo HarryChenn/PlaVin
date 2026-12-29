@@ -1,13 +1,13 @@
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Shot } from '../catalog/types';
-import { getLang, L } from '../i18n';
+import { getLang, L, M } from '../i18n';
 import { IconBtn } from './bits';
 
 /** 这一版的照片：封套、标芯、内页。一排小图，点开看大的。只有一张的就是封面，不再列 */
 export function Photos({ l, link }: { l: Shot[]; /** 照片出自哪一页 */ link: string }) {
   const [at, set] = useState(-1); if (l.length < 2) return null;
-  return <><ul className="photos" aria-label={L('这一版的照片', 'Photos of this pressing')}>{l.map((s, i) => <li key={s.u}><button onClick={() => set(i)} aria-label={L(`看第 ${i + 1} 张照片`, `View photo ${i + 1}`)}><img src={s.t} alt="" loading="lazy" /></button></li>)}</ul>
+  return <><ul className="photos" aria-label={M('这一版的照片', 'Photos of this pressing', '这一版的照片', 'Photos of this version')}>{l.map((s, i) => <li key={s.u}><button onClick={() => set(i)} aria-label={L(`看第 ${i + 1} 张照片`, `View photo ${i + 1}`)}><img src={s.t} alt="" loading="lazy" /></button></li>)}</ul>
     {at >= 0 && <Viewer l={l} from={at} link={link} close={() => set(-1)} />}</>;
 }
 /** 一张占一屏，左右划着看；电脑上用两边的箭头或方向键 */

@@ -1,3 +1,4 @@
+import { CD } from '../medium';
 import { fold } from './all';
 import type { Album, Pressing, Shape, VinylStyle } from './types';
 /** 收藏与最近播放，存在这台设备上 */
@@ -5,7 +6,7 @@ export interface ShelfItem { src: Album['source']; id: string; pid: string; titl
 /** 早先的示例唱片已经删掉，存过的也不再显示 */
 const SRC = ['picks', 'musicbrainz', 'discogs', 'archive'];
 type Kind = 'saved' | 'recent';
-const KEY = (k: Kind) => `vinyl-${k}`;
+const KEY = (k: Kind) => `${CD ? 'cd' : 'vinyl'}-${k}`;
 /** 读过的留着：几百上千张时，每看一眼都重新解析一遍太慢。拿到的数组别改 */
 const kept = new Map<Kind, { raw: string; l: ShelfItem[] }>();
 export function readShelf(k: Kind): ShelfItem[] {

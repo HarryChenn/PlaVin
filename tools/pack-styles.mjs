@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { keyOf, put } from '../src/catalog/words.ts';
 import { rowsOf } from './pack-labels.mjs';
+/** 打好的包在哪个目录：黑胶在 public/find；做 CD 的时候写 FIND=目录 */
+const HOME = process.env.FIND ?? 'public/find';
 const BINS = 1024, MOST = 480, POP = 5, SHOW = 14, GENRES = 15;
 export function styles(root, tsv, LEAST = 40) {
   const bits = [], { pop, at } = rowsOf(root, (id, i, l) => { bits[i] = parseInt(l[4], 36) || 0; }), by = new Map(), mine = [];
@@ -21,4 +23,4 @@ export function styles(root, tsv, LEAST = 40) {
   writeFileSync(`${root}/y/names.json`, JSON.stringify({ list: list.map(x => [x.name, x.rows.length]), by: top.map(l => l.sort((a, b) => b[1] - a[1]).slice(0, SHOW).map(x => x[0])) }));
   return { n: list.length, albums: mine.length, bytes };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const r = styles('public/find', readFileSync(process.argv[2], 'utf8')); console.log(`${r.n} 种风格，${r.albums} 张专辑，${(r.bytes / 1e6).toFixed(1)} MB`); }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const r = styles(HOME, readFileSync(process.argv[2], 'utf8')); console.log(`${r.n} 种风格，${r.albums} 张专辑，${(r.bytes / 1e6).toFixed(1)} MB`); }

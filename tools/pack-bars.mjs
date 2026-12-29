@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { barAt, put, SLOT } from '../src/catalog/words.ts';
 import { ranked } from './pack-codes.mjs';
+/** 打好的包在哪个目录：黑胶在 public/find；做 CD 的时候写 FIND=目录 */
+const HOME = process.env.FIND ?? 'public/find';
 /** 同一个条码最多记几张：有的厂牌一个条码印在所有唱片上 */
 const SAME = 12;
 /** list：一行一个 [专辑编号, 发行号, 13 位条码] */
@@ -19,4 +21,4 @@ export async function bars(root, list) {
   return { n, bytes, lost };
 }
 async function* read(f) { for await (const l of createInterface({ input: createReadStream(f), crlfDelay: Infinity })) if (l) yield l.split('\t'); }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const { n, bytes, lost } = await bars('public/find', read(process.argv[2])); console.log(`${n} 条，${(bytes / 1e6).toFixed(1)} MB，名单里没有的 ${lost} 条`); }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const { n, bytes, lost } = await bars(HOME, read(process.argv[2])); console.log(`${n} 条，${(bytes / 1e6).toFixed(1)} MB，名单里没有的 ${lost} 条`); }

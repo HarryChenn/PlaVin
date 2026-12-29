@@ -6,7 +6,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  const n = u.pathname.includes('/find/') ? FIND : C, put = r => { if (r.ok) { const k = r.clone(); e.waitUntil(caches.open(n).then(c => c.put(e.request, k)).then(() => Math.random() < 0.05 ? trim(n, n === C ? 500 : 150) : undefined)); } return r; };
+  const n = /\/find\/|^\/PlaVin-data\//.test(u.pathname) ? FIND : C, put = r => { if (r.ok) { const k = r.clone(); e.waitUntil(caches.open(n).then(c => c.put(e.request, k)).then(() => Math.random() < 0.05 ? trim(n, n === C ? 500 : 150) : undefined)); } return r; };
   if (u.pathname.includes('/assets/')) e.respondWith(caches.match(e.request).then(h => h || fetch(e.request).then(put)));
   else e.respondWith(fetch(e.request).then(put).catch(() => caches.match(e.request, { ignoreSearch: true }).then(h => h || Response.error())));
 });

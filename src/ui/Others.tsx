@@ -1,3 +1,4 @@
+import { CD, R } from '../medium';
 import { artistOf, titleOf } from '../catalog/named';
 import { useEffect, useRef, useState } from 'react';
 import { type Entry, fold, keep } from '../catalog/all';
@@ -14,8 +15,8 @@ const SHOW = 6, WIDE = 4000;
 export interface Row { by?: string; label?: string; style?: string; list: Entry[] }
 const kept = new Map<string, Row[]>();
 /** 这一排叫什么、全部在哪一页 */
-export const rowName = ({ by, label: l, style: s }: Row) => s ? L(`更多${/^[a-z]/i.test(styleName(s)) ? ' ' : ''}${styleName(s)}`, `More ${s}`) : by ? L(`${artistOf(by)}${/[\u3040-\u9fff]$/.test(artistOf(by)) ? '' : ' '}的其他唱片`, `More by ${artistOf(by)}`) : L(`${l} 的其他唱片`, `More on ${l}`);
-export const rowLink = ({ by, label: l, style: s }: Row) => s ? `#/style/${encodeURIComponent(s)}` : by ? `#/by/${encodeURIComponent(by)}` : `#/label/${encodeURIComponent(l!)}`;
+export const rowName = ({ by, label: l, style: s }: Row) => s ? L(`更多${/^[a-z]/i.test(styleName(s)) ? ' ' : ''}${styleName(s)}`, `More ${s}`) : by ? L(`${artistOf(by)}${/[\u3040-\u9fff]$/.test(artistOf(by)) ? '' : ' '}的其他${CD ? ' CD' : '唱片'}`, `More by ${artistOf(by)}`) : L(`${l} 的其他${CD ? ' CD' : '唱片'}`, `More on ${l}`);
+export const rowLink = ({ by, label: l, style: s }: Row) => s ? `${R}/style/${encodeURIComponent(s)}` : by ? `${R}/by/${encodeURIComponent(by)}` : `${R}/label/${encodeURIComponent(l!)}`;
 /** 听着这张，还可以听哪些：这位艺人的，不够就这家厂牌的、这种风格的 */
 export async function rowsFor(a: Album, label: string): Promise<Row[]> {
   const key = `${a.source}/${a.id}`, had = kept.get(key); if (had) return had; const r = await find(a, label); kept.set(key, r); return r;
@@ -38,5 +39,5 @@ export function Others({ a, label }: { a: Album; label: string }) {
   }, [key]);
   return <div ref={box}>{rows?.map(r => { const { by, label: l, list } = r; return <section className="others" key={rowLink(r)}>
     <div className="bar"><h2>{rowName(r)}</h2><a href={rowLink(r)}>{L('全部', 'See all')}</a></div>
-    <ul className="crate">{list.map(({ a: x }) => <li key={x.id}><a href={`#/album/discogs/${encodeURIComponent(x.id)}`} onClick={() => { place.song = ''; place.label = l ?? ''; }}><Sleeve seek="slow" a={x} p={x.pressings[0]} /><strong>{titleOf(x)}</strong><span>{[by ? '' : artistOf(x.artist), x.year].filter(Boolean).join(' · ')}</span></a></li>)}</ul></section>; })}</div>;
+    <ul className="crate">{list.map(({ a: x }) => <li key={x.id}><a href={`${R}/album/discogs/${encodeURIComponent(x.id)}`} onClick={() => { place.song = ''; place.label = l ?? ''; }}><Sleeve seek="slow" a={x} p={x.pressings[0]} /><strong>{titleOf(x)}</strong><span>{[by ? '' : artistOf(x.artist), x.year].filter(Boolean).join(' · ')}</span></a></li>)}</ul></section>; })}</div>;
 }

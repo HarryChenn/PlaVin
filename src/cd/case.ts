@@ -1,0 +1,94 @@
+import * as THREE from 'three';
+import type { Album, Pressing } from '../catalog/types';
+import { printed, printedBy } from '../catalog/named';
+import { obiOf } from '../catalog/remarks';
+import { rng } from '../rng';
+import { brief, canvas, drawCover, drawGate, fit, FONT, inkOn, linesOf, lum, paletteOf, trim, type Ctx } from '../scene/art';
+import { obiCanvas } from '../scene/extras';
+import { model } from '../scene/models';
+import { pierce, type Side } from '../scene/pane';
+import { canvasTex } from '../scene/record';
+import { clear } from './clear';
+import { CD_T } from './disc';
+
+/** 塑料盒 142 × 125 × 10.4 毫米；碟心比盒子正中偏右 5.2 毫米。都是一半的长度 */
+export const CASE = { w: 0.71, h: 0.625, d: 0.052, cx: 0.052 };
+/** 纸套、折页纸盒：差不多就是碟那么大 */
+const CARD = { w: 0.675, h: 0.63, d: 0.014 }, DIGI = { w: 0.7, h: 0.625, d: 0.036 };
+export type Shell = 'hinge' | 'digi' | 'slip';
+/** 三种开法：掀盖的塑料盒、折开的纸盒、从右边抽出来的纸套 */
+export const shellOf = (p: Pressing): Shell => { const c = p.cd?.case ?? 'jewel'; return c === 'digipak' || c === 'book' ? 'digi' : c === 'card' || c === 'mini' || c === 'paper' ? 'slip' : 'hinge'; };
+export const sizeOf = (p: Pressing) => ({ hinge: CASE, digi: { ...DIGI, cx: 0.03 }, slip: { ...CARD, cx: 0 } })[shellOf(p)];
+
+let kit: { scene: THREE.Group; ao: THREE.Texture | null } | undefined, coming: Promise<void> | undefined;
+/** 塑料盒的模型先取来，之后造盒子就不用等 */
+export const caseReady = () => coming ??= model('cd-case').then(k => { kit = k; if (k.ao) k.ao.userData.keep = true; }).catch(e => { coming = undefined; throw e; });
+
+const TRAY = { black: { color: '#17181a', roughness: 0.42 }, grey: { color: '#4b4e52', roughness: 0.46 }, white: { color: '#e9e8e4', roughness: 0.4 } };
+
+const spineInk = (hex: string) => lum(hex) < 0.5 ? '#f4f0e6' : '#161616';
+/** 书脊：一行字，艺人、专辑名、编号 */
+function drawSpine(a: Album, p: Pressing, W: number, H: number, bg: string): HTMLCanvasElement {
+  const [c, g] = canvas(W, H); g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = spineInk(bg); g.textBaseline = 'middle'; const z = H * 0.52; g.font = `500 ${z * 0.8}px ${FONT}`; g.textAlign = 'right'; const no = trim(g, p.catno, W * 0.24); g.fillText(no, W * 0.97, H * 0.53); const room = W * 0.9 - g.measureText(no).width; g.textAlign = 'left';
+  g.font = `600 ${z}px ${FONT}`; const who = trim(g, printedBy(a.artist), room * 0.5); g.fillText(who, W * 0.03, H * 0.53); const x = W * 0.03 + g.measureText(who).width + z; g.font = `800 ${z}px ${FONT}`; g.fillText(trim(g, printed(a.title), room - x + W * 0.03), x, H * 0.53); return c;
+}
+/** 条码：照编号固定地画，只是样子 */
+function bars(g: Ctx, p: Pressing, x: number, y: number, w: number) { if (!p.barcode) return; const h = w * 0.5, R = rng(p.barcode); g.fillStyle = '#fff'; g.fillRect(x, y, w, h); g.fillStyle = '#111'; let q = x + w * 0.07; while (q < x + w * 0.92) { const k = 1.4 + R() * 3.6; g.fillRect(q, y + h * 0.1, k, h * 0.66); q += k + 1.4 + R() * 3.6; } g.font = `500 ${h * 0.14}px ${FONT}`; g.textAlign = 'center'; g.fillText(p.barcode, x + w / 2, y + h * 0.94); }
+/** 封底：没有照片时照资料画。CD 的封底是一整列编了号的曲目，编号从头数到尾；多张的分开写 DISC 1、DISC 2。坐标 1380×1180 */
+export function drawInlay(g: Ctx, W: number, H: number, a: Album, p: Pressing, cover?: CanvasImageSource) {
+  const pal = paletteOf(a), R = rng(p.id + 'inlay'), art = !!cover && R() < 0.5, discs = p.sides.filter((_, i) => i % 2 === 0), many = discs.length > 1; g.save(); g.scale(W / 1380, H / 1180);
+  const bg = pal[R() < 0.6 ? 0 : 1], ink = art ? '#f7f4ec' : inkOn(bg, pal); g.fillStyle = bg; g.fillRect(0, 0, 1380, 1180); if (art) { g.save(); g.filter = 'blur(26px)'; g.drawImage(cover!, -90, -190, 1560, 1560); g.restore(); g.fillStyle = 'rgba(12,12,14,.5)'; g.fillRect(0, 0, 1380, 1180); }
+  g.fillStyle = ink; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(brief(g, printed(a.title), 1240, 62, 800), 70, 116); g.fillText(brief(g, printedBy(a.artist), 1240, 34, 500), 70, 166);
+  const all = discs.map((s, i) => ({ i, l: linesOf(s.tracks) })), total = all.reduce((n, d) => n + d.l.length + (many ? 1.6 : 0), 0), cols = total > 44 ? 3 : total > 17 ? 2 : 1, per = Math.ceil(total / cols), lh = Math.min(46, 760 / Math.max(per, 8)), z = Math.min(27, lh * 0.7), cw = (1240 - 50 * (cols - 1)) / cols, x0 = cols === 1 && R() < 0.4 ? 250 : 70; let col = 0, y = 250;
+  const step = (n = 1) => { y += lh * n; if (y > 250 + lh * per + 2 && col < cols - 1) { col++; y = 250; } };
+  for (const { i, l } of all) { if (many) { g.font = `800 ${z * 0.86}px ${FONT}`; g.fillText(`DISC ${i + 1}`, x0 + col * (cw + 50), y); step(1.15); } let n = 0; for (const { head, t } of l) { const X = x0 + col * (cw + 50); if (head) { g.font = `700 ${z}px ${FONT}`; g.fillText(trim(g, head, cw), X, y); step(); continue; } n++; g.font = `500 ${z}px ${FONT}`; const time = t.duration && !t.assumed ? `${Math.floor(t.duration / 60)}:${String(Math.round(t.duration) % 60).padStart(2, '0')}` : '', w = Math.min(cw, 880); g.fillText(String(n), X, y); g.textAlign = 'right'; g.fillText(time, X + w, y); g.textAlign = 'left'; g.fillText(trim(g, printed(t.title, true), w - z * 2 - (time ? g.measureText(time).width + 20 : 0)), X + z * 1.7, y); step(); } }
+  g.fillStyle = ink; const law = [p.label.split(', ').slice(0, 2).join(' / '), p.catno, p.year, p.country].filter(Boolean).join('   '); fit(g, law, p.barcode ? 960 : 1240, 21, 600); g.fillText(law, 70, 1116); bars(g, p, 1110, 1012, 210); g.restore();
+}
+
+/** 平放着做的零件立起来：封面朝 +z，上沿朝 +y */
+const UP = new THREE.Matrix4().makeRotationX(Math.PI / 2);
+const paper = (map: THREE.Texture, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ map, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.25, specularIntensity: 0.7, ...o });
+const skinOf = () => pierce(new THREE.MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.25, specularIntensity: 0.7 }), true);
+/** 一片纸，正面朝 +z */
+const leaf = (w: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, turn = 0) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = turn; o.castShadow = o.receiveShadow = true; return o; };
+/** 四边都有厚度的卡纸板，正反两面各是一张图 */
+function board(w: number, h: number, t: number, front: THREE.Material, back: THREE.Material, edge: THREE.Material) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), [edge, edge, edge, edge, front, back]); o.castShadow = o.receiveShadow = true; return o; }
+
+/**
+ * 装 CD 的盒子，中心在原点，封面朝 +z。userData：
+ * lid 是会转的那半（绕左边的书脊），seat 是碟躺在里面时的位置，front、rear 是贴得上照片的两面，shell 是哪种开法
+ */
+export function buildCase(a: Album, p: Pressing, cover?: CanvasImageSource, back?: CanvasImageSource, tray?: HTMLImageElement): THREE.Group {
+  const root = new THREE.Group(), shell = shellOf(p), S = sizeOf(p), pal = paletteOf(a), tex = (w: number, h: number, draw: (g: Ctx) => void) => { const [c, g] = canvas(w, h); draw(g); return canvasTex(c); }, front = tex(1200, 1200, g => cover ? g.drawImage(cover, 0, 0, 1200, 1200) : drawCover(g, 1200, a)), lid = new THREE.Group(), base = new THREE.Group(); root.add(base, lid);
+  const inlay = (w: number, h: number) => tex(w, h, g => { if (!back) return drawInlay(g, w, h, a, p, cover); const i = back as HTMLImageElement, W = i.naturalWidth || i.width, H = i.naturalHeight || i.height, asp = w / h, spines = W / H > asp + 0.06, sw = spines ? H * asp : W; g.drawImage(back, (W - sw) / 2, 0, sw, H, 0, 0, w, h); });
+  const spine = [...pal].sort((x, y) => Math.abs(lum(y) - 0.5) - Math.abs(lum(x) - 0.5))[0], side = (mesh: THREE.Mesh, w: number, h: number, more: Partial<Side> = {}): Side => ({ mesh, w, at: new THREE.Matrix4().makeScale(1, h / w, 1), skin: skinOf, ...more }); let seat = new THREE.Matrix4(), f: Side, r: Side;
+  const page = (left: boolean) => tex(1000, 1000, g => drawGate(g, 1000, a, p, left, cover));
+  if (shell === 'hinge') {
+    const rim = clear(0.3, { color: '#a3b0b5', roughness: 0.08 }), pane = clear(0.03), t = p.cd?.tray === 'clear' ? clear(0.14, { color: '#c3ced2', roughness: 0.1 }) : new THREE.MeshPhysicalMaterial({ ...TRAY[p.cd?.tray as 'black' | 'grey' | 'white'] ?? TRAY.black, aoMap: kit?.ao ?? null });
+    for (const o of kit?.scene.children ?? []) { const m = o as THREE.Mesh, own = m.name.startsWith('lid') ? lid : base; m.traverse(n => { const q = n as THREE.Mesh; if (!q.isMesh) return; const name = (q.material as THREE.Material).name, mat = name === 'tray' ? t : name === 'clear' ? pane : rim, c = new THREE.Mesh(q.geometry.clone(), mat); q.updateWorldMatrix(true, false); c.applyMatrix4(q.matrixWorld); c.applyMatrix4(UP); if (own === lid) c.position.x += S.w; c.castShadow = name === 'tray'; c.receiveShadow = true; c.renderOrder = name === 'tray' ? p.cd?.tray === 'clear' ? 2 : 0 : 4; own.add(c); }); }
+    lid.position.x = -S.w;
+    // 歌词本：封面朝外，背面（打开时朝人的那面）是最后一页
+    const W = 1.2, x = S.w + 0.062, z0 = 0.0255, z1 = 0.0375, cv = leaf(W, W, paper(front), x, 0, z1), bk = leaf(W, W, paper(page(true)), x, 0, z0, Math.PI), sheets = new THREE.MeshStandardMaterial({ color: '#e9e6de', roughness: 0.9 }); const book = new THREE.Group(); lid.add(book); book.add(cv, bk); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(W, z1 - z0), sheets); e.rotation.x = -s * Math.PI / 2; e.position.set(x, s * W / 2, (z0 + z1) / 2); book.add(e); } const e = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, W), sheets); e.rotation.y = Math.PI / 2; e.position.set(x + W / 2, 0, (z0 + z1) / 2); book.add(e); /* 拿出来看的时候从这里起：书脊在左，封面朝外 */ root.userData.book = book; root.userData.spine = [x - W / 2, 0, z1];
+    // 封底纸：平的一片，两边折起来就是书脊；透明碟托底下看得见它的里面
+    const iw = 1.386, ih = 1.18, zi = -S.d + 0.0125, out = leaf(iw, ih, paper(inlay(1380, 1180)), 0, 0, zi, Math.PI), into = leaf(iw, ih, paper(tex(1380, 1180, g => { if (tray) { const W = tray.naturalWidth, H = tray.naturalHeight, sw = Math.min(W, H * 1380 / 1180); return g.drawImage(tray, (W - sw) / 2, 0, sw, H, 0, 0, 1380, 1180); } g.fillStyle = pal[0]; g.fillRect(0, 0, 1380, 1180); if (cover) { g.save(); g.globalAlpha = 0.9; g.filter = 'blur(18px)'; g.drawImage(cover, -60, -160, 1500, 1500); g.restore(); } })), 0, 0, zi + 0.0012); base.add(out, into);
+    const sd = 0.079, scan = back as HTMLImageElement | undefined, SW = scan?.naturalWidth ?? 0, SH = scan?.naturalHeight ?? 0, fold = (SW - SH * iw / ih) / 2;
+    // 扫描的封底两边连着书脊：照着折过去就是真的
+    if (scan && SW / SH > iw / ih + 0.06 && fold < SH * 0.12) for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(sd, ih), paper(tex(80, 1180, g => g.drawImage(scan, s > 0 ? 0 : SW - fold, 0, fold, SH, 0, 0, 80, 1180)))); o.rotation.y = s * Math.PI / 2; o.position.set(s * (S.w - 0.0128), 0, zi + sd / 2); base.add(o); }
+    else for (const sm = paper(canvasTex(drawSpine(a, p, 1180, 78, spine))), l = [-1, 1]; l.length;) { const s = l.pop()!; const o = new THREE.Mesh(new THREE.PlaneGeometry(ih, sd), sm); /* 字从上往下读，头朝着封面 */ o.rotation.set(0, s * Math.PI / 2, 0); o.rotateZ(-Math.PI / 2); if (s > 0) o.rotateZ(Math.PI); o.position.set(s * (S.w - 0.0128), 0, zi + sd / 2); base.add(o); }
+    f = side(cv, W, W); r = side(out, iw, ih, { spine: iw / ih }); seat = new THREE.Matrix4().makeTranslation(S.cx, 0, -0.0085 + CD_T / 2).multiply(UP);
+    if (obiOf(p)) { const ow = 0.34, map = canvasTex(obiCanvas(a, p, 1.25 / ow)), m = paper(map, { roughness: 0.65, clearcoat: 0 }), blank = new THREE.MeshStandardMaterial({ color: '#efece4', roughness: 0.8 }), g = new THREE.Group(); g.name = 'obi'; g.add(leaf(ow, 1.25, m, -S.w + ow / 2 - 0.002, 0, S.d + 0.0022), leaf(ow * 0.62, 1.25, blank, -S.w + ow * 0.31, 0, -S.d - 0.0022, Math.PI)); const e = new THREE.Mesh(new THREE.PlaneGeometry(S.d * 2 + 0.0044, 1.25), blank); e.rotation.y = -Math.PI / 2; e.position.x = -S.w - 0.0022; g.add(e); g.traverse(n => { n.renderOrder = 5; }); root.add(g); root.userData.obi = g; }
+  } else if (shell === 'digi') {
+    const w = S.w * 2, h = S.h * 2, t = 0.013, edge = new THREE.MeshStandardMaterial({ color: '#e6e2d8', roughness: 0.9 }), cv = board(w, h, t, paper(front), paper(page(true)), edge), hind = board(w, h, t, paper(page(false)), paper(inlay(1400, 1250)), edge); cv.position.set(S.w, 0, S.d - t / 2); lid.position.x = -S.w; lid.add(cv); hind.position.z = -S.d + t / 2; base.add(hind);
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(h, S.d * 2), paper(canvasTex(drawSpine(a, p, 1250, 72, spine)))); sp.rotation.y = -Math.PI / 2; sp.rotateZ(-Math.PI / 2); sp.position.x = -S.w - 0.0004; base.add(sp);
+    // 贴在右页上的碟托
+    const mat = p.cd?.tray === 'clear' ? clear(0.2, { color: '#c3ced2', roughness: 0.1 }) : new THREE.MeshPhysicalMaterial({ ...TRAY[p.cd?.tray as 'black' | 'grey' | 'white'] ?? TRAY.black, aoMap: kit?.ao ?? null });
+    kit?.scene.traverse(n => { const q = n as THREE.Mesh; if (!q.isMesh || (q.material as THREE.Material).name !== 'tray') return; const c = new THREE.Mesh(q.geometry.clone(), mat); q.updateWorldMatrix(true, false); c.applyMatrix4(q.matrixWorld); c.applyMatrix4(UP); c.scale.multiplyScalar(0.985); c.position.z += -S.d + t + 0.037; c.position.x += -0.022; c.castShadow = c.receiveShadow = true; c.renderOrder = p.cd?.tray === 'clear' ? 2 : 0; base.add(c); });
+    f = side(cv, w, h, { part: 4, at: new THREE.Matrix4().makeTranslation(0, 0, t / 2).multiply(new THREE.Matrix4().makeScale(1, h / w, 1)) }); r = side(hind, w, h, { part: 5, at: new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -t / 2).multiply(new THREE.Matrix4().makeScale(1, h / w, 1)) }); seat = new THREE.Matrix4().makeTranslation(S.cx, 0, -S.d + t + 0.034).multiply(UP);
+  } else {
+    // 纸套：两片卡纸，右边开口；书脊在左边
+    const w = S.w * 2, h = S.h * 2, t = 0.006, edge = new THREE.MeshStandardMaterial({ color: '#e6e2d8', roughness: 0.9 }), inside = new THREE.MeshStandardMaterial({ color: '#d9d4c8', roughness: 0.95 }), cv = board(w, h, t, paper(front), inside, edge), hind = board(w, h, t, inside, paper(inlay(1350, 1260)), edge); cv.position.z = S.d - t / 2; hind.position.z = -S.d + t / 2; base.add(cv, hind);
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(h, S.d * 2), paper(canvasTex(drawSpine(a, p, 1260, 34, spine)))); sp.rotation.y = -Math.PI / 2; sp.rotateZ(-Math.PI / 2); sp.position.x = -S.w - 0.0004; base.add(sp); for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, S.d * 2), paper(front)), uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, s > 0 ? 0.997 : 0.003); o.rotation.x = -s * Math.PI / 2; o.position.y = s * h / 2; base.add(o); }
+    f = side(cv, w, h, { part: 4, at: new THREE.Matrix4().makeTranslation(0, 0, t / 2).multiply(new THREE.Matrix4().makeScale(1, h / w, 1)) }); r = side(hind, w, h, { part: 5, at: new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -t / 2).multiply(new THREE.Matrix4().makeScale(1, h / w, 1)) }); seat = new THREE.Matrix4().makeTranslation(0.02, 0, 0).multiply(UP);
+  }
+  root.userData = { ...root.userData, w: S.w * 2, h: S.h * 2, die: 0, flap: null, lid, base, seat, shell, depth: S.d * 2, front: f, rear: r }; return root;
+}

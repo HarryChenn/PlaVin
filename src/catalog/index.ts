@@ -1,7 +1,9 @@
 import type { Album, Pressing, Side } from './types';
 import { picks } from './picks';
 import { fillMusicBrainz, findMusicBrainz, loadMusicBrainz, searchMusicBrainz } from './musicbrainz';
-import { askedPic, discogsToken, dress, fillDiscogs, fitSides, fromDump, loadDiscogs, picFor, picsBy, respin, searchDiscogs } from './discogs';
+import { CD } from '../medium';
+import { cdFromDump } from '../cd/parse';
+import { askedPic, discogsToken, dress, fillDiscogs, fitSides, fromDump, loadDiscogs, photosFor, picFor, picsBy, respin, searchDiscogs } from './discogs';
 import { likeOthers, unsaid } from './speed';
 import { loadIds } from './quick';
 import { adopt, type Entry, fold, loadAll, peekRow, state } from './all';
@@ -86,7 +88,7 @@ export async function getAlbum(src: Source, id: string, fresh = false): Promise<
   if (src !== 'discogs' && src !== 'musicbrainz') { const a = (await picks()).find(x => x.id === id); if (!a) throw new Error('没有这张专辑'); return a; }
   const k = key(src, id), c = cache.get(k); if (c && !(fresh && partial.has(k))) return c; let a: Album; partial.delete(k); /* 直接打开链接的，封面编号还没取 */ const ids = src === 'discogs' ? Promise.race([loadIds(), new Promise(ok => setTimeout(ok, 1200))]) : undefined;
   if (src === 'musicbrainz') a = await loadMusicBrainz(id);
-  else { const pick = (await picks()).find(x => x.id === id), row = await rowOf(id).catch(e => { if (!pick && !discogsToken.get()) throw e; }) ?? pick; if (discogsToken.get()) a = { ...await loadDiscogs(id), mb: row?.mb, /* 唱机的 3D 里用不了 Discogs 的图取色，留一张别处的 */ spareUrl: [row?.coverUrl, row?.spareUrl].find(u => u && !aloof(u)) }; else {
+  else { const pick = (await picks()).find(x => x.id === id), row = await rowOf(id).catch(e => { if (!pick && !discogsToken.get()) throw e; }) ?? pick, /* CD 的版本、曲目自己的资料里都全，连着 Discogs 时只向它要照片；资料里没有的（最近才登记的）才整张问它 */ mine = CD && row ? await fromList(row).catch(() => undefined) : undefined; if (mine) a = mine; else if (discogsToken.get()) a = { ...await loadDiscogs(id), mb: row?.mb, /* 唱机的 3D 里用不了 Discogs 的图取色，留一张别处的 */ spareUrl: [row?.coverUrl, row?.spareUrl].find(u => u && !aloof(u)) }; else {
     if (!row) throw new Error('要 token'); let lost = false, x = await fromList(row).catch(() => { lost = true; return undefined; });
     if (!x) { const m = await fromMusicBrainz(row).catch(() => null), p = m ? undefined : await albumFromApple(row).catch(() => null); x = m ?? p ?? undefined; lost ||= m === null || p === null; }
     a = x ?? { ...row, guess: lost ? 'missed' : 'none', pressings: [blank(row)] }; if (lost) partial.add(k);
@@ -101,31 +103,37 @@ export function leadRow(rows: string[][]): { star: string } | undefined {
   return m[1] ? { star: m[0] } : undefined;
 }
 /** Discogs 整份数据里的版本和曲目，不用登录 */
-async function fromList(row: Album): Promise<Album | undefined> { const d = await deepAlbum(row.id); if (d?.rows.length) return { ...row, ...(!row.star && leadRow(d.rows) || {}), pressings: alike(d.rows.map(v => { const p = fromDump(v, d.lists[+v[6]]); for (const s of p.sides) for (const t of s.tracks) if (t.by === row.artist) delete t.by; return p; })) }; }
+async function fromList(row: Album): Promise<Album | undefined> { const d = await deepAlbum(row.id); if (d?.rows.length) return { ...row, ...(!row.star && leadRow(d.rows) || {}), pressings: alike(d.rows.map(v => { const p = (CD ? cdFromDump : fromDump)(v, d.lists[+v[6]]); for (const s of p.sides) for (const t of s.tracks) if (t.by === row.artist) delete t.by; return p; })) }; }
 /** 没写转速的，同一张专辑别的版本写了就照它们的 */
-const alike = (l: Pressing[]) => l.map(p => { const r = unsaid(p) && likeOthers(p, l); return r && r !== p.rpm ? respin(p, r) : p; });
+const alike = (l: Pressing[]) => CD ? l : l.map(p => { const r = unsaid(p) && likeOthers(p, l); return r && r !== p.rpm ? respin(p, r) : p; });
 const discsOf = (p: Pressing) => Number(/^(\d+) ?×/.exec(p.notes ?? '')?.[1] ?? 1), code = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const lent = new Map<string, Promise<Album | undefined>>();
 /** 同一张专辑只问一次；没问到（网络不通、对方忙）的给 null，下次再问 */
 const lend = (k: string, f: () => Promise<Album | undefined>): Promise<Album | undefined | null> => { let l = lent.get(k); if (!l) { lent.set(k, l = f()); l.catch(() => lent.delete(k)); } return l.catch(() => null); };
 /** 这一版没登记曲目：借同一张专辑在 MusicBrainz 上最接近的那一版，再不行用 Apple 的，都没有就每面一整段 */
 async function borrow(a: Album, p: Pressing): Promise<Pressing> {
-  const discs = discsOf(p), done = (sides: Side[], borrowed: Pressing['borrowed']): Pressing => ({ ...p, borrowed, sides: fitSides(sides.length === discs * 2 ? sides : splitSides(sides.flatMap(s => s.tracks), discs), p) });
+  const discs = discsOf(p), done = (sides: Side[], borrowed: Pressing['borrowed']): Pressing => ({ ...p, borrowed, sides: CD ? (sides.length === discs * 2 ? sides : splitSides(sides.flatMap(s => s.tracks), discs)) : fitSides(sides.length === discs * 2 ? sides : splitSides(sides.flatMap(s => s.tracks), discs), p) });
   const near = (x: Pressing) => (code(x.catno) && code(x.catno) === code(p.catno) ? 8 : 0) + (discsOf(x) === discs ? 4 : 0) + (x.size === p.size ? 4 : 0) + (x.year === p.year ? 2 : 0) + (x.country && x.country === p.country ? 1 : 0);
   const fromMb = async () => { const mb = await lend(`m${a.id}`, () => fromMusicBrainz(a)); if (!mb) return mb; const best = [...mb.pressings].sort((x, y) => near(y) - near(x))[0], f = await getPressing(mb, best.id).catch(() => null); return f && (f.sides.some(s => s.tracks.length) ? done(f.sides, 'MusicBrainz') : undefined); };
   const fromApple = async () => { const ap = await lend(`a${a.id}`, () => albumFromApple(a, p)); if (ap) a.apple ??= ap.apple; return ap && done(ap.pressings[0].sides, 'Apple Music'); };
   // MusicBrainz 五秒还没回话，就同时去问 Apple，谁先有就用谁的
   const wait = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>(ok => setTimeout(() => ok(null), ms))]), one = wait(fromMb(), 20000), soon = await Promise.race([one, new Promise<'慢'>(ok => setTimeout(() => ok('慢'), 5000))]); if (soon && soon !== '慢') return soon;
   const two = fromApple(), got = await Promise.any([one, two].map(x => x.then(p => p ?? Promise.reject(new Error('没有'))))).catch(() => undefined); if (got) return got;
-  return done(blank({ ...a, kind: p.size === 7 ? 's' : a.kind }).sides, (await one) === null || (await two) === null ? 'missed' : 'none');
+  return done(blank({ ...a, kind: p.size === 7 ? 's' : a.kind }, discs).sides, (await one) === null || (await two) === null ? 'missed' : 'none');
 }
 async function fromMusicBrainz(row: Album): Promise<Album | undefined> {
   const mb = row.mb ?? await findMusicBrainz(row); if (!mb) return; const a = await loadMusicBrainz(mb); if (!a.pressings.length) return;
   const x = { ...a, year: a.year || row.year, genre: row.genre }; cache.set(key('musicbrainz', a.id), x); return x;
 }
-export async function getPressing(a: Album, id: string): Promise<Pressing> {
-  const p = a.pressings.find(x => x.id === id); if (!p) throw new Error('没有这个版本'); if (p.sides.length) return p;
-  const f = await (a.source === 'archive' ? fillOld(a, p) : a.source === 'musicbrainz' ? fillMusicBrainz(p) : discogsToken.get() ? fillDiscogs(p) : borrow(a, p)), i = a.pressings.findIndex(x => x.id === id); if (f.borrowed !== 'missed') a.pressings[i] = f; return f;
+/** 连着 Discogs 的 CD：版本和曲目手上都有，只差这一版的照片和条码 */
+export const lacksPhotos = (a: Album, p: Pressing) => CD && a.source === 'discogs' && !!p.sides.length && !p.shots && !!discogsToken.get();
+/** 照片来得慢就先不等，晚到的留给下一次打开；没取到的照样能看能放 */
+async function withPhotos(a: Album, p: Pressing, wait: number): Promise<Pressing> {
+  const got = photosFor(p).then(x => { const f = { ...p, ...x }, i = a.pressings.findIndex(y => y.id === p.id); if (i >= 0) a.pressings[i] = f; return f; }, () => p); return Promise.race([got, new Promise<Pressing>(ok => setTimeout(() => ok(p), wait))]);
+}
+export async function getPressing(a: Album, id: string, wait = 15000): Promise<Pressing> {
+  const p = a.pressings.find(x => x.id === id); if (!p) throw new Error('没有这个版本'); if (p.sides.length) return lacksPhotos(a, p) ? withPhotos(a, p, wait) : p;
+  const f = await (a.source === 'archive' ? fillOld(a, p) : a.source === 'musicbrainz' ? fillMusicBrainz(p) : discogsToken.get() ? fillDiscogs(p) : borrow(a, p)), i = a.pressings.findIndex(x => x.id === id); /* 那边登记了这张 CD，却没写曲目：整张当一首 */ if (CD && !f.sides.some(s => s.tracks.length)) f.sides = blank(a, Math.max(1, f.sides.length / 2)).sides; if (f.borrowed !== 'missed') a.pressings[i] = f; return f;
 }
 export const byYear = (l: Pressing[]) => [...l].sort((x, y) => (x.year || '9999').localeCompare(y.year || '9999'));
 /** 没挑版本时用哪一版：精选指定的，或最早的 */

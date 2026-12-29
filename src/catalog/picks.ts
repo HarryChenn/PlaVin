@@ -1,3 +1,4 @@
+import { CD } from '../medium';
 import type { Album, Pressing } from './types';
 import { caa } from './all';
 import { again } from '../again';
@@ -12,4 +13,5 @@ const press = (a: Raw, p: Raw['ps'][number]): Pressing => {
 };
 export const toAlbum = (a: Raw): Album => ({ id: a.id, source: 'picks', title: a.title, artist: a.artist, alias: a.alias, year: a.year, genre: a.genre, palette: a.palette, plain: a.plain, mb: a.mb, coverUrl: a.mb && caa(a.mb), star: a.star ? String(a.star) : undefined, apple: { id: a.apple, store: a.store ?? 'us' }, link: `https://www.discogs.com/master/${a.id}`, pressings: a.ps.map(p => press(a, p)) });
 let all: Promise<Album[]> | undefined;
-export const picks = () => all ??= again(() => import('./picks.json')).then(m => (m.default as unknown as Raw[]).map(toAlbum));
+/** 精选是黑胶的，CD 那边没有 */
+export const picks = () => all ??= CD ? Promise.resolve([]) : again(() => import('./picks.json')).then(m => (m.default as unknown as Raw[]).map(toAlbum));

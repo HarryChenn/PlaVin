@@ -1,3 +1,4 @@
+import { R } from '../medium';
 import { ArrowLeft, ArrowRight, Disc3, History, LayoutGrid, Music2, Search, X } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rankOf } from '../catalog/all';
@@ -8,7 +9,7 @@ import { artistOf, songOf, titleOf } from '../catalog/named';
 import { plainAsk } from '../catalog/plain';
 import { type Found, noBarcode, ready, searchAll } from '../catalog/seek';
 import { styleName } from '../catalog/styles';
-import { getLang, L } from '../i18n';
+import { getLang, L, M } from '../i18n';
 import { asks, forget, remember, ways } from './asks';
 import { Cover, errText, IconBtn, place, useKeyboard } from './bits';
 import { ScanBtn } from './Scan';
@@ -26,7 +27,7 @@ export function Asked({ ask, changed }: { ask: (q: string) => void; changed?: ()
 /** 搜索框底下那句话：正在找、换了什么写法、没找到。none：什么都还没列出来 */
 export function saidOf(text: string, hit: Found | undefined, none: boolean): string {
   if (hit?.of !== text) return L('正在找…', 'Searching…');
-  if (hit.guess && hit.fix) { const to = hit.fix.to; return hit.fix.whose ? L(`没有找到“${text}”，下面是${to}的唱片`, `Nothing for “${text}”. Records by ${to}`) : hit.fix.han ? L(`下面是 ${to}`, `Showing ${to}`) : L(`没有“${text}”，下面是 ${to}`, `Nothing for “${text}”. Showing ${to}`); }
+  if (hit.guess && hit.fix) { const to = hit.fix.to; return hit.fix.whose ? M(`没有找到“${text}”，下面是${to}的唱片`, `Nothing for “${text}”. Records by ${to}`, `没有找到“${text}”，下面是${to}的 CD`, `Nothing for “${text}”. CDs by ${to}`) : hit.fix.han ? L(`下面是 ${to}`, `Showing ${to}`) : L(`没有“${text}”，下面是 ${to}`, `Nothing for “${text}”. Showing ${to}`); }
   return !none ? '' : !hit.done ? L('正在找…', 'Searching…') : hit.err ? errText(hit.err) : noBarcode(text) || L('没有找到。换个写法，或只搜艺人。', 'Nothing found. Try another spelling, or just the artist.');
 }
 
@@ -70,8 +71,8 @@ export function Finder({ close, home }: { close: () => void; /** 是从首页点
           {genre !== undefined && <li><a href={toHash({ tab: genre, q: '', dec: era, kind: '' })} onClick={() => leave(0)}><span className="face"><LayoutGrid /></span><span><strong>{kindName(genre)}</strong><small>{[L('分类', 'Category'), era && eraName(era)].filter(Boolean).join(' · ')}</small></span></a></li>}
           {genre === undefined && at?.style && <li><a href={listAt('style', at.style, era)} onClick={() => leave()}><span className="face"><Music2 /></span><span><strong>{styleName(at.style)}</strong><small>{L('风格', 'Style')}</small></span></a></li>}
           {houseFirst(text, at?.label, stars, rankOf) ? [house, who] : [who, house]}
-          {list.slice(0, songs.length ? 5 : 7).map(a => <li key={a.source + a.id}><a href={`#/album/${a.source}/${encodeURIComponent(a.id)}${no.has(a.id) ? `/${encodeURIComponent(no.get(a.id)!.p.id)}` : ''}`} onClick={() => leave()}><Cover a={a} size={160} seek="slow" /><span><strong>{titleOf(a)}</strong><small>{[artistOf(a.artist), no.get(a.id)?.no ?? a.year].filter(Boolean).join(' · ')}</small></span></a></li>)}
-          {songs.map(x => <li key={'s' + x.a.id + x.title}><a href={`#/album/discogs/${x.a.id}`} onClick={() => { leave(); place.song = x.title; }}><Cover a={x.a} size={160} seek="slow" /><span><strong>{songOf(x.title)}</strong><small>{[L('歌曲', 'Song'), artistOf(x.artist), titleOf(x.a)].join(' · ')}</small></span></a></li>)}
+          {list.slice(0, songs.length ? 5 : 7).map(a => <li key={a.source + a.id}><a href={`${R}/album/${a.source}/${encodeURIComponent(a.id)}${no.has(a.id) ? `/${encodeURIComponent(no.get(a.id)!.p.id)}` : ''}`} onClick={() => leave()}><Cover a={a} size={160} seek="slow" /><span><strong>{titleOf(a)}</strong><small>{[artistOf(a.artist), no.get(a.id)?.no ?? a.year].filter(Boolean).join(' · ')}</small></span></a></li>)}
+          {songs.map(x => <li key={'s' + x.a.id + x.title}><a href={`${R}/album/discogs/${x.a.id}`} onClick={() => { leave(); place.song = x.title; }}><Cover a={x.a} size={160} seek="slow" /><span><strong>{songOf(x.title)}</strong><small>{[L('歌曲', 'Song'), artistOf(x.artist), titleOf(x.a)].join(' · ')}</small></span></a></li>)}
           {!none && <li className="more"><a href={toHash({ tab: 'all', q, dec: '', kind: '' })} onClick={() => leave(0)}><span className="face"><ArrowRight /></span><strong>{L('全部结果', 'All results')}</strong></a></li>}
         </ul></div>}
     </div></dialog>;

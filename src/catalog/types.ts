@@ -69,8 +69,30 @@ export interface Side { name: string; tracks: Track[]; label?: string; rpm?: Rpm
 /** 套装里一张碟自己的大小、转速和外形 */
 export interface Plate { size: DiscSize; rpm: Rpm; mixed?: Rpm[]; inch?: string; shape?: Shape; weight: number; largeHole?: boolean }
 
+/** CD 装在什么里：jewel 塑料盒、slim 薄塑料盒、fat 双碟厚盒、digipak 纸板夹塑料托、book 书本式、card 硬纸套、mini 日本那种缩小的 LP 封套、paper 薄纸套、snap 8 厘米单曲的长条纸壳、box 盒装 */
+export type CdCase = 'jewel' | 'slim' | 'fat' | 'digipak' | 'book' | 'card' | 'mini' | 'paper' | 'snap' | 'box';
+export interface CdSpec {
+  kind: 'cd' | 'sacd' | 'hybrid';
+  case: CdCase;
+  /** 8 厘米的小碟 */
+  small?: true;
+  /** 金碟 */
+  gold?: true;
+  /** 盘面用的材料、工艺：SHM-CD、Blu-spec CD2、HDCD、XRCD */
+  tech?: string[];
+  /** 装碟的托：没写就是黑的（早年）或透明的（九十年代中以后） */
+  tray?: string;
+  /** 歌词本几页 */
+  pages?: number;
+  /** 折门、对开的封套 */
+  fold?: true;
+  /** 同一套里还有什么：DVD、黑胶 */
+  extra?: string[];
+}
 export interface Pressing {
   id: string;
+  /** 是 CD 的话，它自己的规格；尺寸、转速这些黑胶的项目用不上 */
+  cd?: CdSpec;
   /** 这一版自己的名字 */
   title?: string;
   year: string;

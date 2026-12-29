@@ -1,4 +1,5 @@
 import { printed, printedBy } from '../catalog/named';
+import { CD } from '../medium';
 import { L } from '../i18n';
 import type { Album, Pressing, Track, VinylLook } from '../catalog/types';
 import { rng } from '../rng';
@@ -15,6 +16,11 @@ export function canvas(w: number, h = w): [HTMLCanvasElement, Ctx] { const c = d
 export const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 export const lum = (hex: string) => { const [r, g, b] = rgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
 const disc = (g: Ctx, x: number, y: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+/** 画的封面上那张 CD：两道对着的反光，中间一圈透明的、一个大孔 */
+function compact(g: Ctx, x: number, y: number, r: number, f: string, paper: string) {
+  disc(g, x, y, r, f); g.save(); g.fillStyle = '#fff'; for (const [at, wide, a] of [[-0.9, 0.34, 0.2], [-0.9, 0.16, 0.26]]) for (const o of [0, Math.PI]) { g.globalAlpha = a; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, at + o - wide, at + o + wide); g.fill(); } g.restore();
+  disc(g, x, y, r * 0.37, paper); g.save(); g.globalAlpha = 0.45; disc(g, x, y, r * 0.35, f); g.restore(); disc(g, x, y, r * 0.125, paper);
+}
 export function fit(g: Ctx, text: string, max: number, size: number, weight = 700, stretch = 100) {
   let s = size; do { g.font = `${weight} ${s}px ${FONT}`; (g as unknown as { fontStretch: string }).fontStretch = stretch < 90 ? 'condensed' : stretch > 110 ? 'expanded' : 'normal'; s *= 0.94; } while (g.measureText(text).width > max && s > 8);
 }
@@ -76,7 +82,7 @@ export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist
   g.save(); g.scale(size / 1000, size / 1000); g.beginPath(); g.rect(0, 0, 1000, 1000); g.clip(); g.fillStyle = p0; g.fillRect(0, 0, 1000, 1000);
   if (a.plain) { g.strokeStyle = p1; g.lineWidth = 6; g.strokeRect(46, 46, 908, 908); g.strokeRect(62, 62, 876, 876); if (!inside) { // 两面各一首的，歌名分两行
     const name = printed(a.title), two = name.split(' / '), pair = two.length === 2 && name.length > 24; g.textAlign = 'center'; g.fillStyle = p2; if (pair) two.forEach((t, i) => { fit(g, t, 780, 50, 800); g.fillText(t, 500, 146 + i * 60); }); else { g.fillText(brief(g, printed(a.title), 760, 84, 800), 500, 200); } g.fillStyle = p1; g.fillText(brief(g, printedBy(a.artist), 760, 44, 500), 500, 262); g.textAlign = 'left'; } }
-  else if (!inside) { const q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : ink; disc(g, 690, 690, 250, q); disc(g, 690, 690, 86, p2); disc(g, 690, 690, 10, p0); pair(166, 112); }
+  else if (!inside) { const q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : ink; if (CD) compact(g, 690, 690, 250, q, p0); else { disc(g, 690, 690, 250, q); disc(g, 690, 690, 86, p2); disc(g, 690, 690, 10, p0); } pair(166, 112); }
   // 纸张颗粒
   g.globalAlpha = 0.05; for (let i = 0; i < 2600; i++) { g.fillStyle = i % 2 ? '#fff' : '#000'; g.fillRect(R() * 1000, R() * 1000, 2.2, 2.2); }
   g.restore();
@@ -84,7 +90,7 @@ export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist
 
 /** 圆头像里没有封面图时：画一张小唱片，不留被圆边切断的字。配色照名字挑，几位并排不全是一个颜色 */
 export function drawFace(g: Ctx, size: number, a: Pick<Album, 'artist'>) {
-  const pal = PALETTES[a.artist.length % PALETTES.length], [p0, p1, p2] = pal, q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : inkOn(p0, pal); g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = q; g.fillRect(0, 0, 1000, 1000);
+  const pal = PALETTES[a.artist.length % PALETTES.length], [p0, p1, p2] = pal, q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : inkOn(p0, pal); g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = q; g.fillRect(0, 0, 1000, 1000); if (CD) { compact(g, 500, 500, 340, p0, q); g.restore(); return; }
   g.strokeStyle = p0; g.lineWidth = 3; g.globalAlpha = 0.16; for (let r = 230; r < 480; r += 34) { g.beginPath(); g.arc(500, 500, r, 0, 7); g.stroke(); } g.globalAlpha = 1; disc(g, 500, 500, 176, p2); disc(g, 500, 500, 22, p0); g.restore();
 }
 /** 封面上哪一块最有看头：缩成 24×24 再比明暗起伏，细小的字缩没了，不会专挑有字的地方 */
@@ -107,7 +113,7 @@ export const linesOf = (ts: Track[]): { head?: string; t: Track; i: number }[] =
 function sidesList(g: Ctx, p: Pressing, x: number, y: number, w: number, room: number, cols: number, ink: string) {
   const list = p.sides.filter(s => s.tracks.length); if (list.length > 12) cols = Math.max(cols, 4); const rows = Math.ceil(list.length / cols), gap = cols > 3 ? 26 : 40, head = list.length > 12 ? 40 : 58, cw = (w - gap * (cols - 1)) / cols, most = Math.max(1, ...list.map(s => linesOf(s.tracks).length)), lh = Math.min(33, (room / Math.max(1, rows) - head) / most), z = Math.min(23, lh * 0.72); let low = y; g.fillStyle = ink;
   list.forEach((s, i) => {
-    const X = x + (i % cols) * (cw + gap), row = Math.floor(i / cols), Y = y + row * (most * lh + head); g.textAlign = 'left'; g.font = `800 ${Math.max(18, z)}px ${FONT}`; g.fillText(L(`${s.name} 面`, `Side ${s.name}`), X, Y);
+    const X = x + (i % cols) * (cw + gap), row = Math.floor(i / cols), Y = y + row * (most * lh + head); g.textAlign = 'left'; g.font = `800 ${Math.max(18, z)}px ${FONT}`; g.fillText(p.cd ? list.length > 1 ? `DISC ${i + 1}` : '' : L(`${s.name} 面`, `Side ${s.name}`), X, Y);
     linesOf(s.tracks).forEach(({ head, t, i: no }, k) => { const v = Y + 3 + lh * (k + 1), time = t.duration && !t.assumed ? fmt(t.duration) : ''; g.textAlign = 'left'; low = Math.max(low, v); if (head) { g.fillText(brief(g, head, cw, z, 700), X, v); return; } g.font = `500 ${z}px ${FONT}`; g.fillText(`${no + 1}`, X, v); let n = printed(t.title, true); const max = cw - z * 1.4 - (time ? g.measureText(time).width + 16 : 0); while (g.measureText(n).width > max && n.length > 4) n = n.slice(0, -2) + '…'; g.fillText(n, X + z * 1.4, v); g.textAlign = 'right'; g.fillText(time, X + cw, v); });
   }); g.textAlign = 'left'; return low;
 }

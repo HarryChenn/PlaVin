@@ -2,17 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Crop, RotateCcw, X } from 'lucide-react';
 import { fair, facesOf, pickFace, quadOf, setQuad, shotKey, spreads, WHOLE, type Side } from '../catalog/faces';
 import type { Album, Pressing } from '../catalog/types';
-import { L } from '../i18n';
+import { L, M } from '../i18n';
+import { CD } from '../medium';
 import { canvas, drawBack, drawGate } from '../scene/art';
 import { drawBagged } from '../scene/house';
+import { drawInlay } from '../cd/case';
 import { halfOf } from '../scene/warp';
 import { IconBtn } from './bits';
 
 /** 封套用哪张照片：列出这一版在 Discogs 上的照片，点哪张就换成哪张；带着背景的，把四个角拖到封套的角上。折门打开时换的是里面。mended 是换过以后要做的事，trimmed 是裁的时候 */
 export function Faces({ a, p, rear, gate, turn, mended, trimmed, close, boxRef }: { a: Album; p: Pressing; rear: boolean; gate?: boolean; turn: (rear: boolean) => void; mended: () => void; trimmed: () => void; close: () => void; boxRef: React.RefObject<HTMLElement | null> }) {
-  const side: Side = gate ? 'gate' : rear ? 'rear' : 'front', url = gate ? p.gateUrl : rear ? p.backUrl ?? p.bagBack ?? p.bagUrl : p.coverUrl ?? p.bagUrl, shots = gate ? spreads(p) : p.shots ?? [], [cut, setCut] = useState(''), lp = /\b(LP|Album|Mini-Album|Compilation)\b/.test(p.notes ?? '');
+  const side: Side = gate ? 'gate' : rear ? 'rear' : 'front', url = gate ? p.gateUrl : rear ? p.backUrl ?? p.bagBack ?? p.bagUrl : p.coverUrl ?? p.bagUrl, shots = gate ? spreads(p) : p.shots ?? [], [cut, setCut] = useState(''), lp = CD || /\b(LP|Album|Mini-Album|Compilation)\b/.test(p.notes ?? '');
   const pick = (v: string) => { pickFace(p.id, side, v); Object.assign(p, facesOf(p)); mended(); }, /** 不用照片时是什么样：封底照资料画；单曲装进纸袋；专辑用这张专辑的封面 */ other = gate || rear || !lp ? '-' : '=', others = gate || (rear ? !p.bagUrl : !lp || !!a.coverUrl && !shots.some(s => shotKey(s.u) === shotKey(a.coverUrl!)));
-  const name = gate ? L('折页的照片', 'Gatefold photos') : L('封套的照片', 'Sleeve photos');
+  const name = gate ? L('折页的照片', 'Gatefold photos') : M('封套的照片', 'Sleeve photos', '盒子的照片', 'Case photos');
   useEffect(() => setCut(''), [side, p.id]);
   return <aside ref={boxRef} className="panel faces" aria-label={name}>
     <div className="head">{cut ? <h2>{L('裁掉背景', 'Crop')}</h2>  : gate ? <h2>{L('折页里面', 'Inside the gatefold')}</h2> : <div className="seg" role="group" aria-label={L('哪一面', 'Side')}>{[false, true].map(r => <button key={+r} aria-pressed={rear === r} onClick={() => turn(r)}>{r ? L('封底', 'Back') : L('封面', 'Front')}</button>)}</div>}
@@ -26,7 +28,7 @@ export function Faces({ a, p, rear, gate, turn, mended, trimmed, close, boxRef }
 }
 /** 画好了当图片放：圆角的面板里再有圆角的画布，Chrome 会把后面的 3D 画面丢掉 */
 function Drawn({ a, p, rear, gate }: { a: Album; p: Pressing; rear: boolean; gate?: boolean }) {
-  const [src, set] = useState(''); useEffect(() => { const [c, g] = canvas(240); if (gate) { c.width = 480; drawGate(g, 240, a, p, true); g.translate(240, 0); drawGate(g, 240, a, p, false); } else if (rear && !p.bare) drawBack(g, 240, a, p); else drawBagged(g, 240, a, p); set(c.toDataURL()); }, [a, p, rear, gate, p.bare]);
+  const [src, set] = useState(''); useEffect(() => { const [c, g] = canvas(240); if (gate) { c.width = 480; drawGate(g, 240, a, p, true); g.translate(240, 0); drawGate(g, 240, a, p, false); } else if (rear && CD) drawInlay(g, 240, 240, a, p); else if (rear && !p.bare) drawBack(g, 240, a, p); else drawBagged(g, 240, a, p); set(c.toDataURL()); }, [a, p, rear, gate, p.bare]);
   return src ? <img src={src} alt="" /> : null;
 }
 const CORNERS: [string, string][] = [['左上角', 'Top left corner'], ['右上角', 'Top right corner'], ['右下角', 'Bottom right corner'], ['左下角', 'Bottom left corner']];

@@ -1,5 +1,7 @@
 import type { Album, Pressing } from './types';
 import { own } from '../again';
+import { CD, FIND, OTHER } from '../medium';
+import { cdFromDump } from '../cd/parse';
 import { type Entry, fold, isBy, peekRow, toEntry, type Row } from './all';
 import { fromDump } from './discogs';
 import { makersOf, nicked, spelt } from './nick';
@@ -15,11 +17,13 @@ function once<T>(k: string, f: () => Promise<T>): Promise<T> {
   let p = kept.get(k) as Promise<T> | undefined; if (p) { kept.delete(k); kept.set(k, p); return p; } kept.set(k, p = f()); p.catch(() => { if (kept.get(k) === p) kept.delete(k); });
   const like = /^a\d/.test(k), all = [...kept.keys()].filter(x => /^a\d/.test(x) === like); if (all.length > ROOM(k)) kept.delete(all.find(x => !/meta$|^styles$/.test(x))!); return p;
 }
-const file = async (n: string) => { const r = await own('find/' + n); if (r.status === 404 || r.headers.get('content-type')?.startsWith('text/html')) return; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
+const file = async (n: string, home = FIND) => { const r = await own(home + n); if (r.status === 404 || r.headers.get('content-type')?.startsWith('text/html')) return; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
 /** 碎片都是 gzip 过的：网站上限 1 GB，不压放不下 */
 const open = async (n: string) => { const r = await file(n + '.z'); return r?.body ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) : undefined; };
+/** 一片版本和曲目：黑胶的是 gzip，CD 的多数是自家压的，看第一个字节（tools/press.mjs） */
+const slab = async (n: number) => { if (!CD) return (await open(`a/${n}`))?.text(); const r = await file(`a/${n}.z`); if (!r) return; const b = new Uint8Array(await r.arrayBuffer()); return b[0] === 0x50 ? (await import('../cd/press')).unpress(b) : new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); };
 const bin = (n: string) => once(n, async () => { const r = await open(n); return r && new Uint8Array(await r.arrayBuffer()); });
-export const deepMeta = (at = '') => once(at + 'meta', async () => { const r = await file(at + 'meta.json'); return r && await r.json() as Meta; });
+export const deepMeta = (at = '') => once(at + 'meta', async () => { const r = await file(at + 'meta.json'); /* CD 只有这一份资料：连总表都没有是没连上，不是没有这张 */ if (!r && CD) throw new Error('HTTP 404'); return r && await r.json() as Meta; });
 const rows = (m: Meta, n: number, at = '') => once(at + 'r' + n, async () => { let who = ''; return ((await (await open(`${at}r/${n}`))?.text()) ?? '').split('\n').map(l => { const [id, title, a, y, bits, mb, kind] = l.split('\t'); who = a || who; const e = toEntry([+id || 0, title, who, +y || 0, parseInt(bits, 36), mb] as Row); if (id[0] === 'r') { e.a.id = id; e.a.link = `https://www.discogs.com/release/${id.slice(1)}`; } if (kind === 's' || kind === 'e') e.a.kind = kind; return e; }); });
 const row = async (m: Meta, i: number, at = '') => (await rows(m, Math.floor(i / m.per), at))[i % m.per];
 
@@ -214,6 +218,12 @@ export async function stylesOf(id: string): Promise<string[]> {
   const r = new Bytes(b), n = r.int(); let at = -1, skip = 0, len = 0; for (let i = 0, p = 0; i < n; i++) { p += r.int(); if (p === k) at = i; } if (at < 0) return []; for (let i = 0; i < n; i++) { const c = r.int(); if (i < at) skip += c; else if (i === at) len = c; }
   while (skip--) r.int(); return Array.from({ length: len }, () => s.list[r.int()][0]);
 }
+/** 这张专辑在另一边（黑胶、CD）有没有：只看编号，不取名单 */
+export async function deepTwin(id: string): Promise<boolean> {
+  const k = keyOf(id); if (!Number.isFinite(k)) return false; const m = await once('twin-meta', async () => { const r = await file('meta.json', OTHER); return r && await r.json() as Meta; }); if (!m) return false;
+  const b = await once(`twin-i${Math.floor(k / 2) % m.ids}`, async () => { const r = await file(`i/${Math.floor(k / 2) % m.ids}.z`, OTHER); return r?.body ? new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : undefined; }); if (!b) return false;
+  const r = new Bytes(b); for (let p = 0; !r.end;) { p += r.int(); r.int(); if (p === k) return true; if (p > k) return false; } return false;
+}
 /** 按编号取一张 */
 export async function deepRow(id: string): Promise<Album | undefined> {
   const m = await deepMeta(), k = keyOf(id); if (!m || !Number.isFinite(k)) return; const b = await bin(`i/${Math.floor(k / 2) % m.ids}`); if (!b) return;
@@ -246,8 +256,8 @@ export async function deepAlbum(id: string): Promise<Pressed | undefined> {
 async function part(id: string) {
   const m = await deepMeta(), k = keyOf(id); if (!m?.albums || !Number.isFinite(k)) return; const n = Math.floor(k / 2) % m.albums;
   // 按列存的，写法见 tools/dump/pack.go
-  const c = await once('a' + n, async () => { const t = await (await open(`a/${n}`))?.text(); return t?.split('\x02').map(x => x.split('\n')); }), at = c?.[0].indexOf(id) ?? -1; if (!c || at < 0) return;
+  const c = await once('a' + n, async () => { const t = await slab(n); return t?.split('\x02').map(x => x.split('\n')); }), at = c?.[0].indexOf(/* CD 的片里只写除以片数的商 */ CD ? (id[0] === 'r' ? 'r' : '') + Math.floor(k / 2 / m.albums) : id) ?? -1; if (!c || at < 0) return;
   return { c, at, sum: (l: string[], n: number) => { let s = 0; for (let i = 0; i < n; i++) s += +l[i]; return s; } };
 }
 /** 切片里的第 k 个版本，带上它那份曲目 */
-function version({ c, at, sum }: NonNullable<Awaited<ReturnType<typeof part>>>, k: number): Pressing { const n = sum(c[2], at) + +c[9][k], s = sum(c[11], n); return fromDump(c.slice(3, 11).map(x => x[k]), Array.from({ length: +c[11][n] }, (_, j) => c.slice(12, 16).map(x => x[s + j]))); }
+function version({ c, at, sum }: NonNullable<Awaited<ReturnType<typeof part>>>, k: number): Pressing { const n = sum(c[2], at) + +c[9][k], s = sum(c[11], n); return (CD ? cdFromDump : fromDump)(c.slice(3, 11).map(x => x[k]), Array.from({ length: +c[11][n] }, (_, j) => c.slice(12, 16).map(x => x[s + j]))); }

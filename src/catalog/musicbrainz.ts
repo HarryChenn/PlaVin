@@ -4,6 +4,9 @@ import { parseHolo, parseShape } from './shape';
 import { caa, fold } from './all';
 import { standard } from './guess';
 import { tongues } from './words';
+import { CD } from '../medium';
+import { cdPressing, isMbCd, mbFormats, mbRows } from '../cd/live';
+import { discsOf as cdDiscs } from '../cd/parse';
 
 export const MB = 'https://musicbrainz.org/ws/2';
 const API = MB, CAA = 'https://coverartarchive.org';
@@ -26,7 +29,8 @@ interface MbMedium { format?: string | null; 'track-count'?: number; tracks?: Mb
 export interface MbArtist { id: string; name: string; 'sort-name'?: string; country?: string; aliases?: { name: string }[] | null }
 export interface MbRelease { id: string; title: string; status?: string | null; score?: number; 'artist-credit'?: Credit[]; 'release-group'?: MbRg; date?: string; country?: string | null; barcode?: string | null; packaging?: string | null; disambiguation?: string; 'label-info'?: { 'catalog-number'?: string | null; label?: { name: string } | null }[]; media?: MbMedium[]; 'cover-art-archive'?: { front: boolean; back: boolean } }
 const credit = (c?: Credit[]) => (c ?? []).map(x => x.name + (x.joinphrase ?? '')).join('');
-const isVinyl = (m: MbMedium) => /vinyl|shellac/i.test(m.format ?? ''), heard = (m: MbMedium) => !/DVD|Blu-ray|VHS|Video/i.test(m.format ?? '');
+/** 黑胶那边只要黑胶，CD 那边只要 CD */
+const WANT = CD ? '*CD*' : '*vinyl*', isOurs = (m: MbMedium) => CD ? isMbCd(m.format ?? '') : /vinyl|shellac/i.test(m.format ?? ''), heard = (m: MbMedium) => !/DVD|Blu-ray|VHS|Video/i.test(m.format ?? '');
 const toTrack = (t: MbTrack): Track => ({ id: t.id, title: t.title, duration: t.length ? t.length / 1000 : 210, ...(t.length ? {} : { assumed: true }) });
 
 const link = (id: string) => `https://musicbrainz.org/release-group/${id}`, year = (d?: string) => (d ?? '').slice(0, 4);
@@ -49,15 +53,15 @@ export async function searchMusicBrainz(q: string, put: (l: Album[], who?: MbArt
     for (let off = 0; off < 300; off += 100) { const r = await getJson<{ 'release-groups': MbRg[]; 'release-group-count': number }>(`${API}/release-group?artist=${who.id}&release-group-status=website-default&inc=artist-credits&limit=100&offset=${off}&fmt=json`); gs.push(...r['release-groups']); if (off + 100 >= r['release-group-count']) break; }
     const fit = gs.filter(g => !(g['secondary-types'] ?? []).some(t => /Mixtape|DJ-mix|Interview|Audio|Spoken/.test(t)) && rest.every(x => fold(g.title).includes(x))).sort((a, b) => (a['secondary-types']?.length ?? 0) - (b['secondary-types']?.length ?? 0) || (a['first-release-date'] || '9999').localeCompare(b['first-release-date'] || '9999')), take = (t: string, f: (g: MbRg) => boolean = () => true) => add(fit.filter(g => g['primary-type'] === t && f(g)).map(g => toAlbum(g, credit(g['artist-credit']) || who.name, names.join(' / '))));
     take('Album'); take('EP'); if (rest.length || whole) take('Single'); if (!put(all(), who, names) || whole) return all();
-    if (!rest.length && fit.some(g => g['primary-type'] === 'Single')) { const v = new Set((await releases(`arid:${who.id} AND primarytype:single AND format:*vinyl*`)).map(r => r['release-group']?.id)); take('Single', g => v.has(g.id)); if (!put(all(), who, names)) return all(); }
+    if (!rest.length && fit.some(g => g['primary-type'] === 'Single')) { const v = new Set((await releases(`arid:${who.id} AND primarytype:single AND format:${WANT}`)).map(r => r['release-group']?.id)); take('Single', g => v.has(g.id)); if (!put(all(), who, names)) return all(); }
   }
   if (whole) return all();
   // 7 寸、12 寸的格式写作 7" Vinyl，要用通配才搜得到
-  add((await releases(`${w.split(' ').map(x => `(release:"${x}" OR artist:"${x}")`).join(' AND ')} AND format:*vinyl*`)).flatMap(r => r['release-group'] ? [toAlbum(r['release-group'], credit(r['artist-credit']))] : [])); put(all(), hit?.who, hit?.names); return all();
+  add((await releases(`${w.split(' ').map(x => `(release:"${x}" OR artist:"${x}")`).join(' AND ')} AND format:${WANT}`)).flatMap(r => r['release-group'] ? [toAlbum(r['release-group'], credit(r['artist-credit']))] : [])); put(all(), hit?.who, hit?.names); return all();
 }
 /** 印着这个条码的唱片：哪张专辑、登记了哪些编号。有黑胶就只要黑胶（同一家厂的 CD 条码不同，多半不会混）。开头的 0 有的登记、有的没登记 */
 export async function listed(code: string): Promise<{ a: Album; nos: string[]; vinyl: boolean }[]> {
-  const l = (await releases(`barcode:(${[code, code.length === 12 ? '0' + code : code.replace(/^0/, '')].filter((x, i, all) => all.indexOf(x) === i).map(x => `"${x}"`).join(' OR ')})`)).filter(r => r['release-group']), disc = l.filter(r => r.media?.some(isVinyl)), out = new Map<string, { a: Album; nos: string[]; vinyl: boolean }>();
+  const l = (await releases(`barcode:(${[code, code.length === 12 ? '0' + code : code.replace(/^0/, '')].filter((x, i, all) => all.indexOf(x) === i).map(x => `"${x}"`).join(' OR ')})`)).filter(r => r['release-group']), disc = l.filter(r => r.media?.some(isOurs)), out = new Map<string, { a: Album; nos: string[]; vinyl: boolean }>();
   for (const r of disc.length ? disc : l) { const g = r['release-group']!, nos = (r['label-info'] ?? []).map(x => x['catalog-number'] ?? '').filter(x => /\d/.test(x)), had = out.get(g.id); if (had) had.nos.push(...nos.filter(n => !had.nos.includes(n))); else out.set(g.id, { a: toAlbum(g, credit(r['artist-credit'])), nos: [...new Set(nos)], vinyl: disc.length > 0 }); }
   return [...out.values()];
 }
@@ -77,13 +81,15 @@ export async function loadMusicBrainz(id: string): Promise<Album> {
   return { id, mb: id, source: 'musicbrainz', title: g?.title ?? '', artist: credit(g?.['artist-credit'] ?? list[0]?.['artist-credit']), year: year(g?.['first-release-date']), genre: '', coverUrl: caa(id), link: link(id), ...(ts?.length ? { guess: 'MusicBrainz' as const, pressings: [standard(ts, year(g?.['first-release-date']))] } : { pressings: vinyl }) };
 }
 export function toPressing(r: MbRelease): Pressing | null {
-  const media = (r.media ?? []).filter(isVinyl); if (!media.length) return null;
+  const media = (r.media ?? []).filter(isOurs); if (!media.length) return null;
+  if (CD) { const li = r['label-info']?.[0], all = r.media ?? []; return { ...cdPressing({ id: r.id, year: (r.date ?? '').slice(0, 4), country: r.country ?? '', label: li?.label?.name ?? '', catno: li?.['catalog-number'] ?? '' }, mbFormats([...media, ...all.filter(m => !isOurs(m))].map(m => m.format || 'Other'), r.packaging ?? '', r.disambiguation ?? ''), media[0].tracks ? mbRows(media) : []), title: r.title, barcode: r.barcode || undefined }; }
   const fm = media[0].format ?? '', note = r.disambiguation ?? '', shape = parseShape(fm, note), holo = parseHolo(note), size = parseSize(fm), li = r['label-info']?.[0], assumed: string[] = [], look = parseVinylLook(note), w = parseWeight(note);
   if (shape === 'unknown') assumed.push('外形'); if (look.style === 'black' && !/black/i.test(note)) assumed.push('胶色'); if (!w) assumed.push('克重'); if (!/\b(33|45|78)\b/.test(note)) assumed.push('转速');
   return { id: r.id, title: r.title, year: (r.date ?? '').slice(0, 4), country: r.country ?? '', label: li?.label?.name ?? '', catno: li?.['catalog-number'] ?? '', barcode: r.barcode || undefined, size, rpm: /shellac/i.test(fm) ? 78 : parseRpm(note, size), weight: w ?? (size === 7 ? 40 : 140), look: { ...look, text: look.style === 'black' ? 'Black' : look.text }, ...(shape && shape !== 'unknown' ? { shape } : {}), holo, packaging: parsePackaging(r.packaging ?? ''), inner: 'white', notes: [media.length > 1 ? `${media.length}×LP` : '', note].filter(Boolean).join('，'), sides: media[0].tracks ? toSides(media) : [], assumed };
 }
 /** A1/B2 式编号直接分面；没有字母时按时长对半分 */
 export function toSides(media: MbMedium[]): Side[] {
+  if (CD) return cdDiscs(mbRows(media), media.length);
   const out: Side[] = [];
   media.forEach((m, mi) => {
     const ts = m.tracks ?? [], letters = ts.map(t => /^([A-Z])\d*/.exec(t.number)?.[1]), base = String.fromCharCode(65 + mi * 2), next = String.fromCharCode(66 + mi * 2);
@@ -93,5 +99,5 @@ export function toSides(media: MbMedium[]): Side[] {
 }
 export async function fillMusicBrainz(p: Pressing): Promise<Pressing> {
   if (p.sides.length) return p; const r = await getJson<MbRelease>(`${API}/release/${p.id}?inc=recordings&fmt=json`), c = r['cover-art-archive'];
-  return { ...p, sides: toSides((r.media ?? []).filter(isVinyl)), coverUrl: c?.front ? `${CAA}/release/${p.id}/front-500` : undefined, backUrl: c?.back ? `${CAA}/release/${p.id}/back-500` : undefined };
+  return { ...p, sides: toSides((r.media ?? []).filter(isOurs)), coverUrl: c?.front ? `${CAA}/release/${p.id}/front-500` : undefined, backUrl: c?.back ? `${CAA}/release/${p.id}/back-500` : undefined };
 }
