@@ -17,6 +17,8 @@ const at = n => st(n => window.stage.spotOf(n), n), drag = async ([x, y], dx, dy
 /** 一段时间里最响的一刻；back 表示一直听到收回包装为止 */
 const loud = (ms, back = false) => page.evaluate(async ([ms, back]) => { const n = window.stage.audio.analyser; if (!n) return 0; const d = new Float32Array(n.fftSize); let m = 0; for (const end = performance.now() + ms; performance.now() < end && !(back && window.stage.T === 0);) { n.getFloatTimeDomainData(d); m = Math.max(m, Math.hypot(...d) / Math.sqrt(d.length)); await new Promise(r => setTimeout(r, 25)); } return m; }, [ms, back]);
 const settle = async () => { await st(() => window.stage.warp(6)); await until(() => window.stage.T === window.stage.Tgoal && window.stage.flip === window.stage.flipGoal); await st(() => window.stage.warp(2)); };
+/** 换上新的封套，不等下一帧，同一个地方按下去点到的还是它 */
+const fresh = async () => st(() => { const s = window.stage, v = s.sleeve.localToWorld(s.sleeve.position.clone().set(-0.2, 0.1, 0)).project(s.cam), e = { clientX: (v.x + 1) / 2 * innerWidth, clientY: (1 - v.y) / 2 * innerHeight, pointerType: 'mouse' }, was = s.pick(e), old = s.sleeve; s.reface(); return s.sleeve !== old && !!was && s.pick(e) === was; });
 const open = async h => { await page.goto(url + DBG + '#' + h); page.setDefaultTimeout(25000); await page.waitForFunction(id => window.stage?.pressing?.id === id && window.stage.held === 1 && !!window.stage.sleeve && !!document.querySelector('.deck .go'), h.split('/').pop(), { timeout: 40000, polling: 150 }); await settle(); };
 // 一张 12 寸单碟彩胶
 const ROOMS = ['oak', 'walnut', 'white', 'night', 'brick', 'tatami', 'pastel'];
@@ -74,6 +76,7 @@ const PARTS = {
  async player() {
   await page.setViewportSize({ width: 1000, height: 660 }); await page.addInitScript(() => { try { localStorage.setItem('vinyl-youtube', 'no'); if (!localStorage.getItem('vinyl-room')) localStorage.setItem('vinyl-room', 'brick'); } catch { /* 空白页没有存储 */ } }); await page.goto(url + DBG + '#/cd/play/discogs/26647/136430'); page.setDefaultTimeout(25000); await until(() => window.stage?.record && window.stage.shownUp && window.stage.held === 1, 40000); await settle();
   const S = f => st(f), cue = async n => { await until(`window.stage.next() === '${n}'`); return at(n); }, fast = async (n, f) => { for (let i = 0; i < 80 && !await S(f); i++) await S(() => window.stage.warp(0.25)); ck(await S(f), n); };
+  ck(await fresh(), '封面晚到、盒子重装的那一刻也点得着');
   await drag(await cue('open'), -300, 0); await fast('往左翻开盒子', () => window.stage.T === 1);
   // 这一版在封面库里有整套扫描图：盘面、封底换成真的；歌词本拿出来能翻
   await until(() => window.stage.faces?.l[0] && window.stage.hind?.u === window.stage.pressing.backUrl); ck(await S(() => /cd5ca000.*back-1200/.test(window.stage.pressing.backUrl)), '有扫描图的，盘面和封底用真的');
@@ -448,7 +451,7 @@ const PARTS = {
  },
  async hand() {
   await open(play(556257, p => p.q === 2)); const run = f => st(async f => { const ok = new Function('s', 'return ' + f); for (let i = 0; i < 600 && !ok(window.stage); i++) { window.stage.warp(0.4); await new Promise(r => setTimeout(r, 25)); } return ok(window.stage); }, f), end = () => st(() => { const s = window.stage, g = s.deck.groove; s.deck.armR = g.dims.locked + 0.004; s.warp(1); }), side = () => st(() => window.stage.side);
-  ck(await st(() => window.stage.bags.length === 2 && window.stage.bags[1].position.x > window.stage.bags[0].position.x), '双碟封套里露出两张内袋');
+  ck(await st(() => window.stage.bags.length === 2 && window.stage.bags[1].position.x > window.stage.bags[0].position.x), '双碟封套里露出两张内袋'); ck(await fresh(), '封面晚到、封套重装的那一刻也点得着');
   const mate = () => st(() => { const s = window.stage, i = s.bags.findIndex(b => b !== s.inner), v = s.record.position.clone().set(s.inner.userData.w / 2 - 0.03, 0.2, 0); s.bags[i].updateMatrixWorld(); s.bags[i].localToWorld(v).project(s.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
   await drag(await mate(), 200, 0); await settle(); ck(await st(() => window.stage.T === 1 && window.stage.discIndex === 1), '抓着后面那张往右抽，出来的就是第二张');
   await page.mouse.move(...await mate()); await page.waitForTimeout(200); ck((await page.locator('.tip.show').innerText()).includes('A/B'), '封套靠墙时，指着露出来的那张会写明是 A/B'); await page.mouse.click(...await mate()); ck(await run('s.T === 2 && !s.auto && s.discIndex === 0'), '点一下就换成那一张，拿在手里');
