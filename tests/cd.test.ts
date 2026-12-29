@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { cdFromDump, discsOf, sec, specOf } from '../src/cd/parse';
-import { cdNotes } from '../src/cd/words';
+import { cdFacts, cdNotes } from '../src/cd/words';
 import { setLang } from '../src/i18n';
+import * as THREE from 'three';
+import { cdPose, LIFT, setDown, type CdInput } from '../src/cd/ritual';
+import { shellOf, sizeOf } from '../src/cd/case';
 const at = (...l: string[]) => l.map(x => { const [a, t = 'x', d = '3:00'] = x.split('|'); return [a, t, d, '']; }), counts = (l: string[][], n = 1) => discsOf(l, n).filter((_, i) => i % 2 === 0).map(s => s.tracks.length);
 describe('CD 的规格', () => {
   it('盒子', () => {
@@ -15,7 +18,7 @@ describe('CD 的规格', () => {
   it('格子上写过的不重复，别的说中文', () => {
     const say = (f: string, year = '1999') => cdNotes(cdFromDump(['1', year, 'Germany', 'X', 'Y', f, '0', ''])); setLang('zh');
     expect(say('1|Digipak|Album,Reissue')).toEqual(['再版']); expect(say('1|Paper Sleeve, SHM-CD|Album,Limited Edition')).toEqual(['限量版']); expect(say('$1||Hybrid,Multichannel')).toEqual(['多声道']); expect(say('1|Longbox|Album')).toEqual(['长条外盒']); expect(say('1|PDO, Germany|Album')).toEqual(['PDO 压制', '德国']); expect(say('1|PMDC Pressing|Copy Protected')).toEqual(['防拷', 'PMDC 压制']);
-    expect(say('1|Target|Album', '1985')).toEqual(['靶心盘面']); expect(say('1|Picture Disc|')).not.toEqual([]); expect(say('1|CBS/Sony Records, Inc.|Album')).toEqual(['CBS/Sony Records Inc.']); setLang('en'); expect(say('1|Digipak|Album,Reissue')).toEqual(['Reissue']); setLang('zh');
+    expect(say('1|Target|Album', '1985')).toEqual(['靶心盘面']); expect(say('1|Picture Disc|')).not.toEqual([]); expect(say('1|CBS/Sony Records, Inc.|Album')).toEqual(['CBS/Sony Records Inc.']); expect(cdFacts(cdFromDump(['1', '2013', 'US', 'X', 'Y', '4||Album;+1|DVD||;+2|Vinyl||', '0', '']))).toEqual(['4 张 + DVD + 2 × 黑胶']); setLang('en'); expect(say('1|Digipak|Album,Reissue')).toEqual(['Reissue']); setLang('zh');
   });
   it('SACD、附带的碟', () => { expect(specOf('$1||Hybrid,Album').cd.kind).toBe('hybrid'); expect(specOf('$1||Album').cd.kind).toBe('sacd'); expect(specOf('1||Album;+1|DVD||NTSC').cd.extra).toEqual(['DVD']); expect(specOf('1|2CD|Album').discs).toBe(2); });
 });
@@ -31,3 +34,16 @@ describe('CD 的曲目', () => {
   it('时长', () => { expect(sec('3:45')).toBe(225); expect(sec('1:02:03')).toBe(3723); expect(sec('')).toBe(0); expect(sec('abc')).toBe(0); });
 });
 it('日本版有侧标', () => { const p = (land: string) => cdFromDump(['1', '1990', land, 'EMI', 'TOCP-1', '1||Album', '0', ''], at('1')); expect(p('Japan').obi).toBe(true); expect(p('UK').obi).toBe(false); expect(p('UK').notes).toBe('Album'); });
+describe('放 CD 的动作', () => {
+  const input = (shell: CdInput['shell'], T: number): CdInput => ({ T, flip: 0, yaw: 0, pitch: 0, shell, w: 0.71, h: 0.65, seat: new THREE.Matrix4().makeRotationX(Math.PI / 2), r: 0.6, bed: { p: new THREE.Vector3(0, 0.5, 0), q: new THREE.Quaternion() }, shift: [0, 0], slim: 0, raise: 0.12 });
+  it('四种盒子，一路上都不跳', () => {
+    for (const shell of ['hinge', 'digi', 'slip', 'box'] as const) { let a = cdPose(input(shell, 0)); for (let T = 0.005; T <= 3; T += 0.005) { const b = cdPose(input(shell, T)); expect(b.disc.p.distanceTo(a.disc.p), `${shell} 碟 ${T.toFixed(3)}`).toBeLessThan(0.08); expect(b.box.p.distanceTo(a.box.p), `${shell} 盒 ${T.toFixed(3)}`).toBeLessThan(0.08); expect(Math.abs(b.lid - a.lid), `${shell} 盖 ${T.toFixed(3)}`).toBeLessThan(0.3); expect(Math.abs(b.wallet - a.wallet)).toBeLessThan(0.01); a = b; } }
+  });
+  it('套装盒：翻开时纸套抬出来，碟整张离开纸套以前不往前挪；拿走以后落回去', () => {
+    const at = (T: number) => cdPose(input('box', T)); expect(at(0).wallet).toBe(0); expect(at(1).wallet).toBeCloseTo(0.12); expect(at(1).disc.p.y - at(1).box.p.y).toBeGreaterThan(0.25); expect(at(2).wallet).toBe(0); expect(at(2).lid).toBe(0); expect(cdPose(input('hinge', 1)).wallet).toBe(0);
+    for (let T = 1; T < 1 + LIFT; T += 0.01) { const q = at(T), o = q.disc.p.clone().sub(q.box.p).applyQuaternion(q.box.q.clone().invert()); if (o.y < 0.65) expect(o.z, T.toFixed(2)).toBeLessThan(0.125); } expect(setDown(input('box', 1), at(1), 1).wallet).toBe(0);
+  });
+  it('套装盒有多厚看几张', () => {
+    const p = (n: number) => cdFromDump(['1', '2013', 'US', 'X', 'Y', `${n}|Box Set|`, Array.from({ length: n }, (_, i) => `${i + 1}-1|a|3:00`).join(';'), '']), d = (n: number) => sizeOf({ ...p(n), sides: Array.from({ length: n * 2 }, () => ({ name: '', tracks: [] })) }).d; expect(shellOf(p(5))).toBe('box'); expect(d(4)).toBeLessThan(d(8)); expect(d(60)).toBe(0.24);
+  });
+});

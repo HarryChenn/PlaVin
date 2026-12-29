@@ -9,9 +9,9 @@ import type { Shell } from './case';
 export interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
 export interface CdInput {
   T: number; flip: number; yaw: number; pitch: number; shell: Shell; /** 盒子一半的宽、高 */ w: number; h: number; /** 碟在盒子里的位置 */ seat: THREE.Matrix4; /** 碟的半径 */ r: number;
-  /** 仓门开着时碟该放在哪里 */ bed: Pose; /** 碟在机器里仰起多少：0 平放，π/2 立着、盘面朝人 */ lean?: number; /** 盒子放在桌上哪儿（左右） */ rest?: number; /** 手拿着碟偏离原位多少 */ shift: [number, number]; /** 竖屏：1 是手机那么窄 */ slim: number;
+  /** 仓门开着时碟该放在哪里 */ bed: Pose; /** 碟在机器里仰起多少：0 平放，π/2 立着、盘面朝人 */ lean?: number; /** 盒子放在桌上哪儿（左右） */ rest?: number; /** 手拿着碟偏离原位多少 */ shift: [number, number]; /** 竖屏：1 是手机那么窄 */ slim: number; /** 套装盒里的纸套要抬多高才出得了盒子 */ raise?: number;
 }
-export interface CdPose { box: Pose; disc: Pose; /** 盖子转了多少（弧度） */ lid: number }
+export interface CdPose { box: Pose; disc: Pose; /** 盖子转了多少（弧度） */ lid: number; /** 套装盒里要放的那个纸套抬起来多少 */ wallet: number }
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), clamp = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); }, seg = (x: number, a: number, b: number) => ease((x - a) / (b - a));
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), rot = (ax: THREE.Vector3, a: number) => new THREE.Quaternion().setFromAxisAngle(ax, a), blend = (a: Pose, b: Pose, k: number): Pose => ({ p: a.p.clone().lerp(b.p, k), q: a.q.clone().slerp(b.q, k) });
@@ -29,20 +29,20 @@ export const lifted = (far: number) => 1 + Math.max(0.001, LIFT * unease(clamp(f
 
 export const restPose = (h: number, x = REST.x): Pose => ({ p: V(x, REST.y + h * Math.cos(REST_TILT), REST.z), q: rot(Y, REST_TURN).multiply(rot(X, -REST_TILT)) });
 export function cdPose(i: CdInput): CdPose {
-  const { T } = i, slip = i.shell === 'slip', a = clamp(T), out = seg(T, 1, 1 + LIFT), away = seg(T, 1 + LIFT, 2), d = clamp(T - 2), look = rot(Y, i.yaw * (1 - ease(a))).multiply(rot(X, i.pitch * (1 - ease(a)))), face = rot(X, TILT);
+  const { T } = i, slip = i.shell === 'slip', boxed = i.shell === 'box', a = clamp(T), out = seg(T, 1, 1 + LIFT), away = seg(T, 1 + LIFT, 2), d = clamp(T - 2), look = rot(Y, i.yaw * (1 - ease(a))).multiply(rot(X, i.pitch * (1 - ease(a)))), face = rot(X, TILT);
   // 打开以后左右两半正好居中；竖屏放不下两半，对着右边的碟，盖子只露一截
-  const open = slip ? 0 : a, side = i.w * (1 - 0.62 * i.slim), held: Pose = { p: HAND.clone().add(slip ? V(-i.r * 0.55 * a, 0, 0) : V(side * open, 0, Math.sin(open * Math.PI) * 0.12)), q: face.clone().multiply(look) };
+  const open = slip ? 0 : a, side = i.w * (1 - 0.62 * i.slim), held: Pose = { p: HAND.clone().add(slip ? V(-i.r * 0.55 * a, 0, 0) : V(side * open, 0, Math.sin(open * Math.PI) * 0.12)), q: face.clone().multiply(look) }, rise = boxed ? seg(T, 0.5, 1) : 0, wallet = rise * (1 - seg(T, 1 + LIFT, 1.85)) * (i.raise ?? 0); held.p.y -= 0.24 * rise;
   const rest = restPose(i.h, i.rest), box = blend(held, rest, away); box.p.y += Math.sin(away * Math.PI) * 0.55; const lid = slip ? 0 : lidAt(open) * (1 - away);
   // 碟：在盒子里跟着盒子；拿起来先离开卡扣往前，再到手中间
-  const m = new THREE.Matrix4().compose(held.p, held.q, V(1, 1, 1)).multiply(i.seat), inBox: Pose = { p: V(0, 0, 0), q: new THREE.Quaternion() }; m.decompose(inBox.p, inBox.q, V(0, 0, 0)); if (slip) inBox.p.add(V(i.r * 1.1 * a, 0, 0).applyQuaternion(held.q));
-  const [sx, sy] = i.shift, up: Pose = { p: inBox.p.clone().add(V(slip ? i.r * 1.1 * out : 0, 0, 0.3 * out)), q: inBox.q }, hand: Pose = { p: HAND.clone().add(V(0, 0, 0.3)), q: rot(X, Math.PI / 2 + TILT).multiply(rot(Z, i.flip)) }, inHand = T <= 1 ? inBox : blend(up, hand, away);
-  if (T > 1) { inHand.p.x += sx * (T < 2 ? 1 : 0); inHand.p.y += sy * (T < 2 ? 1 : 0); } if (T <= 2) return { box, disc: inHand, lid };
+  const m = new THREE.Matrix4().compose(held.p, held.q, V(1, 1, 1)).multiply(i.seat), inBox: Pose = { p: V(0, 0, 0), q: new THREE.Quaternion() }; m.decompose(inBox.p, inBox.q, V(0, 0, 0)); if (slip) inBox.p.add(V(i.r * 1.1 * a, 0, 0).applyQuaternion(held.q)); /* 套装盒：纸套抬出来，碟从上口露一截 */ if (boxed) inBox.p.add(V(0, i.r * 0.5 * rise, rise * (i.raise ?? 0)).applyQuaternion(held.q));
+  const [sx, sy] = i.shift, up: Pose = { p: inBox.p.clone().add(boxed ? V(0, i.r * 1.4 * out, 0.3 * seg(out, 0.7, 1)).applyQuaternion(held.q) : V(slip ? i.r * 1.1 * out : 0, 0, 0.3 * out)), q: inBox.q }, hand: Pose = { p: HAND.clone().add(V(0, 0, 0.3)), q: rot(X, Math.PI / 2 + TILT).multiply(rot(Z, i.flip)) }, inHand = T <= 1 ? inBox : blend(up, hand, away);
+  if (T > 1) { inHand.p.x += sx * (T < 2 ? 1 : 0); inHand.p.y += sy * (T < 2 ? 1 : 0); } if (T <= 2) return { box, disc: inHand, lid, wallet };
   // 放进机器：先送到仓门口上方，摆平，再落下去
   const travel = seg(d, 0, 0.76), drop = seg(d, 0.72, 1), lean = i.lean ?? 0, over = i.bed.p.clone().add(V(0, Math.cos(lean), Math.sin(lean)).multiplyScalar(0.42)), p = hand.p.clone().lerp(over, travel).add(V(0, Math.sin(travel * Math.PI) * 0.16, 0)).lerp(i.bed.p, drop), q = rot(X, lean + (Math.PI / 2 + TILT - lean) * (1 - seg(d, 0.05, 0.74))).multiply(rot(Z, i.flip)).slerp(i.bed.q, seg(d, 0.8, 1)), free = (1 - travel) ** 1.5;
-  p.x += sx * free; p.y += sy * free; return { box, disc: { p, q }, lid };
+  p.x += sx * free; p.y += sy * free; return { box, disc: { p, q }, lid, wallet };
 }
 /** 先看机器时，手里的先放下：碟装回盒子，盒子合上立在架子上。k 是放下了几成 */
 export function setDown(i: CdInput, q: CdPose, k: number): CdPose {
   if (k <= 0) return q; const e = ease(k), box = restPose(i.h, i.rest), m = new THREE.Matrix4().compose(box.p, box.q, V(1, 1, 1)).multiply(i.seat), disc: Pose = { p: V(0, 0, 0), q: new THREE.Quaternion() }; m.decompose(disc.p, disc.q, V(0, 0, 0)); const go = (a: Pose, b: Pose) => { const r = blend(a, b, e); r.p.y += Math.sin(e * Math.PI) * 0.4 * Math.min(1, a.p.distanceTo(b.p) / 3); return r; };
-  return { box: go(q.box, box), disc: go(q.disc, disc), lid: q.lid * (1 - e) };
+  return { box: go(q.box, box), disc: go(q.disc, disc), lid: q.lid * (1 - e), wallet: q.wallet * (1 - e) };
 }

@@ -29,8 +29,8 @@ export class CdStage extends Stage {
   protected sound() { return new CdAudio(); }
   protected stock(room: RoomSpec): TurntableSpec { return playerOf(room.deck); }
   protected make(s: TurntableSpec): PlayerRig { this.easel?.position.setX((s as PlayerSpec).rest ?? REST.x); const rig = buildPlayer(s as PlayerSpec), own = rig.ready; rig.ready = Promise.all([own, caseReady()]).then(() => {}); return rig; }
-  protected casing(a: Album, p: Pressing, _bare: boolean, back?: HTMLImageElement) { return buildCase(a, p, this.cover, back, this.tray?.p === p ? this.tray.i : undefined); }
-  protected disc(a: Album, _g: [GrooveMap, GrooveMap]) { const k = this.discIndex, w = this.faces, f = w && w.p === this.pressing ? w.l[k] : undefined; return buildDisc(a, this.plate!, k, this.cover, f); }
+  protected casing(a: Album, p: Pressing, _bare: boolean, back?: HTMLImageElement) { const s = buildCase(a, p, this.cover, back, this.tray?.p === p ? this.tray.i : undefined); s.userData.deal?.(this.discIndex); this.prop(s.userData.depth / 2); return s; }
+  protected disc(a: Album, _g: [GrooveMap, GrooveMap]) { const k = this.discIndex, w = this.faces; this.sleeve?.userData.deal?.(k); const f = w && w.p === this.pressing ? w.l[k] : undefined; return buildDisc(a, this.plate!, k, this.cover, f); }
   /** 这一版真的盘面、碟托底下的纸，按哪一版记着 */
   private faces?: { p: Pressing; l: (HTMLCanvasElement | undefined)[] }; private tray?: { p: Pressing; i: HTMLImageElement };
   /** 找到了扫描图：盘面、碟托底下的纸换成真的。封底由 reface 换 */
@@ -103,7 +103,7 @@ export class CdStage extends Stage {
     const k = this.drag?.id === 'door' && this.drag.moved ? 0 : dt / (this.calm || none ? 0.2 : 1.05); if (k) d.door = d.doorGoal ? Math.min(1, d.door + k) : Math.max(0, d.door - k);
     if (this.wasDoor !== d.door && (d.door === 0 || d.door === 1)) { if (!none && !glass) this.audio.latch(); if (!this.airy && !d.door && this.T >= 3) d.toc = this.calm ? 0.4 : 1.9; } this.wasDoor = d.door; if (this.T >= 3 && (this.airy || !d.door) && d.toc > 0) d.toc = Math.max(0, d.toc - dt); d.reading = this.T >= 3 && d.toc > 0;
     super.step(dt); if (was < 3 && this.T >= 3) { this.closing = glass ? -1 : 0.4; if (this.airy) d.toc = this.calm ? 0.4 : 1.9; }
-    if (was < 0.02 !== this.T < 0.02) this.audio.snap(); if (was < 1.04 && this.T >= 1.04 || was >= 1.04 && this.T < 1.04) this.audio.pop();
+    const hard = this.sleeve?.userData.shell === 'hinge'; if (was < 0.02 !== this.T < 0.02) hard ? this.audio.snap() : this.audio.card(); if (was < 1.04 && this.T >= 1.04 || was >= 1.04 && this.T < 1.04) hard || this.sleeve?.userData.shell === 'digi' ? this.audio.pop() : this.audio.card();
     this.flick(dt); this.player.show(this.readout());
   }
   /** 显示屏上写什么 */
@@ -138,7 +138,7 @@ export class CdStage extends Stage {
     // 碟的正中是孔，点那里也算碟
     if (T >= 3 && !inside && id !== 'door' && !(id in this.machine.keys) && this.overHub()) return 'lift'; if (T > 0.6 && T < 2.9 && this.record && this.overHub()) return 'disc';
     if (T < 0.05) { if (id === 'disc') return 'leaf'; if (id === 'sleeve') return Math.abs(this.yaw) < 0.35 && this.sleeve!.worldToLocal(hit!.point.clone()).x > 0.05 ? 'leaf' : 'sleeve'; }
-    else if (T < 1.9) { if (id === 'disc') return T > 0.6 ? 'disc' : 'leaf'; if (id === 'sleeve') { if (this.bookish && this.sleeve!.worldToLocal(hit!.point.clone()).x < -(this.sleeve!.userData.w as number) / 2) return 'book'; /* 正中间是孔和卡扣，点那里也是拿碟 */ const q = this.record!.worldToLocal(hit!.point.clone()); return T > 0.6 && Math.hypot(q.x, q.z) < cdR(this.pressing!) * 0.4 ? 'disc' : 'leaf'; } }
+    else if (T < 1.9) { if (id === 'disc') return T > 0.6 ? 'disc' : 'leaf'; if (id === 'sleeve') { if (this.bookish && this.sleeve!.worldToLocal(hit!.point.clone()).x < -(this.sleeve!.userData.w as number) / 2) return 'book'; if (hit!.object.userData.wallet) return T > 0.6 ? 'disc' : 'leaf'; /* 正中间是孔和卡扣，点那里也是拿碟 */ const q = this.record!.worldToLocal(hit!.point.clone()); return T > 0.6 && Math.hypot(q.x, q.z) < cdR(this.pressing!) * 0.4 ? 'disc' : 'leaf'; } }
     else if (id === 'sleeve') return 'store'; else if (id === 'disc') return T >= 3 ? 'lift' : 'disc';
     // 碟拿在手里时，点机器就是放进去
     if (T < 2.9 && this.rig.hits.some(o => o.userData.hit === id)) return T >= 1.9 ? 'deck' : ''; if (T >= 3 && id === 'door' && this.deck.door > 0.4) return 'door';
@@ -209,10 +209,10 @@ export class CdStage extends Stage {
 
   // ---------- 位姿和镜头 ----------
   private get slim() { return 1 - sm(this.cam.aspect, 0.62, 0.95); }
-  private input(): CdInput { const s = this.sleeve!.userData, p = this.pressing!; return { T: this.T, flip: this.flip, yaw: this.yaw, pitch: this.pitchA, shell: s.shell, w: s.w / 2, h: s.h / 2, seat: s.seat, r: cdR(p), bed: this.player.bed(this.T >= 3 ? this.deck.door : 1, this.deck.angle), lean: this.machine.lean, rest: this.machine.rest, shift: [this.shift.x, this.shift.y], slim: this.slim }; }
+  private input(): CdInput { const s = this.sleeve!.userData, p = this.pressing!; return { T: this.T, flip: this.flip, yaw: this.yaw, pitch: this.pitchA, shell: s.shell, w: s.w / 2, h: s.h / 2, seat: s.seat, r: cdR(p), bed: this.player.bed(this.T >= 3 ? this.deck.door : 1, this.deck.angle), lean: this.machine.lean, rest: this.machine.rest, shift: [this.shift.x, this.shift.y], slim: this.slim, raise: s.raise }; }
   protected lodgeAll(laid: number, dt: number) {
     if (!this.sleeve || !this.record || !this.pressing) return; const i = this.input(), q = setDown(i, cdPose(i), laid), all = [this.sleeve, ...this.bags, this.record];
-    for (const [o, k] of [[this.sleeve, q.box], [this.record, q.disc]] as const) { o.position.copy(k.p); o.quaternion.copy(k.q); } for (const b of this.bags) { b.position.copy(q.box.p); b.quaternion.copy(q.box.q); } (this.sleeve.userData.lid as THREE.Object3D).rotation.y = -q.lid; const obi = this.sleeve.userData.obi as THREE.Object3D | undefined; if (obi) obi.visible = q.lid < 0.02;
+    for (const [o, k] of [[this.sleeve, q.box], [this.record, q.disc]] as const) { o.position.copy(k.p); o.quaternion.copy(k.q); } for (const b of this.bags) { b.position.copy(q.box.p); b.quaternion.copy(q.box.q); } (this.sleeve.userData.lid as THREE.Object3D).rotation.y = -q.lid; const u = this.sleeve.userData; if (u.wallet) (u.wallet as THREE.Object3D).position.z = u.low + q.wallet; const obi = this.sleeve.userData.obi as THREE.Object3D | undefined; if (obi) obi.visible = q.lid < 0.02;
     for (const o of all) o.scale.copy(this.one); this.record.visible = !(this.T >= 3 && this.deck.door <= 0 && this.machine.door === 'drawer');
     if (this.held < 1 && this.berth) this.fly(this.held); else if (this.held < 1) { const k = this.heldGoal ? (1 - this.held) ** 3 : (1 - this.held) ** 2; for (const o of all) { o.position.y -= k * 5; o.position.z += 0.8 * sm(k, 0, 0.12); o.rotateX(-k * 0.15); } }
     this.carry(this.record, dt, this.T >= 1.9 && this.T < 2.7); this.sleeve.updateMatrixWorld(); const near = Math.max(0, 1 - this.sleeve.position.distanceTo(new THREE.Vector3(this.easel.position.x, this.sleeve.position.y, REST.z)) * 1.6), m = this.easel.userData.under as THREE.Mesh; (m.material as THREE.MeshBasicMaterial).opacity = 0.45 + 0.55 * near; this.hang();
@@ -221,7 +221,8 @@ export class CdStage extends Stage {
   /** 桌上那个亚克力小架子：盒子立在上面 */
   private easel = (() => { const g = new THREE.Group(), glass = clear(0.3, { color: '#b4c1c6', roughness: 0.06 }), put = (w: number, h: number, d: number, x: number, y: number, z: number, r: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glass); o.position.set(x, y, z); o.rotation.x = r; o.castShadow = false; o.receiveShadow = true; g.add(o); return o; };
     // 背板斜着，盒子靠在上面；底下一道托，前沿一条小挡边
-    const a = REST_TILT, c = Math.cos(a), s = Math.sin(a), at = (u: number, n: number): [number, number] => [REST.y + u * c - n * s, -u * s - n * c + 0]; const [by, bz] = at(0.42, 0.085); put(0.7, 0.92, 0.02, 0, by, bz + 0.0, -a); const [ty, tz] = at(-0.012, 0.0); put(0.7, 0.02, 0.17, 0, ty, tz, -a); const [ly, lz] = at(0.02, -0.078); put(0.7, 0.06, 0.016, 0, ly, lz, -a); put(0.02, 0.62, 0.02, 0, 0.3, -0.42, 0.55).castShadow = false; const m = contactShadow(1.7, 0.9, 0.5); m.position.z = -0.12; g.add(m); g.userData.under = m; g.position.set(REST.x, 0, REST.z); g.rotation.y = REST_TURN; return g; })();
+    const a = REST_TILT, c = Math.cos(a), s = Math.sin(a), at = (u: number, n: number): [number, number] => [REST.y + u * c - n * s, -u * s - n * c + 0]; const back = put(0.7, 0.92, 0.02, 0, 0, 0, -a), shelf = put(0.7, 0.02, 1, 0, 0, 0, -a), lip = put(0.7, 0.06, 0.016, 0, 0, 0, -a), leg = put(0.02, 0.62, 0.02, 0, 0.3, -0.42, 0.55); /* 盒子一半厚 d：厚的套装盒，托板就深一些 */ g.userData.fit = (d: number) => { const set = (o: THREE.Mesh, u: number, n: number) => { const [y, z] = at(u, n); o.position.y = y; o.position.z = z; }; set(back, 0.42, d + 0.033); set(shelf, -0.012, 0); shelf.scale.z = 2 * d + 0.066; set(lip, 0.02, -d - 0.026); leg.position.z = -0.368 - d; }; g.userData.fit(0.052); const m = contactShadow(1.7, 0.9, 0.5); m.position.z = -0.12; g.add(m); g.userData.under = m; g.position.set(REST.x, 0, REST.z); g.rotation.y = REST_TURN; return g; })();
+  private prop(d: number) { this.easel?.userData.fit(d); }
   protected stand(view: View, g: { p: THREE.Vector3; t: THREE.Vector3 }) {
     if (view !== 'auto' && view !== 'needle') return super.stand(view, g); const lens = this.lensOf(), asp = this.cam.aspect, slim = this.slim, room = asp * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), [sx, sy] = this.machine.screen?.at ?? this.machine.mouth, top = this.spec.top;
     const sz = this.machine.screen?.at[2] ?? this.machine.mouth[2], see: NonNullable<PlayerSpec['eye']> = this.machine.eye ?? { y: top + 0.12, up: 2.03, back: 6.5 }; if (view === 'needle') { g.t.set(sx, sy, sz); g.p.set(sx - 0.25, sy + 0.55 + 1.2 * Math.sin(this.machine.screen?.tilt ?? 0), sz + Math.max(0.9, 2.1 * Math.max(0.3, (this.machine.screen?.w ?? 1.3) / 1.3)) * Math.max(1, 1.15 / room)); return 1; }
