@@ -1,5 +1,6 @@
 {
   "date": "20261201",
+  "home": "https://raw.githubusercontent.com/HarryChenn/PlaVin-data/discogs-20261201/vinyl/",
   "packs": [
     {
       "into": "public/find",
