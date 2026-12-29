@@ -34,7 +34,8 @@ import { canvas, loadArtFont, paletteFrom } from './art';
 import { GRADE } from './grade';
 
 /** room：退后几步，看整张桌子和墙上的收藏 */
-export type View = 'auto' | 'low' | 'top' | 'needle' | 'room' | 'free';
+/** 视角。low 平视、top 俯视、needle 唱针（CD 机是显示屏）、room 整间房；disc 碟面、case 盒子只有 CD 那边有；hifi 功放、音箱一起看；free 自己转的 */
+export type View = 'auto' | 'low' | 'top' | 'needle' | 'disc' | 'case' | 'hifi' | 'room' | 'free';
 export interface StageState {
   T: number; /** 手里的封套背面朝前 */ rear: boolean; busy: boolean; auto: boolean; sideIndex: number; disc: number; gate: boolean; gatefold: boolean; power: boolean; motor: boolean; speed: Rpm; want: Rpm; rpm: number;
   cueUp: boolean; down: boolean; atRest: boolean; moving: boolean; overDisc: boolean; spot: NeedleSpot; plays: number[]; view: View; message: string; held: boolean; dark: boolean; glow: boolean; table: TurntableSpec; /** 房间和桌面的布置，换的时候是新的那套 */ room: RoomSpec; /** 新布置还在下载 */ arranging: boolean; /** CD 机：仓门开着；正在读目录；正在翻歌词本 */ open?: boolean; reading?: boolean; book?: boolean; volume: number; hour: number; tube: boolean; /** 小窗该露面：唱针底下的、或者正要落到的那首由它放 */ screen: boolean; /** 小窗的视频还没放出来 */ waiting: DeckAudio['waiting']; /** 唱针底下这首什么都没有；next：待会儿去下一首 */ hush: { next: boolean } | null; /** 还没问过要不要 YouTube，这首又有整首：over 试听放完了在等，none 根本没有试听 */ offer: { track: number; over: boolean; none: boolean } | null; /** 试听放到第几秒、一共几秒 */ clip: { at: number; len: number } | null; /** 唱针底下的，或者正要落到的是第几首 */ aim: number; /** 后面还有没有下一首 */ more: boolean; /** 房间和唱机都搬好了 */ staged: boolean; /** 声音没跟上，唱针在等它缓冲 */ buffering: boolean; /** 留声机（或换回来的那台）还在下载 */ fetching: boolean;
@@ -332,6 +333,10 @@ export class Stage {
   /** 换过去以后手里的东西就不好拿了的视角 */
   protected get roaming() { return this.view === 'free' || this.view === 'low'; }
   /** 换到看唱机的视角时，手里的唱片先靠墙放着，不挡在中间；回到“自动”再拿起来。自己转着看时不动它 */
+  /** 能选的几个视角，按这个顺序列出来 */
+  get views(): View[] { return ['auto', 'low', 'top', 'needle', 'hifi', 'room']; }
+  /** 凑近了看一样东西：不点墙上的唱片，也不出提示 */
+  protected get close(): boolean { return this.view === 'needle' || this.view === 'disc' || this.view === 'case'; }
   setView(v: View) {
     this.view = v; this.ctl.enabled = v === 'free' && !this.two; if (v !== 'free') this.parked = v !== 'auto';
     if (this.parked && this.T < 2.5 && this.record && v !== 'free') { this.gateGoal = this.yawGoal = this.pitchGoal = 0; if (!this.toldLay && !this.auto) { this.toldLay = true; this.say(M('唱片先靠墙放着，选“自动”再拿起来', 'Record set aside. Choose Auto to pick it up again', 'CD 先放在一边，选“自动”再拿起来', 'CD set aside. Choose Auto to pick it up again')); } } this.emit();
@@ -435,7 +440,7 @@ export class Stage {
     if (T < 2.9 && this.rig.hits.some(o => o.userData.hit === id)) return T >= 1.9 ? 'deck' : '';
     if (!id) { const k = this.nearKey(e); if (k) return k; }
     // 房间里的灯和柜子里的唱片：转着看的时候才能点，免得误触。墙上的收藏看得见就能点
-    if (!id && this.view !== 'needle') { const h = this.ray.intersectObjects(this.wall.hits.filter(o => o.visible), false)[0]; if (h) return h.object.userData.hit; }
+    if (!id && !this.close) { const h = this.ray.intersectObjects(this.wall.hits.filter(o => o.visible), false)[0]; if (h) return h.object.userData.hit; }
     if (!id && (this.view === 'free' || this.view === 'room')) return this.ray.intersectObjects(this.spots, false)[0]?.object.userData.hit ?? '';
     return id;
   }
@@ -546,7 +551,7 @@ export class Stage {
   // ---------- 引导 ----------
   /** 下一步，以及它在 3D 里的位置 */
   next(): Cue | null {
-    const d = this.deck, p = this.pressing; if (!this.record || !p || this.auto || this.drag || this.T !== this.Tgoal || d.job || this.flip !== this.flipGoal || this.gate > 0.1 || this.view === 'needle' || this.held < 1 || this.laid > 0) return null;
+    const d = this.deck, p = this.pressing; if (!this.record || !p || this.auto || this.drag || this.T !== this.Tgoal || d.job || this.flip !== this.flipGoal || this.gate > 0.1 || this.close || this.held < 1 || this.laid > 0) return null;
     if (this.T < 0.5) return Math.abs(this.yaw) < 0.3 ? 'pull' : null; if (this.T < 1.5) return 'take'; if (this.T < 2.5) return 'seat';
     if (d.ended && this.cont) return null; if (d.down && d.ended) return 'lift'; if (d.ended && d.atRest) { const n = this.onward; return n < 0 ? 'store' : n >> 1 === this.discIndex ? 'flip' : 'swap'; } if (!this.fits) return this.changing ? null : 'change'; /* 全自动的自己认转速 */ if (d.speed !== this.plate!.rpm && !(this.spec.autoPlay && d.atRest)) return 'speed'; if (!d.motor) return 'start'; if (d.atRest) return 'arm'; return d.overDisc && d.cueUp && this.audio.over < 0 ? 'lever' : null;
   }
@@ -704,11 +709,23 @@ export class Stage {
   protected get roomy() { return this.cam.aspect < 0.9 || this.span.y > 540; }
   protected lensOf() { return 1 - 0.36 * (1 - THREE.MathUtils.smoothstep(this.cam.aspect, 0.62, 0.95)); }
   /** 这个视角的镜头放在哪里、看哪里，写进 g，返回放大多少。屏幕够宽时让一点位置给功放和左边的音箱 */
+  /** 从 dir 那边看过去，退到这几个点刚好都在画面里，让开面板、上面的按钮和下面的曲名。fill：占到画面的几成 */
+  protected gather(l: THREE.Vector3[], dir: THREE.Vector3, g: { p: THREE.Vector3; t: THREE.Vector3 }, fill = 0.94, lens = 1) {
+    const { x: w, y: h } = this.span, k = Math.tan(this.cam.fov * Math.PI / 360) / lens, bars = Math.min(0.3 * h, 150), kx = k * this.cam.aspect * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / w), ky = k * Math.max(0.3, 1 - (2 * Math.abs(this.pad.y) + bars) / h);
+    const f = dir.clone().normalize().negate(), side = f.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(), up = side.clone().cross(f), eye = new THREE.Vector3(), v = new THREE.Vector3(); let far = 8; g.t.set(0, 0, 0); l.forEach(q => g.t.addScaledVector(q, 1 / l.length));
+    for (let i = 0; i < 8; i++) {
+      eye.copy(g.t).addScaledVector(f, -far); const b = [9, -9, 9, -9]; for (const q of l) { v.copy(q).sub(eye); const d = Math.max(0.05, v.dot(f)), x = v.dot(side) / d / kx, y = v.dot(up) / d / ky; b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); }
+      g.t.addScaledVector(side, (b[0] + b[1]) / 2 * kx * far).addScaledVector(up, (b[2] + b[3]) / 2 * ky * far); far *= Math.max(b[1] - b[0], b[3] - b[2]) / 2 / fill;
+    }
+    /* 曲名那条比上面的按钮高，中心往上让一点 */ g.t.addScaledVector(up, -bars * 0.1 / h * k * far * 2); g.p.copy(g.t).addScaledVector(f, -far); return lens;
+  }
   protected stand(view: View, g: { p: THREE.Vector3; t: THREE.Vector3 }) {
     let zoom = 1; const lens = this.lensOf();
     const asp = this.cam.aspect, room = asp * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), k = Math.min(1, Math.max(0, (this.T - 2.1) / 0.8)), wide = Math.min(3.7, Math.max(1, (asp < 1 ? 1.2 : 1.45) / asp, 1.2 / room, tall)), sm = THREE.MathUtils.smoothstep, 
       // 窄屏上往外抽时让出右边一点地方，抽好了再靠近，不然手里的东西太小。竖屏（up）装不下并排两件：不退后，镜头跟着抽出来的那件走
       up = (1 - sm(asp, 0.62, 0.95)), pair = Math.max(this.gate, (1 - 0.86 * up) * sm(this.T, 0, 0.5) * (1 - sm(this.T, 1.5, 2)) * (0.3 + 0.45 * sm(Math.abs(this.T - 1), 0, 0.35)));
+    // 功放、音箱一起看。竖屏装不下一整排，看左边一半
+    if (view === 'hifi') return this.gather([[-8, 0, -0.9], [asp < 0.8 ? 2.2 : 8.7, 0, -0.9], [-8, 3.5, -0.9]].map(q => new THREE.Vector3(...q as [number, number, number])), new THREE.Vector3(0, 0.16, 1), g, 0.96, lens);
     if (view === 'top') {
       // 上边让出按钮、下边让出曲名（开着面板时曲名在面板底下，不用让），唱机上的键不被压住。留声机的喇叭挡在正上方，改从喇叭底下斜着看
       const h = this.span.y, low = Math.max(10, 96 - 2 * this.pad.y), high = 60, far = Math.min(3.9, Math.max(wide, 0.76 * h / Math.max(100, h - 2 * this.pad.y - low - high))), up = (low - high) * 2.9 * far / h;

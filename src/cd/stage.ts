@@ -142,7 +142,7 @@ export class CdStage extends Stage {
     else if (id === 'sleeve') return 'store'; else if (id === 'disc') return T >= 3 ? 'lift' : 'disc';
     // 碟拿在手里时，点机器就是放进去
     if (T < 2.9 && this.rig.hits.some(o => o.userData.hit === id)) return T >= 1.9 ? 'deck' : ''; if (T >= 3 && id === 'door' && this.deck.door > 0.4) return 'door'; if (!id) { const k = this.nearKey(e); if (k) return k; }
-    if (!id && this.view !== 'needle') { const w = this.ray.intersectObjects(this.wall.hits.filter(o => o.visible), false)[0]; if (w) return w.object.userData.hit; } if (!id && (this.view === 'free' || this.view === 'room')) return this.ray.intersectObjects(this.spots, false)[0]?.object.userData.hit ?? '';
+    if (!id && !this.close) { const w = this.ray.intersectObjects(this.wall.hits.filter(o => o.visible), false)[0]; if (w) return w.object.userData.hit; } if (!id && (this.view === 'free' || this.view === 'room')) return this.ray.intersectObjects(this.spots, false)[0]?.object.userData.hit ?? '';
     return id;
   }
   /** 指针是不是落在碟心那个孔里 */
@@ -196,7 +196,7 @@ export class CdStage extends Stage {
 
   // ---------- 引导 ----------
   next(): Cue | null {
-    const d = this.deck; if (!this.record || !this.pressing || this.auto || this.drag || this.T !== this.Tgoal || d.job || this.flip !== this.flipGoal || this.view === 'needle' || this.held < 1 || this.laid > 0 || this.read > 0) return null;
+    const d = this.deck; if (!this.record || !this.pressing || this.auto || this.drag || this.T !== this.Tgoal || d.job || this.flip !== this.flipGoal || this.close || this.held < 1 || this.laid > 0 || this.read > 0) return null;
     if (this.T < 0.5) return Math.abs(this.yaw) < 0.3 ? 'open' : null; if (this.T < 1.5) return 'take'; if (this.T < 2.5) return 'seat'; if (!this.airy && (d.door > 0 || d.doorGoal)) return this.closing > 0 || !d.doorGoal ? null : 'shut'; if (!d.groove) return null;
     if (d.ended && this.cont) return null; if (d.ended && d.atRest) return this.onward < 0 ? 'store' : 'swap'; if (!d.motor || d.atRest) return 'play'; return d.cueUp && this.audio.over < 0 ? 'resume' : null;
   }
@@ -233,8 +233,12 @@ export class CdStage extends Stage {
     const m = this.machine, [x, z] = this.nook, u = this.sleeve?.userData, w = (u?.w ?? 1.42) / 2 + 0.06, h = u?.h ?? 1.25, /* 机器都摆在 x = 0.5 正中 */ left = 1 - m.right, front = m.foot[1] + m.foot[3] / 2 - 0.2, l = [[left, 0.2, front], [left, m.top, front], [x + w * Math.cos(REST_TURN), 0.1, z - w * Math.sin(REST_TURN)], [x + w * Math.cos(REST_TURN), h, z - w * Math.sin(REST_TURN) - 0.35]].map(q => new THREE.Vector3(...q as [number, number, number])), k = Math.tan(this.cam.fov * Math.PI / 360) * asp / lens, least = 1 - 0.15 * this.tight; let edge = 0;
     for (let i = 0; i < 3; i++) { const eye = p.clone().sub(t).multiplyScalar(lens).add(t), f = t.clone().sub(eye).normalize(), side = f.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(), n = l.map(q => { const v = q.clone().sub(eye); return v.dot(side) / (v.dot(f) * k); }), lo = Math.min(...n), hi = Math.max(...n), dx = (lo + hi) / 2 * k * t.distanceTo(eye); if (!i) edge = hi; t.x += dx; p.x += dx; p.sub(t).multiplyScalar(Math.max(least, (hi - lo) / 2 / 0.93)).add(t); } return edge;
   }
+  get views(): View[] { const m = this.machine; return ['auto', ...(m.screen ? ['needle'] as View[] : []), ...(m.bare ? ['disc'] as View[] : []), 'case', 'hifi', 'room']; }
   protected stand(view: View, g: { p: THREE.Vector3; t: THREE.Vector3 }) {
-    if (view !== 'auto' && view !== 'needle') return super.stand(view, g); const lens = this.lensOf(), asp = this.cam.aspect, slim = this.slim, room = asp * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), [sx, sy] = this.machine.screen?.at ?? this.machine.mouth, top = this.spec.top;
+    const m0 = this.machine; if (view === 'disc') { // 对着碟面：立着的从正前面看，平放的从斜上方看
+      const [x, y, z] = m0.disc, a = m0.lean ?? 0, r = 0.68, u = new THREE.Vector3(0, Math.sin(a), -Math.cos(a)), l = [[-r, 0], [r, 0], [0, -r], [0, r]].map(([p, q]) => new THREE.Vector3(x + p, y, z).addScaledVector(u, q)); return this.gather(l, a > 1 ? new THREE.Vector3(-0.16, 0.1, 1) : new THREE.Vector3(-0.12, 1.15, 1), g, 0.8); }
+    if (view === 'case' && this.T > 2.2) { const [x, z, turn] = this.nook, u = this.sleeve?.userData, w = (u?.w ?? 1.42) / 2, h = u?.h ?? 1.25, c = Math.cos(turn), n = Math.sin(turn), at = (p: number, y: number) => new THREE.Vector3(x + p * c, y, z - p * n); return this.gather([at(-w, 0.05), at(w, 0.05), at(-w, h), at(w, h)], new THREE.Vector3(n * 0.9, 0.3, c), g, 0.9); }
+    if (view === 'case') view = 'auto'; if (view !== 'auto' && view !== 'needle') return super.stand(view, g); const lens = this.lensOf(), asp = this.cam.aspect, slim = this.slim, room = asp * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), [sx, sy] = this.machine.screen?.at ?? this.machine.mouth, top = this.spec.top;
     const sz = this.machine.screen?.at[2] ?? this.machine.mouth[2], see: NonNullable<PlayerSpec['eye']> = this.machine.eye ?? { y: top + 0.12, up: 2.03, back: 6.5 }; if (view === 'needle') { g.t.set(sx, sy, sz); g.p.set(sx - 0.25, sy + 0.55 + 1.2 * Math.sin(this.machine.screen?.tilt ?? 0), sz + Math.max(0.9, 2.1 * Math.max(0.3, (this.machine.screen?.w ?? 1.3) / 1.3)) * Math.max(1, 1.15 / room)); return 1; }
     // 手里：盒子小，镜头靠近；打开以后左右两半都要看得见。放进机器：从前面稍高的地方看着面板和桌上的盒子
     const k = Math.min(1, Math.max(0, (this.T - 2.05) / 0.85)), open = (1 - slim * 0.75) * sm(this.T, 0, 0.9) * (1 - sm(this.T, 1.6, 2)), /* 竖屏上合着的时候拿近看，翻开时再退 */ shut = slim * (1 - sm(this.T, 0, 0.8)), need = Math.max(1 - 0.12 * shut, tall * (1 - 0.12 * shut), (1 + 0.62 * open - 0.3 * shut) * 1.05 / room), held = HAND.clone().add(new THREE.Vector3(0, 0.02 + slim * 0.06, 0)), hp = held.clone().add(new THREE.Vector3(0, 0.62, 4.3 * need)), wide = Math.max(1, 1.42 / room, tall), hi = sm(room, 1.3, 2);

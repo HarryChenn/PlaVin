@@ -9,7 +9,7 @@ import { facesOf, pickOf, spreads } from '../catalog/faces';
 import { flushSync } from 'react-dom';
 import { artistOf, otherSong, songOf, titleOf } from '../catalog/named';
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { Armchair, ChevronLeft, ExternalLink, Heart, Images, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Music, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Unlink, Volume2, X } from 'lucide-react';
 import { getAlbum, getPressing, leadOf, queueCover, type Source } from '../catalog';
 import { fold, loadAll, state as all } from '../catalog/all';
@@ -44,7 +44,7 @@ import { frontOf, pic } from '../pics';
 import { quickCover } from '../catalog/quick';
 import { type Row, rowLink, rowName, rowsFor } from './Others';
 
-const VIEWS: [View, string, string][] = [['auto', '自动', 'Auto'], ['low', '平视', 'Eye level'], ['top', '俯视', 'Top'], ['needle', '唱针', 'Needle'], ['room', '房间', 'Room']];
+const VIEWS: Partial<Record<View, [zh: string, en: string]>> = { auto: ['自动', 'Auto'], low: ['平视', 'Eye level'], top: ['俯视', 'Top'], needle: CD ? ['显示屏', 'Display'] : ['唱针', 'Needle'], disc: ['碟面', 'Disc'], case: ['盒子', 'Case'], hifi: ['音响', 'Hi-fi'], room: ['房间', 'Room'] };
 /** 一个视角的小图：打开菜单时当场拍一张 */
 function Glimpse({ st, v }: { st: Stage; v: View }) { const c = useRef<HTMLCanvasElement>(null), [ok, set] = useState(false); useEffect(() => st.glimpse(v, c.current!, () => set(true)), [st, v]); const tall = innerHeight > innerWidth * 1.2; return <canvas ref={c} width={tall ? 180 : 270} height={tall ? 280 : 190} className={ok ? 'ok' : ''} aria-hidden />; }
 /** 打开面板时，正用着的那套在下面没露出来，就滚到它 */
@@ -165,7 +165,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
         <IconBtn label={L('曲目', 'Tracks')} on={panel === 'tracks'} onClick={() => toggle('tracks')}><ListMusic /></IconBtn>
       </div></header>
     {err && <div className="sheet" role="alert"><p>{err}</p>{st && <button onClick={() => setAgain(n => n + 1)}><RotateCw />{L('再试一次', 'Try again')}</button>}</div>}
-    {panel === 'views' && st && ready && <aside ref={box} className="panel views" aria-label={L('视角', 'View')}><ul>{VIEWS.map(([v, zh, en]) => <li key={v}><button aria-pressed={view === v} onClick={() => { st.setView(v); setPanel(''); }}><Glimpse st={st} v={v} />{CD && v === 'needle' ? s?.table.id === 'muji' ? L('碟面', 'Disc') : L('显示屏', 'Display') : L(zh, en)}</button></li>)}</ul></aside>}
+    {panel === 'views' && st && ready && <aside ref={box} className="panel views" aria-label={L('视角', 'View')}><ul style={{ '--n': st.views.length } as CSSProperties}>{st.views.map(v => <li key={v}><button aria-pressed={view === v} onClick={() => { st.setView(v); setPanel(''); }}><Glimpse st={st} v={v} />{L(...VIEWS[v]!)}</button></li>)}</ul></aside>}
     {panel === 'faces' && (faced || within) && a && p && s && <Faces gate={within} boxRef={box} a={p.title ? { ...a, title: p.title } : a} p={p} rear={s.rear} turn={r => st!.showFace(r)} mended={() => { if (faced) st!.reface(); st!.relabel(); addRecent(a, p); renew(a, p); setKept(n => n + 1); }} trimmed={() => st!.recut()} close={() => setPanel('')} />}
     {panel === 'crate' && <aside ref={box} className={typing ? 'panel tall' : 'panel'} aria-label={M('换唱片', 'Records', '换 CD', 'CDs')}>
       <div className="head"><h2>{L('换一张', 'Pick another')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
