@@ -23,7 +23,7 @@ import { fmt } from '../audio/groove';
 import { DiscIcon, errText, IconBtn, packOf, place, rpmText, Sleeve, Token, useOnline } from './bits';
 import { Nav } from './Nav';
 import { cdAlike, cdFacts, cdLabel, cdNotes, cdTile, trackNo } from '../cd/words';
-import { settle } from './trail';
+import { goal, settle } from './trail';
 import { Others } from './Others';
 import { Photos } from './Photos';
 import { useTitle } from './media';
@@ -74,7 +74,7 @@ function useSteady() {
   useLayoutEffect(() => {
     const g = grid.current, s = spec.current, w = innerWidth; if (!g) { was.current = null; return; }
     // 这时还没重新排版，先按原来的滚动位置把页面撑住，再量
-    const page = g.closest<HTMLElement>('.album')!; const need = y.current > 0 ? y.current + innerHeight : 0; page.style.minHeight = need ? need + 'px' : ''; if (need) page.style.minHeight = need - (document.documentElement.scrollHeight - page.offsetHeight) + 'px';
+    const page = g.closest<HTMLElement>('.album')!; const now = goal || y.current, need = now > 0 ? now + innerHeight : 0; page.style.minHeight = need ? need + 'px' : ''; if (need) page.style.minHeight = need - (document.documentElement.scrollHeight - page.offsetHeight) + 'px';
     const o = was.current?.w === w ? was.current : null; let tall = 0; if (s) { s.style.minHeight = ''; if (w > 820) { tall = Math.max(o?.tall ?? 0, s.offsetHeight); s.style.minHeight = tall + 'px'; } }
     const top = g.getBoundingClientRect().top + scrollY; if (o && Math.abs(top - o.top) > 0.5 && scrollY > 0 && o.top - scrollY < innerHeight / 2) scrollBy({ top: top - o.top, behavior: 'instant' }); was.current = { top, w, tall };
   });

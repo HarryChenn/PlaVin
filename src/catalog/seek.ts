@@ -8,7 +8,7 @@ import { barcodeOf, findBarcode } from './barcode';
 import { discogsToken } from './discogs';
 import { matchPick, searchOnline } from './index';
 import { kindsIn, kinRows } from './kinds';
-import { joined, sounded, spelled, warm } from './near';
+import { brew, joined, sounded, spelled, warm } from './near';
 import { nicked, spelt } from './nick';
 import { getLang, L, M } from '../i18n';
 import { matchOld, oldRecords } from './old';
@@ -66,7 +66,7 @@ export async function mend(text: string, rows: Entry[], pk: Album[], deeper: Dee
   if (await scored(text)) return;
   const nick = nicked(text), near = nick || spelt(text) || joined(state.list, text), hot = find(state.list, text), found = Math.max(rows.length, hot.length, pk.filter(x => matchPick(x, text)).length), /* 多打了“mono”“再版”这类词，或者专辑名只打了首字母 */ alt = near || found ? '' : looseAsk(text) || shortAsk(state.list, text), said = near || alt || found > 12 ? '' : await sounded(text, found > 0).catch(() => ''),
     // 拼错了又碰巧搜到几张冷门的（micheal jackson、madona）：没有艺人叫这个，改对了又正好是一位有名的，也列出来
-    typo = near || alt || said || hot.length > 3 || rows.filter(e => isBy(e.a, text)).length > 3 ? '' : spelled(state.list, text), to = near || alt || said || (!found || state.list.slice(0, 6000).some(e => e.a.artist === typo) ? typo : ''), more = to ? await deeper(to) : [];
+    typo = near || alt || said || hot.length > 3 || rows.filter(e => isBy(e.a, text)).length > 3 ? '' : await (async l => { await brew(l); return spelled(l, text); })(state.list), to = near || alt || said || (!found || state.list.slice(0, 6000).some(e => e.a.artist === typo) ? typo : ''), more = to ? await deeper(to) : [];
   /* 歌名对上了（晴天 周杰伦）：已经找到，不用再猜 */ if (!to && !found && !(await findTunes(text).catch(() => [])).length) { for (const t of apartHan(text)) { const l = await deeper(nicked(t) || t); if (l.length) return { of: text, to: t, same: true, also: false, han: false, rows: l }; } const s = await singerIn(text), who = s?.who ?? ''; /* 久石让 千与千寻：打的是片名的译名，唱片上写的是原名 */ if (s?.rest) { const l = (await filmHits(s.rest).catch(() => [])).filter(e => isBy(e.a, who)); if (l.length) return { of: text, to: `${who} ${s.rest}`, same: true, also: false, han: false, rows: l }; } /* 周杰伦的歌：就是要他的唱片 */ if (who) return { of: text, to: who, same: /^(歌曲?|作品|唱片)$/.test(s!.rest), also: false, han: false, whose: true, rows: await deeper(who) }; }
   return to ? { of: text, to, same: !!near && !nick, also: (!!nick || !near) && found > 0, han: !!said || !!nick, rows: more } : undefined;
 }

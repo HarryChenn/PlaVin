@@ -4,9 +4,11 @@ import { pinyin, squash } from './sound';
 import { split } from './words';
 // 搜不到时猜想找的是什么：少打了空格（“acdc”“pinkfloyd”），或拼错了字母（“radiohed”）。
 export const tight = (s: string) => fold(s).replace(/ /g, '');
+/** 不管空格，key 是不是以 t 开头：七万张先这样粗筛，像的才细看 */
+const opens = (key: string, t: string) => { let j = 0; for (let i = 0; i < key.length && j < t.length; i++) if (key[i] !== ' ') { if (key[i] !== t[j]) return false; j++; } return j === t.length; };
 /** 少打、多打了空格或标点：“acdc” 是 AC/DC，“pinkfloyd” 是 Pink Floyd。名字本来就对得上时返回空 */
 export function joined(list: Entry[], q: string): string {
-  const k = fold(q), t = k.replace(/ /g, ''); if (t.length < 3) return ''; for (const e of list) if (tight(e.a.artist) === t) return fold(e.a.artist) === k ? '' : e.a.artist; return '';
+  const k = fold(q), t = k.replace(/ /g, ''); if (t.length < 3) return ''; for (const e of list) if (opens(e.key ||= keyOf(e.a), t) && tight(e.a.artist) === t) return fold(e.a.artist) === k ? '' : e.a.artist; return '';
 }
 /** 两个词差几处：多一个、少一个、换一个字母，或者相邻两个打反。超过 max 就不再算 */
 export function apart(a: string, b: string, max: number): number {
@@ -17,6 +19,12 @@ export function apart(a: string, b: string, max: number): number {
 let words: { of: Entry[]; at: Map<string, number> } | undefined;
 /** 名单里出现过的词 → 最热门的一张排第几 */
 const vocab = (list: Entry[]) => { if (words?.of === list) return words.at; const at = new Map<string, number>(); list.forEach((e, i) => { for (const w of (e.key ||= keyOf(e.a)).split(' ')) if (!at.has(w)) at.set(w, i); }); words = { of: list, at }; return at; };
+/** 七万张的词一口气理完，慢的手机要卡三四百毫秒：分成小段，段与段之间让出来 */
+export async function brew(list: Entry[]): Promise<void> {
+  if (words?.of === list) return; const at = new Map<string, number>();
+  for (let i = 0; i < list.length;) { for (const end = performance.now() + 8; i < list.length && performance.now() < end;) for (const n = Math.min(list.length, i + 100); i < n; i++) for (const w of (list[i].key ||= keyOf(list[i].a)).split(' ')) if (!at.has(w)) at.set(w, i); if (i < list.length) await new Promise(ok => setTimeout(ok)); }
+  words = { of: list, at };
+}
 /** 什么都没搜到时，猜想找的是哪个写法。只改西文；改完要真能搜到才算 */
 export function spelled(list: Entry[], q: string): string {
   const { name, years } = split(q), ws = fold(name).split(' ').filter(Boolean), at = vocab(list); if (!ws.length || ws.length > 6) return '';

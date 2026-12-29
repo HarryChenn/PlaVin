@@ -11,9 +11,11 @@ const itemOf = (r: Row, k: 0 | 1) => `78_${r[1 + k]}_gbia${String(r[0]).padStart
 const rows = new Map<string, Row>();
 /** Edison 的钻石唱片：木粉压的芯，外面一层酚醛树脂，不是虫胶；约四分之一英寸厚，规定 80 转，10 寸的约 10 盎司 */
 const DIAMOND: Partial<Pressing> = { spin: 80, thick: 6.35, weight: 280, notes: '80 RPM', look: { ...parseVinylLook('Black'), text: 'Diamond Disc' } };
+/** 四千张只有三种规格，各认一次就够：一张张认，慢的手机上打第二个字要卡半秒 */
+const plain = new Map<number, Pressing>(), plainOf = (size: number) => { let p = plain.get(size); if (!p) plain.set(size, p = fromFormat({ id: '78', year: '1920', country: '', label: '', catno: '' }, `${size}", 78 RPM, Shellac`)); return { ...p, look: { ...p.look } }; };
 export function toOld(r: Row): Album {
   const [num, , , a, b, whoA, whoB, label, catno, year, size, kind] = r, id = String(num); rows.set(id, r);
-  const p: Pressing = { ...fromFormat({ id: '78', year: String(year), country: '', label, catno: catno.replace(/[ -]*\(?[ABLRab]\)?$/, '') }, `${size}", 78 RPM, Shellac`), assumed: ['克重'], ...(label === 'Edison' ? DIAMOND : {}) };
+  const p: Pressing = { ...plainOf(size), year: String(year), label, catno: catno.replace(/[ -]*\(?[ABLRab]\)?$/, ''), assumed: ['克重'], ...(label === 'Edison' ? DIAMOND : {}) };
   return { id, source: 'archive', title: a === b ? a : `${a} / ${b}`, artist: whoB && whoB !== whoA ? `${whoA} / ${whoB}` : whoA, year: String(year), genre: OLD_KINDS[kind] ?? '', plain: true, coverUrl: `${SITE}/services/img/${itemOf(r, 0)}`, link: `${SITE}/details/${itemOf(r, 0)}`, pressings: [p] };
 }
 let all: Promise<Album[]> | undefined;

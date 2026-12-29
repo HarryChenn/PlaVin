@@ -9,8 +9,10 @@ import type { Shell } from './case';
 export interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
 export interface CdInput {
   T: number; flip: number; yaw: number; pitch: number; shell: Shell; /** 盒子一半的宽、高 */ w: number; h: number; /** 碟在盒子里的位置 */ seat: THREE.Matrix4; /** 碟的半径 */ r: number;
-  /** 仓门开着时碟该放在哪里 */ bed: Pose; /** 碟在机器里仰起多少：0 平放，π/2 立着、盘面朝人 */ lean?: number; /** 盒子放在桌上哪儿（左右） */ rest?: number; /** 手拿着碟偏离原位多少 */ shift: [number, number]; /** 套装盒里的纸套要抬多高才出得了盒子 */ raise?: number;
+  /** 仓门开着时碟该放在哪里 */ bed: Pose; /** 碟在机器里仰起多少：0 平放，π/2 立着、盘面朝人 */ lean?: number; /** 盒子放在桌上哪儿：左右、前后、转多少 */ rest?: Spot; /** 手拿着碟偏离原位多少 */ shift: [number, number]; /** 套装盒里的纸套要抬多高才出得了盒子 */ raise?: number;
 }
+/** 盒子放在桌上哪儿：左右、前后、转多少 */
+export type Spot = [x: number, z: number, turn: number];
 export interface CdPose { box: Pose; disc: Pose; /** 盖子转了多少（弧度） */ lid: number; /** 套装盒里要放的那个纸套抬起来多少 */ wallet: number }
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), clamp = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); }, seg = (x: number, a: number, b: number) => ease((x - a) / (b - a));
@@ -27,7 +29,7 @@ export const lidAt = (k: number) => Math.acos(1 - 2 * clamp(k)) * 0.965;
 /** 碟从卡扣上拿起来几成 → 时间轴 */
 export const lifted = (far: number) => 1 + Math.max(0.001, LIFT * unease(clamp(far / FREE)));
 
-export const restPose = (h: number, x = REST.x): Pose => ({ p: V(x, REST.y + h * Math.cos(REST_TILT), REST.z), q: rot(Y, REST_TURN).multiply(rot(X, -REST_TILT)) });
+export const restPose = (h: number, [x, z, turn]: Spot = [REST.x, REST.z, REST_TURN]): Pose => ({ p: V(x, REST.y + h * Math.cos(REST_TILT), z), q: rot(Y, turn).multiply(rot(X, -REST_TILT)) });
 export function cdPose(i: CdInput): CdPose {
   const { T } = i, slip = i.shell === 'slip', boxed = i.shell === 'box', a = clamp(T), out = seg(T, 1, 1 + LIFT), away = seg(T, 1 + LIFT, 2), d = clamp(T - 2), look = rot(Y, i.yaw * (1 - ease(a))).multiply(rot(X, i.pitch * (1 - ease(a)))), face = rot(X, TILT);
   // 打开以后左右两半正好居中

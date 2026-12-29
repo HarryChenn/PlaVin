@@ -1,4 +1,4 @@
-import { type Entry, fold } from './all';
+import { type Entry, fold, keyOf } from './all';
 // 打在搜索框里、但不是唱片名字的词
 
 /** 说的是“要黑胶”，这里本来就全是黑胶：结尾的 vinyl、LP、黑胶唱片、专辑、12 寸 */
@@ -20,7 +20,7 @@ export function shortAsk(list: Entry[], q: string): string {
   const w = fold(q).split(' '); if (w.length < 2) return '';
   for (const [who, abbr] of [[w.slice(0, -1), w.at(-1)!], [w.slice(1), w[0]]] as const) {
     if (!/^[a-z]{2,8}$/.test(abbr)) continue; const name = who.join(' ');
-    const e = list.find(e => ` ${fold(e.a.artist)} `.includes(` ${name} `) && fold(e.a.title.replace(/[([].*$/, '')).split(' ').map(x => x[0]).join('') === abbr); if (e) return `${e.a.artist} ${e.a.title}`;
+    const e = list.find(e => (e.key ||= keyOf(e.a)).includes(name) && ` ${fold(e.a.artist)} `.includes(` ${name} `) && fold(e.a.title.replace(/[([].*$/, '')).split(' ').map(x => x[0]).join('') === abbr); if (e) return `${e.a.artist} ${e.a.title}`;
   }
   return '';
 }
