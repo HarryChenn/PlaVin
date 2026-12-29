@@ -39,11 +39,11 @@ export function planOf(p: Pressing): { tag?: number; bag?: number } {
 
 /** 照片的名字：地址里签名会变，最后这段不变 */
 export const shotKey = (u: string) => u.replace(/^.*\/w:\d+\//, '').replace(/\W/g, '').slice(-40);
-/** 数字是第几面的标芯，gate 是折页里面 */
-export type Side = 'front' | 'rear' | 'gate' | number;
-/** 自己挑的：照片的名字；'-' 是不用照片（封底、标芯照资料画，封面换成纸袋）；'=' 是用这张专辑的封面 */
-type Mind = { /** 版本号 → [封面, 封底, A 面标芯, B 面标芯…]，0 是没挑过 */ p: Record<string, (string | 0)[]>; /** 照片 → 封套四个角在照片上的哪里（左上、右上、右下、左下，都是 0 到 1） */ q: Record<string, number[]> };
-const KEY = 'vinyl-faces', at = (s: Side) => s === 'front' || s === 'gate' ? 0 : s === 'rear' ? 1 : s + 2, /** 折页另记一条，跟在版本号后面 */ under = (pid: string, s: Side) => s === 'gate' ? pid + '~' : pid; let had: { raw: string; v: Mind } | undefined;
+/** gate 是折页里面 */
+export type Side = 'front' | 'rear' | 'gate';
+/** 自己挑的：照片的名字；'-' 是不用照片（封底照资料画，封面换成纸袋）；'=' 是用这张专辑的封面 */
+type Mind = { /** 版本号 → [封面, 封底]，0 是没挑过。以前还能挑标芯，存着的第三项往后不看 */ p: Record<string, (string | 0)[]>; /** 照片 → 封套四个角在照片上的哪里（左上、右上、右下、左下，都是 0 到 1） */ q: Record<string, number[]> };
+const KEY = 'vinyl-faces', at = (s: Side) => s === 'rear' ? 1 : 0, /** 折页另记一条，跟在版本号后面 */ under = (pid: string, s: Side) => s === 'gate' ? pid + '~' : pid; let had: { raw: string; v: Mind } | undefined;
 const box = (x: unknown): Record<string, unknown> => x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : {};
 function read(): Mind {
   let raw = ''; try { raw = localStorage.getItem(KEY) ?? ''; if (had?.raw === raw) return had.v; const x = box(JSON.parse(raw || '{}')), word = (v: unknown) => typeof v === 'string' ? v : 0 as const;
@@ -64,12 +64,12 @@ export const WHOLE = [0, 0, 1, 0, 1, 1, 0, 1];
 export const quadOf = (u: string): number[] | undefined => read().q[shotKey(u)];
 export function setQuad(u: string, q?: number[]) { const m = read(), k = shotKey(u), l = { ...m.q }; if (q && q.some((v, i) => v !== WHOLE[i])) l[k] = q.map(v => Math.round(v * 1e4) / 1e4); else delete l[k]; return write({ ...m, q: l }); }
 
-/** 这一版用哪张当封面、封底、标芯：自己挑过的听自己的，没挑过的按上面的规矩 */
+/** 这一版用哪张当封面、封底、标芯：封面封底自己挑过的听自己的，别的按上面的规矩 */
 export function facesOf(p: Pressing): Pick<Pressing, 'coverUrl' | 'backUrl' | 'bare' | 'labels' | 'bagUrl' | 'bagBack' | 'gateUrl'> {
   const l = p.shots ?? [], find = (k: string | 0) => k ? l.find(s => shotKey(s.u) === k) : undefined, f = pickOf(p.id, 'front'), r = pickOf(p.id, 'rear'), { tag, bag } = planOf(p), first = tag === 0, mine = find(f), /** 挑的是装它的纸袋：中间照样开着孔 */ sack = !!mine && bag !== undefined && l.indexOf(mine) >= bag, bare = sack || f === '-' || !mine && f !== '=' && first;
   // 长宽差得多的多半带着背景，换成专辑的封面
   const front = sack ? undefined : mine ?? (bare || f === '=' || !l[0] || off(l[0]) > 0.1 ? undefined : l[0]), known = p.knownBack, back = find(r) ?? (r && known && shotKey(known) === r ? { u: known } : undefined) ?? (r === '-' || first && !front || /* 带侧标的常常先拍一张带着的、再拍一张拿掉的，都是正面：看过 78 张日版 LP，第二张是封底的只有 50 张 */ wearsObi(p) ? undefined : first ? undefined : backIn(l)) ?? (known && r !== '-' && !(first && !front) ? { u: known } : undefined);
-  const own = sack ? mine : f === '-' || !bare || bag === undefined ? undefined : l[bag], labels = Array.from({ length: Math.max(2, p.sides.length) }, (_, i) => { const k = pickOf(p.id, i); return k === '-' ? undefined : (find(k) ?? (tag === undefined || i > 1 ? undefined : l[tag + i]))?.u; });
+  const own = sack ? mine : f === '-' || !bare || bag === undefined ? undefined : l[bag], labels = tag === undefined ? [] : [l[tag]?.u, l[tag + 1]?.u];
   const fold = p.packaging === 'gatefold' ? pickOf(p.id, 'gate') : '-', gate = fold === '-' ? undefined : find(fold) ?? spreadIn(l);
   return { coverUrl: front?.u, backUrl: back?.u, gateUrl: gate?.u, bare: bare || undefined, labels: labels.some(Boolean) ? labels : undefined, bagUrl: own?.u, bagBack: own && r !== '-' && !back && own === l[bag!] ? l[bag! + 1]?.u : undefined };
 }

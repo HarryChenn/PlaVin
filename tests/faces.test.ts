@@ -35,9 +35,8 @@ test('标芯是哪两张：四张的在后面，老单曲在前面、后头是�
   // 五张以上不猜
   expect(facesOf(p(shots('600x600', '600x600', '600x600', '600x600', '600x600'))).labels).toBeUndefined();
 });
-test('标芯自己挑：一面一张，记在封面封底后面；改回画的、改回照规矩都行', () => {
-  const l = shots('597x600', '597x600', '600x600', '600x599', '600x598'), x = p(l); pickFace('p1', 1, shotKey(l[4].u)); expect(facesOf(x).labels).toEqual([undefined, l[4].u]); pickFace('p1', 0, shotKey(l[3].u)); expect(facesOf(x).labels).toEqual([l[3].u, l[4].u]); expect(facesOf(x).coverUrl).toBe(l[0].u);
-  pickFace('p1', 1, 0); pickFace('p1', 0, 0); expect(kept.get('vinyl-faces')).toBe('{"p":{},"q":{}}'); const four = p(l.slice(0, 4)); pickFace('p1', 0, '-'); expect(facesOf(four).labels).toEqual([undefined, l[3].u]);
+test('标芯不能自己挑了：以前挑过、存着的不再算数', () => {
+  const l = shots('597x600', '597x600', '600x600', '600x599', '600x598'); kept.set('vinyl-faces', JSON.stringify({ p: { p1: [0, shotKey(l[4].u), shotKey(l[3].u), '-'] }, q: {} })); expect(facesOf(p(l)).labels).toBeUndefined(); expect(facesOf(p(l)).backUrl).toBe(l[4].u); expect(facesOf(p(l.slice(0, 4))).labels).toEqual([l[2].u, l[3].u]);
   // 老单曲：挑后面的纸袋，中间还是开孔的；挑别的当封面，就没有孔；'-' 是画的纸袋
   const s = shots('600x600', '598x600', '596x600'), one = p(s, '7", 45 RPM, Single', { id: 'p2', year: '1972' }); pickFace('p2', 'front', '-'); expect(facesOf(one)).toEqual({ bare: true, labels: [s[0].u, s[1].u] }); pickFace('p2', 'front', shotKey(s[2].u)); expect(facesOf(one).bagUrl).toBe(s[2].u); expect(facesOf(one).coverUrl).toBeUndefined(); pickFace('p2', 'front', shotKey(s[0].u)); expect(facesOf(one).coverUrl).toBe(s[0].u); expect(facesOf(one).bagUrl).toBeUndefined();
 });
