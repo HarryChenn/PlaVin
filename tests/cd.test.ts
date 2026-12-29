@@ -3,7 +3,7 @@ import { cdFromDump, discsOf, sec, specOf } from '../src/cd/parse';
 import { cdFacts, cdNotes } from '../src/cd/words';
 import { setLang } from '../src/i18n';
 import * as THREE from 'three';
-import { cdPose, LIFT, setDown, type CdInput } from '../src/cd/ritual';
+import { cdPose, HAND, LIFT, setDown, type CdInput } from '../src/cd/ritual';
 import { shellOf, sizeOf } from '../src/cd/case';
 import { bandOf } from '../src/cd/strip';
 const at = (...l: string[]) => l.map(x => { const [a, t = 'x', d = '3:00'] = x.split('|'); return [a, t, d, '']; }), counts = (l: string[][], n = 1) => discsOf(l, n).filter((_, i) => i % 2 === 0).map(s => s.tracks.length);
@@ -36,7 +36,8 @@ describe('CD 的曲目', () => {
 });
 it('日本版有侧标', () => { const p = (land: string) => cdFromDump(['1', '1990', land, 'EMI', 'TOCP-1', '1||Album', '0', ''], at('1')); expect(p('Japan').obi).toBe(true); expect(p('UK').obi).toBe(false); expect(p('UK').notes).toBe('Album'); });
 describe('放 CD 的动作', () => {
-  const input = (shell: CdInput['shell'], T: number): CdInput => ({ T, flip: 0, yaw: 0, pitch: 0, shell, w: 0.71, h: 0.65, seat: new THREE.Matrix4().makeRotationX(Math.PI / 2), r: 0.6, bed: { p: new THREE.Vector3(0, 0.5, 0), q: new THREE.Quaternion() }, shift: [0, 0], slim: 0, raise: 0.12 });
+  const input = (shell: CdInput['shell'], T: number): CdInput => ({ T, flip: 0, yaw: 0, pitch: 0, shell, w: 0.71, h: 0.65, seat: new THREE.Matrix4().makeRotationX(Math.PI / 2), r: 0.6, bed: { p: new THREE.Vector3(0, 0.5, 0), q: new THREE.Quaternion() }, shift: [0, 0], raise: 0.12 });
+  it('翻开以后两半左右居中，手机上也不出屏幕', () => { for (const shell of ['hinge', 'digi', 'box'] as const) expect(cdPose(input(shell, 1)).box.p.x - input(shell, 1).w).toBeCloseTo(HAND.x); });
   it('四种盒子，一路上都不跳', () => {
     for (const shell of ['hinge', 'digi', 'slip', 'box'] as const) { let a = cdPose(input(shell, 0)); for (let T = 0.005; T <= 3; T += 0.005) { const b = cdPose(input(shell, T)); expect(b.disc.p.distanceTo(a.disc.p), `${shell} 碟 ${T.toFixed(3)}`).toBeLessThan(0.08); expect(b.box.p.distanceTo(a.box.p), `${shell} 盒 ${T.toFixed(3)}`).toBeLessThan(0.08); expect(Math.abs(b.lid - a.lid), `${shell} 盖 ${T.toFixed(3)}`).toBeLessThan(0.3); expect(Math.abs(b.wallet - a.wallet)).toBeLessThan(0.01); a = b; } }
   });
