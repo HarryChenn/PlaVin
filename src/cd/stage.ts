@@ -11,6 +11,7 @@ import type { TurntableSpec } from '../scene/turntables';
 import { clear } from './clear';
 import { buildCase, caseReady, sizeOf } from './case';
 import { CdDeck, cdGroove } from './deck';
+import { type Again, dial, nextOf, prevOf, shuffled } from './order';
 import { buildDisc, cdR } from './disc';
 import { cropDisc, type Scans } from './scans';
 import { Booklet, lay, PAGE, type Paint } from './booklet';
@@ -24,7 +25,7 @@ const sm = THREE.MathUtils.smoothstep;
 /** 放 CD：房间、镜头、声音都用唱机那一套（scene/stage.ts），盒子、碟、机器和动作换成 CD 的 */
 export class CdStage extends Stage {
   declare readonly deck: CdDeck; declare readonly audio: CdAudio;
-  constructor(el: HTMLElement) { super(el); this.settle(); this.deck.onDrop = undefined; this.scene.add(this.easel); this.stain.on(this.easel); }
+  constructor(el: HTMLElement) { super(el); this.settle(); this.deck.onDrop = undefined; this.deck.onward = i => { if (this.again === 'one') return this.plays(this.songs[i]) ? i : undefined; const n = this.after(i); return this.mix || n >= 0 && n <= i ? n : undefined; }; this.scene.add(this.easel); this.stain.on(this.easel); }
   protected engine() { return new CdDeck(); }
   protected sound() { return new CdAudio(); }
   protected stock(room: RoomSpec): TurntableSpec { return playerOf(room.deck); }
@@ -90,7 +91,30 @@ export class CdStage extends Stage {
   private get airy() { return this.machine.door === 'none' || this.machine.door === 'glass'; }
   /** 碟放进去以后，过这么久仓门自己关上；-1 是不关 */
   private closing = -1; private wasDoor = 0;
-  protected more(): Partial<StageState> { return { open: this.deck.doorGoal > 0.5 && !this.airy, book: this.readGoal > 0, reading: this.T >= 3 && this.deck.toc > 0 }; }
+  protected more(): Partial<StageState> { return { open: this.deck.doorGoal > 0.5 && !this.airy, book: this.readGoal > 0, reading: this.T >= 3 && this.deck.toc > 0, again: this.again, mix: this.mix }; }
+  // ---------- 重复、随机 ----------
+  private again: Again = ''; private mix = false; /** 随机时这张碟发好的次序 */ private dealt?: { p: Pressing; side: number; l: number[] };
+  private order(side = this.side): number[] { const p = this.pressing!, l = (p.sides[side]?.tracks ?? []).map((_, i) => i); if (!this.mix) return l; const d = this.dealt; if (d?.p === p && d.side === side) return d.l; const now = side === this.side && this.T >= 3 && !this.deck.atRest ? this.audio.ahead(this.deck) : -1; return (this.dealt = { p, side, l: shuffled(l, now) }).l; }
+  setAgain(v: Again) { this.again = v; this.stir(); this.emit(); }
+  setMix(v: boolean) { this.mix = v; this.dealt = undefined; this.stir(); this.emit(); }
+  protected after(i: number) { return i < 0 ? -1 : nextOf(this.order(), i, k => this.plays(this.songs[k]), this.again); }
+  protected opener(side: number) { return this.order(side)[0] ?? 0; }
+  prevTrack() { const a = this.audio, d = this.deck; if (!this.mix && this.again !== 'all' || !d.groove || a.ahead(d) < 0) return super.prevTrack(); const i = a.ahead(d), t = a.heard(d)?.at ?? d.spot.time; this.stopAuto(); this.cueTrack(d.down && t > 3 ? i : prevOf(this.order(), i, k => this.plays(this.songs[k]), this.again)); }
+  nextTrack() { const n = this.onward; if (this.mix && n >= 0 && this.after(this.audio.ahead(this.deck)) < 0) void this.playAt(n, this.opener(n)); else super.nextTrack(); }
+  // ---------- 数字键和转盘 ----------
+  private typed = ''; private typing = 0;
+  /** 按数字选曲：两位的曲号按两下，只按一下的等一秒多再走 */
+  private digit(c: string) { if (!this.deck.groove) return; this.typed = this.typing > 0 ? this.typed + c : c; this.typing = 1.3; const n = dial(this.typed, this.songs.length); if (n < 0) { this.typing = 0; this.say(L(`这张只有 ${this.songs.length} 首`, `This disc has ${this.songs.length} tracks`)); } else if (n) this.typing = 1e-6; }
+  private dialled(dt: number) { if (this.typing <= 0 || (this.typing -= dt) > 0) return; this.typing = 0; const n = +this.typed; if (!n) return; this.stopAuto(); this.cont = true; this.cueTrack(n - 1); }
+  /** 转盘拧了多少弧度；手指上一下在哪个方向 */
+  private twist = 0; private grip = NaN;
+  private rotate(e: PointerEvent) {
+    const v = this.rig.controls.dial.getWorldPosition(new THREE.Vector3()).project(this.cam), b = this.el.getBoundingClientRect(), cx = b.left + (v.x + 1) / 2 * b.width, cy = b.top + (1 - v.y) / 2 * b.height, d = this.deck; let sum = 0;
+    if (isNaN(this.grip)) { this.grip = Math.atan2(this.drag!.y - cy, this.drag!.x - cx); if (d.groove && d.motor && !d.atRest) { this.stopAuto(); d.grab(); } }
+    /* 画得慢的时候浏览器把几下移动并成一下：逐个算，不然转得快会少算圈数 */ const l = e.getCoalescedEvents?.() ?? [];
+    for (const p of l.length ? l : [e]) { const a = Math.atan2(p.clientY - cy, p.clientX - cx), k = a - this.grip; sum += Math.atan2(Math.sin(k), Math.cos(k)); this.grip = a; }
+    this.twist -= sum; this.player.turn(this.twist); /* 一圈三十秒 */ if (d.held) d.seek(sum / (Math.PI * 2) * 30);
+  }
   private setDoor(open: boolean, press = false) { const d = this.deck; if (press) { this.audio.click(); this.rig.press('open'); } if (d.doorGoal === +open) return; d.doorGoal = +open; this.closing = -1; if (open && !this.airy) this.halt(); if (open && this.machine.door === 'glass' && this.T >= 3) this.closing = 5; this.emit(); }
   /** 停下来，这张的目录也不算数了 */
   private halt() { const d = this.deck; d.park(); d.armR = REST_R; d.motor = false; d.groove = null; d.toc = 0; this.audio.loadSide(null, () => {}); }
@@ -104,11 +128,11 @@ export class CdStage extends Stage {
     if (this.wasDoor !== d.door && (d.door === 0 || d.door === 1)) { if (!none && !glass) this.audio.latch(); if (!this.airy && !d.door && this.T >= 3) d.toc = this.calm ? 0.4 : 1.9; } this.wasDoor = d.door; if (this.T >= 3 && (this.airy || !d.door) && d.toc > 0) d.toc = Math.max(0, d.toc - dt); d.reading = this.T >= 3 && d.toc > 0;
     super.step(dt); if (was < 3 && this.T >= 3) { this.closing = glass ? -1 : 0.4; if (this.airy) d.toc = this.calm ? 0.4 : 1.9; }
     const hard = this.sleeve?.userData.shell === 'hinge'; if (was < 0.02 !== this.T < 0.02) hard ? this.audio.snap() : this.audio.card(); if (was < 1.04 && this.T >= 1.04 || was >= 1.04 && this.T < 1.04) hard || this.sleeve?.userData.shell === 'digi' ? this.audio.pop() : this.audio.card();
-    this.flick(dt); this.player.show(this.readout());
+    this.dialled(dt); this.flick(dt); this.player.show({ ...this.readout(), again: this.again, mix: this.mix });
   }
   /** 显示屏上写什么 */
   private readout(): Readout {
-    const d = this.deck, s = d.spot, l = this.songs, beat = d.time, base = { track: 0, sec: 0, of: l.length, beat }; if (!this.power) return { ...base, mode: 'off' }; if (d.door > 0 && !this.airy) return { ...base, mode: 'open' }; if (this.T < 3) return { ...base, mode: 'empty' }; if (d.toc > 0 || !d.groove) return { ...base, mode: 'read' };
+    const d = this.deck, s = d.spot, l = this.songs, beat = d.time, base = { track: 0, sec: 0, of: l.length, beat }; if (!this.power) return { ...base, mode: 'off' }; if (d.door > 0 && !this.airy) return { ...base, mode: 'open' }; if (this.T < 3) return { ...base, mode: 'empty' }; if (d.toc > 0 || !d.groove) return { ...base, mode: 'read' }; if (this.typing > 0) return { ...base, track: +this.typed, mode: 'play' };
     if (!d.motor || d.atRest || s.track < 0) return { track: d.atRest || !d.motor ? l.length : this.audio.ahead(d) + 1, sec: d.atRest || !d.motor ? l.reduce((n, t) => n + t.duration, 0) : 0, of: l.length, beat, mode: d.atRest || !d.motor ? 'total' : 'play' }; return { track: s.track + 1, sec: s.time, of: l.length, beat, mode: d.cueUp ? 'pause' : 'play' };
   }
 
@@ -119,7 +143,7 @@ export class CdStage extends Stage {
   flipDisc() { if (this.T < 1.9 || this.T > 2.05 || this.flip !== this.flipGoal) return false; this.flipGoal += Math.PI; return true; }
   async turnOver() { this.flipDisc(); }
   /** 开始放：没读完目录就等读完 */
-  private play() { const d = this.deck; if (!d.groove) { if (this.T >= 3 && d.doorGoal && !this.airy) this.setDoor(false); void this.autoplay(); return; } if (d.atRest || !d.motor) { this.cont = true; this.cueTrack(0); } else if (d.cueUp) this.toggleCue(); /* 播放和暂停是同一个键的；拉绳是拉一下放、再拉一下停 */ else if (this.machine.door === 'none') this.stop(); else if (!this.machine.keys.pause) this.toggleCue(); }
+  private play() { const d = this.deck; if (!d.groove) { if (this.T >= 3 && d.doorGoal && !this.airy) this.setDoor(false); void this.autoplay(); return; } if (d.atRest || !d.motor) { this.cont = true; this.cueTrack(this.opener(this.side)); } else if (d.cueUp) this.toggleCue(); /* 播放和暂停是同一个键的；拉绳是拉一下放、再拉一下停 */ else if (this.machine.door === 'none') this.stop(); else if (!this.machine.keys.pause) this.toggleCue(); }
   toggleMotor() { this.unlock(); this.rig.press('play'); this.power = true; this.deck.motor = true; }
   toggleCue() { this.unlock(); this.rig.press('pause'); this.deck.setCue(!this.deck.cueUp); }
   /** 跳到第几首 */
@@ -165,6 +189,7 @@ export class CdStage extends Stage {
   }
   protected dragged(d: Grip, e: PointerEvent, dx: number, dy: number) {
     if (d.id === 'page') { const b = this.book!; b.at = Math.min(b.count, Math.max(0, d.base - (e.clientX - d.x) / this.el.clientWidth * (this.slim > 0.5 ? 1.2 : 1.7))); this.stir(); }
+    else if (d.id === 'dial') this.rotate(e);
     else if (d.id === 'leaf') this.T = this.Tgoal = Math.min(1, Math.max(0.001, d.T + (this.slip ? 1 : -1) * (e.clientX - d.x) * this.wpp() / this.span3));
     else if (d.id === 'door') { const D = this.deck, glass = this.machine.door === 'glass', k = glass ? Math.abs(dx) * (d.base > 1.5 ? -1 : 1) / this.el.clientWidth * this.el.clientHeight : this.machine.door === 'drawer' ? dy : -dy; if (D.groove && !this.airy) this.halt(); D.door = Math.min(1, Math.max(0, (d.base || (d.base = 1 + D.door)) - 1 + k * 2.6)); }
     else if (d.id === 'disc') { d.px = e.clientX; d.py = e.clientY; this.lug(); }
@@ -183,15 +208,16 @@ export class CdStage extends Stage {
     const v = d.T + (d.py - d.y) / H * 2.1; this.shift.set(d.sx + x, d.sy + y); if (this.T >= 2) this.T = this.Tgoal = this.bound(Math.min(3, Math.max(2, v)), this.T);
   }
   protected letGo(d: Grip) {
-    if (d.id === 'page') { const b = this.book!, far = b.at - d.base; b.goal = Math.min(b.count, Math.max(0, Math.abs(far) < 0.14 ? Math.round(d.base) : far > 0 ? Math.ceil(b.at) : Math.floor(b.at))); if (b.goal !== Math.round(d.base)) { this.leaning = b.goal <= 0 ? 1 : b.goal >= b.count ? -1 : far > 0 ? -1 : 1; } this.emit(); }
+    if (d.id === 'dial') { this.grip = NaN; this.deck.held = false; this.emit(); }
+    else if (d.id === 'page') { const b = this.book!, far = b.at - d.base; b.goal = Math.min(b.count, Math.max(0, Math.abs(far) < 0.14 ? Math.round(d.base) : far > 0 ? Math.ceil(b.at) : Math.floor(b.at))); if (b.goal !== Math.round(d.base)) { this.leaning = b.goal <= 0 ? 1 : b.goal >= b.count ? -1 : far > 0 ? -1 : 1; } this.emit(); }
     else if (d.id === 'leaf') this.goto(this.T > (d.T > 0.5 ? 0.8 : 0.22) ? 1 : 0); else if (d.id === 'disc') this.goto(this.T > 2.18 ? 3 : this.T > 1.3 ? 2 : 1);
     else if (d.id === 'door') this.setDoor(this.deck.door > (this.deck.doorGoal ? 0.8 : 0.2)); else super.letGo(d);
   }
   protected tapped(d: Grip) {
-    const T = this.T; if (d.id === 'vol') return; if (!(this.airy && d.id === 'door')) this.stopAuto(); if (this.machine.door === 'glass' && T >= 3 && d.id in this.machine.keys && !this.deck.doorGoal) this.setDoor(true);
+    const T = this.T; if (d.id === 'vol') return; if (d.id === 'dial') { this.say(L('按住转盘拧，快进或者倒回去', 'Hold the dial and turn it to search')); return; } if (!(this.airy && d.id === 'door')) this.stopAuto(); if (this.machine.door === 'glass' && T >= 3 && d.id in this.machine.keys && !this.deck.doorGoal) this.setDoor(true);
     if (d.id === 'book') this.openBook(); else if (d.id === 'fore') this.turnPage(1); else if (d.id === 'aft') this.turnPage(-1); else if (d.id === 'shut') this.closeBook(); else if (d.id === 'sleeve') this.goto(1); else if (d.id === 'leaf') this.goto(T < 0.5 ? 1 : 0); else if (d.id === 'disc') { if (T < 1.9) this.goto(2); else this.flipDisc(); } else if (d.id === 'lift') this.goto(2); else if (d.id === 'hold') this.setView('auto');
     else if (d.id === 'open' || d.id === 'door') { if (!this.airy) this.cont = false; this.shy = !!this.deck.doorGoal; this.setDoor(!this.deck.doorGoal, this.machine.door !== 'glass'); } else if (d.id === 'play') { this.audio.click(); this.play(); } else if (d.id === 'pause') { this.audio.click(); this.rig.press('pause'); if (this.deck.overDisc && this.deck.motor) this.toggleCue(); }
-    else if (d.id === 'stop') { this.audio.click(); this.rig.press('stop'); this.stop(); } else if (d.id === 'prev' || d.id === 'next') { this.audio.click(); this.rig.press(d.id); if (d.id === 'prev') this.prevTrack(); else this.nextTrack(); } else if (d.id === 'power') { this.audio.click(); this.rig.press('power'); this.power = !this.power; if (!this.power) this.stop(); }
+    else if (d.id === 'stop') { this.audio.click(); this.rig.press('stop'); this.stop(); } else if (d.id === 'prev' || d.id === 'next') { this.audio.click(); this.rig.press(d.id); if (d.id === 'prev') this.prevTrack(); else this.nextTrack(); } else if (/^n\d$/.test(d.id)) { this.audio.click(); this.rig.press(d.id); this.digit(d.id[1]); } else if (d.id === 'one' || d.id === 'all') { this.audio.click(); this.rig.press(d.id); this.setAgain(this.again === d.id || d.id === 'all' && this.again && !this.machine.keys.one ? '' : d.id); } else if (d.id === 'power') { this.audio.click(); this.rig.press('power'); this.power = !this.power; if (!this.power) this.stop(); }
   }
 
   // ---------- 引导 ----------

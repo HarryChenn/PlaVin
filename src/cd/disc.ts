@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clear } from './clear';
+import { headR } from './deck';
 import type { Album, Pressing, Side, Track } from '../catalog/types';
 import { songOf, titleOf, artistOf } from '../catalog/named';
 import { canvasTex } from '../scene/record';
@@ -20,13 +21,15 @@ const GRATING = `
     for (int n = 1; n < 4; n++) c += cdHue(across / float(n)) / (float(n) * .8 + .2); return c * line * max(dot(N, L), 0.);
   }`;
 /** 数据面：一层镜面铝膜，隔着 1.2 毫米的透明塑料看 */
-function dataSkin(gold: boolean) {
+/** 数据写到离中心多远：按这张碟一共多长算，后面再加一分半的收尾；有一首没写时长就当写满了。再往外是光面，没有彩虹 */
+export const dataEnd = (l: Track[]) => l.length && !l.some(t => t.assumed) ? headR(totalOf(l) + 90) : 0.58;
+function dataSkin(gold: boolean, end: number) {
   const m = new THREE.MeshPhysicalMaterial({ color: gold ? '#e2b24f' : '#d4d6da', metalness: 1, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.03 });
   m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 cdP, cdT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n cdP = position; cdT = normalize(normalMatrix * vec3(-position.z, 0., position.x));');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 cdP, cdT;${GRATING}`)
+    s.uniforms.cdEnd = { value: end }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 cdP, cdT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n cdP = position; cdT = normalize(normalMatrix * vec3(-position.z, 0., position.x));');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 cdP, cdT; uniform float cdEnd;${GRATING}`)
       // 数据写到哪里，哪里的颜色就深一点：从里往外，写到头有一道看得见的分界
-      .replace('#include <map_fragment>', `#include <map_fragment>\n float cdr = length(cdP.xz); diffuseColor.rgb *= 1. - .1 * smoothstep(.249, .251, cdr) * (1. - smoothstep(.579, .581, cdr));`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n float cdr = length(cdP.xz); diffuseColor.rgb *= 1. - .1 * smoothstep(.249, .251, cdr) * (1. - smoothstep(cdEnd - .001, cdEnd + .001, cdr));`)
       .replace('#include <opaque_fragment>', `
         { vec3 V = normalize(vViewPosition), N = normalize(vNormal), T = normalize(cdT), glow = vec3(0.);
         #if NUM_DIR_LIGHTS > 0
@@ -35,7 +38,7 @@ function dataSkin(gold: boolean) {
         // 屋里还有窗、灯：三处不动的光，各拉出一道彩虹
         vec3 up = normalize((viewMatrix * vec4(-.55, .62, .56, 0.)).xyz), side = normalize((viewMatrix * vec4(.8, .45, .4, 0.)).xyz), top = normalize((viewMatrix * vec4(.1, .97, -.2, 0.)).xyz);
         glow += (cdRay(up, V, N, T, cdr) + .7 * cdRay(side, V, N, T, cdr) + .6 * cdRay(top, V, N, T, cdr)) * (.35 + .65 * length(irradiance)) * 1.2;
-        outgoingLight += glow * .8 * smoothstep(.245, .255, cdr) * (1. - smoothstep(.585, .59, cdr)); }
+        outgoingLight += glow * .8 * smoothstep(.245, .255, cdr) * (1. - smoothstep(cdEnd - .001, cdEnd + .003, cdr)); }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'cd-data'; return m;
@@ -82,7 +85,7 @@ export function buildDisc(a: Album, p: Pressing, k: number, cover?: CanvasImageS
   // 上面：铝膜（里圈一窄条能看见），再印一层
   put(ring(0.222, R - 0.012, H, true, R), foil); const print = photo ? canvasTex(photo) : canvasTex(drawDisc(a, p, k, cover)), ink = new THREE.MeshPhysicalMaterial({ map: print, transparent: true, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.18, specularIntensity: 0.7 }), top = put(ring(0.222, R - 0.012, H + 0.0006, true, R), ink); top.castShadow = false; top.renderOrder = 1;
   // 下面：数据面
-  put(ring(0.222, R - 0.012, -H, false, R), dataSkin(gold));
+  put(ring(0.222, R - 0.012, -H, false, R), dataSkin(gold, dataEnd(p.sides[k * 2]?.tracks ?? [])));
   // 透明塑料：中间一圈、外沿一圈，叠放用的凸棱
   for (const up of [true, false]) { put(ring(HOLE, 0.222, (up ? 1 : -1) * H, up, R), hub).castShadow = false; put(ring(R - 0.012, R, (up ? 1 : -1) * H, up, R), hub).castShadow = false; }
   put(new THREE.CylinderGeometry(R, R, CD_T, 128, 1, true), hub).castShadow = false; put(new THREE.CylinderGeometry(HOLE, HOLE, CD_T, 48, 1, true), hub).castShadow = false; const rib = put(new THREE.TorusGeometry(0.17, 0.003, 6, 72), hub, -H); rib.rotation.x = Math.PI / 2; rib.castShadow = false;

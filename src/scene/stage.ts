@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CD } from '../medium';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Again } from '../cd/order';
 import type { Album, Pressing, Rpm, Track } from '../catalog/types';
 import { buildGroove, dimsOf, dropFor, radiusFor, type GrooveMap, type NeedleSpot } from '../audio/groove';
 import { Deck, REST_R } from '../audio/deck';
@@ -38,7 +39,7 @@ import { GRADE } from './grade';
 export type View = 'auto' | 'low' | 'top' | 'needle' | 'disc' | 'case' | 'hifi' | 'room' | 'free';
 export interface StageState {
   T: number; /** 手里的封套背面朝前 */ rear: boolean; busy: boolean; auto: boolean; sideIndex: number; disc: number; gate: boolean; gatefold: boolean; power: boolean; motor: boolean; speed: Rpm; want: Rpm; rpm: number;
-  cueUp: boolean; down: boolean; atRest: boolean; moving: boolean; overDisc: boolean; spot: NeedleSpot; plays: number[]; view: View; message: string; held: boolean; dark: boolean; glow: boolean; table: TurntableSpec; /** 房间和桌面的布置，换的时候是新的那套 */ room: RoomSpec; /** 新布置还在下载 */ arranging: boolean; /** CD 机：仓门开着；正在读目录；正在翻歌词本 */ open?: boolean; reading?: boolean; book?: boolean; volume: number; hour: number; tube: boolean; /** 小窗该露面：唱针底下的、或者正要落到的那首由它放 */ screen: boolean; /** 小窗的视频还没放出来 */ waiting: DeckAudio['waiting']; /** 唱针底下这首什么都没有；next：待会儿去下一首 */ hush: { next: boolean } | null; /** 还没问过要不要 YouTube，这首又有整首：over 试听放完了在等，none 根本没有试听 */ offer: { track: number; over: boolean; none: boolean } | null; /** 试听放到第几秒、一共几秒 */ clip: { at: number; len: number } | null; /** 唱针底下的，或者正要落到的是第几首 */ aim: number; /** 后面还有没有下一首 */ more: boolean; /** 房间和唱机都搬好了 */ staged: boolean; /** 声音没跟上，唱针在等它缓冲 */ buffering: boolean; /** 留声机（或换回来的那台）还在下载 */ fetching: boolean;
+  cueUp: boolean; down: boolean; atRest: boolean; moving: boolean; overDisc: boolean; spot: NeedleSpot; plays: number[]; view: View; message: string; held: boolean; dark: boolean; glow: boolean; table: TurntableSpec; /** 房间和桌面的布置，换的时候是新的那套 */ room: RoomSpec; /** 新布置还在下载 */ arranging: boolean; /** CD 机：仓门开着；正在读目录；正在翻歌词本 */ open?: boolean; reading?: boolean; book?: boolean; /** CD 机：重复这一首或整张；随机 */ again?: Again; mix?: boolean; volume: number; hour: number; tube: boolean; /** 小窗该露面：唱针底下的、或者正要落到的那首由它放 */ screen: boolean; /** 小窗的视频还没放出来 */ waiting: DeckAudio['waiting']; /** 唱针底下这首什么都没有；next：待会儿去下一首 */ hush: { next: boolean } | null; /** 还没问过要不要 YouTube，这首又有整首：over 试听放完了在等，none 根本没有试听 */ offer: { track: number; over: boolean; none: boolean } | null; /** 试听放到第几秒、一共几秒 */ clip: { at: number; len: number } | null; /** 唱针底下的，或者正要落到的是第几首 */ aim: number; /** 后面还有没有下一首 */ more: boolean; /** 房间和唱机都搬好了 */ staged: boolean; /** 声音没跟上，唱针在等它缓冲 */ buffering: boolean; /** 留声机（或换回来的那台）还在下载 */ fetching: boolean;
 }
 /** 下一步该碰哪里：给提示点用 */
 export type Cue = 'pull' | 'take' | 'seat' | 'change' | 'start' | 'speed' | 'arm' | 'lever' | 'lift' | 'flip' | 'swap' | 'store' | /* 下面几个是 CD 的：打开盒子、关上仓门、播放、接着放 */ 'open' | 'shut' | 'play' | 'resume';
@@ -344,7 +345,9 @@ export class Stage {
   protected parked = false; protected laid = 0; protected toldLay = false;
   stopAuto() { this.auto = false; this.brisk = false; this.autoRun++; }
   /** 从当前状态一路自动做到落针，放完一面接着放下一面 */
-  autoplay() { const l = this.pressing?.sides ?? [], i = l[this.side]?.tracks.length ? this.side : l.findIndex(s => s.tracks.length); /* 朝上的这面整面空白，就从第一面有声音的放起 */ return this.playAt(i < 0 ? this.side : i); }
+  autoplay() { const l = this.pressing?.sides ?? [], i = l[this.side]?.tracks.length ? this.side : l.findIndex(s => s.tracks.length); /* 朝上的这面整面空白，就从第一面有声音的放起 */ const n = i < 0 ? this.side : i; return this.playAt(n, this.opener(n)); }
+  /** 从头放时先放哪一首 */
+  protected opener(_side: number) { return 0; }
   /** 自动播放时，一面放完自己接下一面；brisk：换碟时手脚快一点 */
   protected cont = false; protected contT = 0; protected brisk = false; /** 整套动作已经从头演示过一遍，往后手脚快一点 */ protected shown = false;
   protected script() { const run = ++this.autoRun, ok = () => run === this.autoRun && !this.dead; this.auto = true; this.brisk = false; return { ok, until: async (f: () => boolean) => { while (ok() && !f()) await wait(40); return ok(); } }; }
