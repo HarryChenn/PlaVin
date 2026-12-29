@@ -1,4 +1,5 @@
 import { machineOf } from '../cd/names';
+import { L } from '../i18n';
 import { CD } from '../medium';
 import { turntable } from './turntables';
 import type { Look } from './room';
@@ -51,4 +52,4 @@ const KEY = 'vinyl-room';
 export const savedRoom = () => { let id: string | null = null; try { id = localStorage.getItem(KEY); } catch { /* 禁用存储 */ } return ROOMS.find(t => t.id === id) ?? ROOMS[0]; };
 export const saveRoom = (id: string) => { try { localStorage.setItem(KEY, id); } catch { /* 禁用存储 */ } };
 /** 选场景时图底下的小字：这套里摆的唱机 */
-export const roomSays = (r: RoomSpec) => CD ? machineOf(r.deck).name : turntable(r.deck).name;
+export const roomSays = (r: RoomSpec) => { if (!CD) return turntable(r.deck).name; const m = machineOf(r.deck); return L(m.zh ?? m.name, m.name); };

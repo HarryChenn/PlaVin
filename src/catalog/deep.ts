@@ -23,7 +23,7 @@ const open = async (n: string) => { const r = await file(n + '.z'); return r?.bo
 /** 一片版本和曲目：黑胶的是 gzip，CD 的多数是自家压的，看第一个字节（tools/press.mjs） */
 const slab = async (n: number) => { if (!CD) return (await open(`a/${n}`))?.text(); const r = await file(`a/${n}.z`); if (!r) return; const b = new Uint8Array(await r.arrayBuffer()); return b[0] === 0x50 ? (await import('../cd/press')).unpress(b) : new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); };
 const bin = (n: string) => once(n, async () => { const r = await open(n); return r && new Uint8Array(await r.arrayBuffer()); });
-export const deepMeta = (at = '') => once(at + 'meta', async () => { const r = await file(at + 'meta.json'); return r && await r.json() as Meta; });
+export const deepMeta = (at = '') => once(at + 'meta', async () => { const r = await file(at + 'meta.json'); /* CD 只有这一份资料：连总表都没有是没连上，不是没有这张 */ if (!r && CD) throw new Error('HTTP 404'); return r && await r.json() as Meta; });
 const rows = (m: Meta, n: number, at = '') => once(at + 'r' + n, async () => { let who = ''; return ((await (await open(`${at}r/${n}`))?.text()) ?? '').split('\n').map(l => { const [id, title, a, y, bits, mb, kind] = l.split('\t'); who = a || who; const e = toEntry([+id || 0, title, who, +y || 0, parseInt(bits, 36), mb] as Row); if (id[0] === 'r') { e.a.id = id; e.a.link = `https://www.discogs.com/release/${id.slice(1)}`; } if (kind === 's' || kind === 'e') e.a.kind = kind; return e; }); });
 const row = async (m: Meta, i: number, at = '') => (await rows(m, Math.floor(i / m.per), at))[i % m.per];
 

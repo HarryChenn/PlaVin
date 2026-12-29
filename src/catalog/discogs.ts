@@ -8,11 +8,13 @@ import { obiIn, paced, picturedIn, type Remarks, remarksOf, sentences, turned } 
 import { getJson } from './musicbrainz';
 import { fold, genreName } from './all';
 import { splitSides } from './guess';
+import { CD } from '../medium';
+import { cdPressing, cdRows, isCd } from '../cd/live';
 import { inchOf, share } from '../audio/groove';
 import { holoNotes, parseHolo, parseShape } from './shape';
 import { parseCrawl, parseInch, parseMixed, parsePackaging, parseRpm, parseSpin, parseSize, parseVinylLook, parseWeight } from './parseVinyl';
 
-const API = 'https://api.discogs.com', KEY = 'discogs-token';
+const API = 'https://api.discogs.com', KEY = 'discogs-token', KIND = CD ? 'CD' : 'Vinyl';
 export const discogsToken = { get: () => localStorage.getItem(KEY) ?? '', set: (t: string) => t ? localStorage.setItem(KEY, t.trim()) : localStorage.removeItem(KEY) };
 const get = <T,>(path: string) => getJson<T>(API + path, { headers: { Authorization: `Discogs token=${discogsToken.get()}` } });
 
@@ -25,7 +27,7 @@ export const askedPic = (id: string) => pics.has(id);
 /** 手上有 Discogs 的封面就用上：排在 Apple 的后面、封面库的前面（那边常常很慢）。用上了返回 true */
 export function dress(a: Album): boolean { const u = a.source === 'discogs' ? pics.get(a.id) : ''; if (!u) return false; if (a.coverUrl === u || a.spareUrl === u) return true; if (!a.coverUrl || a.coverUrl.startsWith('https://coverartarchive.org/')) { a.spareUrl = a.coverUrl ?? a.spareUrl; a.coverUrl = u; } else a.spareUrl = u; return true; }
 /** 这位艺人名下一百张的封面；只差一张的，直接问那一张 */
-export const picsBy = async (who: string, page = 1) => { const r = await get<{ results: Hit[]; pagination?: { pages: number } }>(`/database/search?type=master&format=Vinyl&artist=${encodeURIComponent(who)}&per_page=100&page=${page}`); for (const h of r.results) keepPic(String(h.id), h.cover_image); return r.pagination?.pages ?? 1; };
+export const picsBy = async (who: string, page = 1) => { const r = await get<{ results: Hit[]; pagination?: { pages: number } }>(`/database/search?type=master&format=${KIND}&artist=${encodeURIComponent(who)}&per_page=100&page=${page}`); for (const h of r.results) keepPic(String(h.id), h.cover_image); return r.pagination?.pages ?? 1; };
 /** 歌手的照片，名字要整个对上；没连着、没有照片的就没有 */
 const faces = new Map<string, Promise<string | undefined>>(), same = (s: string) => s.replace(/ \(\d+\)$/, '').normalize('NFKC').toLowerCase().replace(/^the /, '').replace(/[^\p{L}\p{N}]/gu, '');
 export function faceOf(who: string): Promise<string | undefined> {
@@ -43,26 +45,27 @@ interface Release { formats?: Fmt[]; tracklist: Entry[]; images?: { uri: string;
 export async function searchDiscogs(q: string, put: (l: Album[]) => boolean = () => true): Promise<Album[]> {
   const out = new Map<string, Album>(), w = fold(q).split(' '), named = (a: Album) => { const k = fold(`${a.artist} ${a.title}`); return w.every(x => k.includes(x)); }, all = () => { const l = [...out.values()]; return [...l.filter(named), ...l.filter(a => !named(a))]; };
   const add = (h: Hit, master: boolean) => { const id = master ? String(h.id) : h.master_id ? String(h.master_id) : `r${h.id}`, i = h.title.indexOf(' - '), old = out.get(id), pic = keepPic(id, h.cover_image); if (old) { if (master) old.year = h.year ?? ''; old.coverUrl ??= pic; return; } out.set(id, { id, source: 'discogs', artist: h.title.slice(0, i).split(', ').map(x => bareName(x.replace(/\*$/, ''))).join(', '), title: h.title.slice(i + 3), year: master || id[0] === 'r' ? h.year ?? '' : '', genre: genreName(h.genre?.[0]), coverUrl: pic, link: `https://www.discogs.com/${id[0] === 'r' ? `release/${h.id}` : `master/${id}`}`, pressings: [] }); };
-  const ask = (type: string, n: number) => get<{ results: Hit[] }>(`/database/search?q=${encodeURIComponent(q)}&type=${type}&format=Vinyl&per_page=${n}`).then(r => r.results);
+  const ask = (type: string, n: number) => get<{ results: Hit[] }>(`/database/search?q=${encodeURIComponent(q)}&type=${type}&format=${KIND}&per_page=${n}`).then(r => r.results);
   for (const h of await ask('release', 100)) add(h, false); if (!put(all())) return all(); for (const h of await ask('master', 50)) add(h, true); put(all()); return all();
 }
-const isVinyl = (l?: Fmt[]) => !l?.length || l.some(f => /vinyl|shellac|flexi|lathe|acetate/i.test(f.name));
+/** 是不是这一边要的：黑胶那边只要黑胶，CD 那边只要 CD */
+const isOurs = (l?: Fmt[]) => CD ? isCd(l) : !l?.length || l.some(f => /vinyl|shellac|flexi|lathe|acetate/i.test(f.name));
 interface Mine { id: number; date_added?: string; basic_information: { master_id?: number; title: string; cover_image?: string; artists?: { name: string }[]; labels?: { catno?: string }[]; formats?: Fmt[] } }
 /** 连着的账号里的收藏，新收的在前；other 是 CD、磁带这些 */
 export async function owned(): Promise<{ list: Want[]; other: number }> {
   const { username } = await get<{ username: string }>('/oauth/identity'), seen = new Set<number>(), list: Want[] = []; let other = 0;
   for (let page = 1, pages = 1; page <= pages; page++) {
     const r = await get<{ pagination: { pages: number }; releases: Mine[] }>(`/users/${encodeURIComponent(username)}/collection/folders/0/releases?sort=added&sort_order=desc&per_page=100&page=${page}`); pages = r.pagination.pages;
-    for (const { id, date_added, basic_information: b } of r.releases) { if (seen.has(id)) continue; seen.add(id); if (!isVinyl(b.formats)) { other++; continue; } list.push({ id: String(id), album: b.master_id ? String(b.master_id) : undefined, no: b.labels?.[0]?.catno, artist: b.artists?.map(x => x.name).join(', ') ?? '', title: b.title, pic: picOf(b.cover_image), at: Date.parse(date_added ?? '') || undefined }); }
+    for (const { id, date_added, basic_information: b } of r.releases) { if (seen.has(id)) continue; seen.add(id); if (!isOurs(b.formats)) { other++; continue; } list.push({ id: String(id), album: b.master_id ? String(b.master_id) : undefined, no: b.labels?.[0]?.catno, artist: b.artists?.map(x => x.name).join(', ') ?? '', title: b.title, pic: picOf(b.cover_image), at: Date.parse(date_added ?? '') || undefined }); }
   }
   return { list, other };
 }
 /** 印着这个条码的版本：专辑号和发行号 */
-export const listBarcode = (code: string) => get<{ results: Hit[] }>(`/database/search?barcode=${code}&type=release&format=Vinyl&per_page=20`).then(r => r.results.map(h => ({ album: h.master_id ? String(h.master_id) : `r${h.id}`, id: String(h.id) })));
+export const listBarcode = (code: string) => get<{ results: Hit[] }>(`/database/search?barcode=${code}&type=release&format=${KIND}&per_page=20`).then(r => r.results.map(h => ({ album: h.master_id ? String(h.master_id) : `r${h.id}`, id: String(h.id) })));
 /** 按目录同样的条件翻 Discogs 的榜，一次记下一百张的封面 */
-export const listCovers = (q: string, page: number) => get<{ results: Hit[] }>(`/database/search?type=master&format=Vinyl&sort=have&sort_order=desc&per_page=100&page=${page}&${q}`).then(r => { for (const h of r.results) keepPic(String(h.id), h.cover_image); });
+export const listCovers = (q: string, page: number) => get<{ results: Hit[] }>(`/database/search?type=master&format=${KIND}&sort=have&sort_order=desc&per_page=100&page=${page}&${q}`).then(r => { for (const h of r.results) keepPic(String(h.id), h.cover_image); });
 /** 搜索结果或名单里的一条发行 → 版本 */
-const toPressing = (b: Base, formats: Fmt[]): Pressing => { const { full, text, qty, discs, plates, parts } = readFormats(formats), p = fromFormat({ ...b, label: bareName(b.label) }, full, text, discs, plates); return { ...crate(p, qty, parts), notes: withQty(qty, p.notes) }; };
+const toPressing = (b: Base, formats: Fmt[]): Pressing => { if (CD) return cdPressing({ ...b, label: bareName(b.label) }, formats); const { full, text, qty, discs, plates, parts } = readFormats(formats), p = fromFormat({ ...b, label: bareName(b.label) }, full, text, discs, plates); return { ...crate(p, qty, parts), notes: withQty(qty, p.notes) }; };
 /** 四张起、没写包装的，多半是盒装（写了的里头，盒装是折门封套的三倍多）；分几份登记、其中有折门封套的，是盒子里装着几个封套 */
 const crate = (p: Pressing, qty: number, parts: number): Pressing => qty > 3 && (p.packaging === 'single' || p.packaging === 'gatefold' && parts > 1) ? { ...p, packaging: 'box', assumed: [...p.assumed ?? [], '包装'] } : p;
 /** 名单里的格式写法：每种介质“张数|说明|类型,类型”，用 ; 隔开，虫胶唱片前面加 ! */
@@ -74,13 +77,13 @@ const single = (id: string, r: Whole): Album => { const l = r.labels?.[0], year 
 export async function askLink(id: string, master = false): Promise<{ a: Album; p: Pressing } | undefined> {
   try {
     if (master) { const a = await loadDiscogs(id), p = a.pressings[0]; return p && { a, p }; }
-    const r = await get<Whole>(`/releases/${id}`), a = single(id, r); return isVinyl(r.formats) ? { a: r.master_id ? { ...a, id: String(r.master_id) } : a, p: a.pressings[0] } : undefined;
+    const r = await get<Whole>(`/releases/${id}`), a = single(id, r); return isOurs(r.formats) ? { a: r.master_id ? { ...a, id: String(r.master_id) } : a, p: a.pressings[0] } : undefined;
   } catch (e) { if (e instanceof Error && e.message === 'HTTP 404') return; throw e; }
 }
 export async function loadDiscogs(id: string): Promise<Album> {
   if (id[0] === 'r') return single(id.slice(1), await get<Whole>(`/releases/${id.slice(1)}`));
   const m = await get<{ title: string; year: number; artists: { name: string; anv?: string }[]; genres?: string[]; images?: { uri: string }[] }>(`/masters/${id}`), vs: Found[] = [];
-  for (let page = 1; page <= 5; page++) { const r = await get<{ results: Found[]; pagination: { pages: number } }>(`/database/search?master_id=${id}&type=release&format=Vinyl&per_page=100&page=${page}`); vs.push(...r.results.filter(v => String(v.master_id) === id)); if (page >= r.pagination.pages) break; }
+  for (let page = 1; page <= 5; page++) { const r = await get<{ results: Found[]; pagination: { pages: number } }>(`/database/search?master_id=${id}&type=release&format=${KIND}&per_page=100&page=${page}`); vs.push(...r.results.filter(v => String(v.master_id) === id)); if (page >= r.pagination.pages) break; }
   keepPic(id, m.images?.[0]?.uri); return { id, source: 'discogs', title: m.title, artist: m.artists.map(a => a.anv || bareName(a.name)).join(', '), year: String(m.year || ''), genre: genreName(m.genres?.[0]), coverUrl: m.images?.[0]?.uri, link: `https://www.discogs.com/master/${id}`, pressings: vs.map(v => toPressing({ id: String(v.id), year: /^[12]\d{3}/.exec(v.year ?? '')?.[0] ?? '', country: v.country ?? '', label: v.label?.[0] ?? '', catno: v.catno ?? '' }, v.formats ?? [])) };
 }
 const bareName = (s: string) => s.replace(/ \(\d+\)$/, '');
@@ -237,10 +240,15 @@ function pace(sides: Side[], p: Pick<Pressing, 'plates' | 'mixed'>): Side[] {
 export function fitSides(sides: Side[], p: Pick<Pressing, 'size' | 'plates' | 'inch' | 'mixed'>): Side[] {
   return pace(sides, p).map((s, i) => { const d0 = p.plates?.[i >> 1] ?? p, room = { 12: 1320, 10: 840, 7: 330 }[d0.size] * (d0.inch ? share(d0) : 1); const u = s.tracks.filter(t => t.assumed).length, known = s.tracks.reduce((n, t) => n + (t.assumed ? 0 : t.duration), 0), d = u ? Math.max(30, Math.min(210, Math.round((room - known) / u))) : 210; return d === 210 ? s : { ...s, tracks: s.tracks.map(t => t.assumed ? { ...t, duration: d } : t) }; });
 }
+const photos = (r: Release): Pick<Pressing, 'barcode' | 'shots'> => ({ barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, shots: r.images?.flatMap(i => picOf(i.uri) && i.width > 0 && i.height > 0 ? [{ u: i.uri, t: i.uri150 || i.uri, w: i.width, h: i.height }] : []) });
+const shotsOf = (p: Pressing, r: Release): Partial<Pressing> => { const x = photos(r); return { ...x, ...facesOf({ ...p, ...x }) }; };
+/** CD 这一版的照片和条码 */
+export const photosFor = async (p: Pressing): Promise<Partial<Pressing>> => { const x = shotsOf(p, await get<Release>(`/releases/${p.id}`)); return { ...x, shots: x.shots ?? [] }; };
 /** 版本详情 → 规格、曲目、封面 */
 function detail(b: Base, r: Release, p?: Pressing): Pressing {
+  if (CD) { const x = cdPressing(b, r.formats ?? [], cdRows(r.tracklist), r.notes); return { ...x, title: r.title, ...shotsOf(x, r) }; }
   const f = r.formats?.filter(x => x.name === 'Vinyl') ?? []; if (f.length === 1) { const q = +f[0].qty, n = discsIn(q, [f[0].text, ...f[0].descriptions ?? []].join(','), r.tracklist.filter(t => t.type_ === 'track').map(t => t.position)); if (n !== q) r = { ...r, formats: r.formats!.map(x => x === f[0] ? { ...x, qty: String(n) } : x) }; }
   const { full, text, qty, discs, plates, parts } = readFormats(r.formats ?? []), x = full || !p ? crate(fromFormat(b, full, text, discs, plates), qty, parts) : p, say = remarksOf(r.notes), sides = fitSides(discogsSides(r.tracklist, qty), x), y = spun(wrapped(noted(paceOf(x, sides), r.notes), say), sides, say);
-  const out: Pressing = { ...sure(y.p), holo: findHolo(x, y.sides, r.notes), notes: withQty(qty, x.notes), sides: y.sides, title: r.title, barcode: r.identifiers?.find(i => i.type === 'Barcode')?.value, shots: r.images?.flatMap(i => picOf(i.uri) && i.width > 0 && i.height > 0 ? [{ u: i.uri, t: i.uri150 || i.uri, w: i.width, h: i.height }] : []), pictured: picturedIn(r.notes) || undefined }; return { ...out, ...facesOf(out) };
+  const out: Pressing = { ...sure(y.p), holo: findHolo(x, y.sides, r.notes), notes: withQty(qty, x.notes), sides: y.sides, title: r.title, ...photos(r), pictured: picturedIn(r.notes) || undefined }; return { ...out, ...facesOf(out) };
 }
 export const fillDiscogs = async (p: Pressing): Promise<Pressing> => p.sides.length ? p : detail(p, await get<Release>(`/releases/${p.id}`), p);

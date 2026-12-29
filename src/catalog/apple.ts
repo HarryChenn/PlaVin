@@ -55,7 +55,7 @@ export function pickPreviews(songs: (Pick<Row, 'trackTimeMillis'> & Pick<Row, 't
   return { urls: m.map(i => pool[i]?.previewUrl), lens: m.map((i, k) => other[k] ? undefined : pool[i]?.trackTimeMillis && pool[i].trackTimeMillis! / 1000), other, link: pool[m.find(i => i >= 0) ?? -1]?.collectionViewUrl, cover: (mine ?? (exact === true ? ok[0] : undefined))?.artworkUrl100?.replace(/\d+x\d+bb/, '1200x1200bb') };
 }
 /** 没查到曲目，拿“Side A”顶着的 */
-export const untitled = (p: Pressing) => p.sides.every(s => s.tracks.every(t => /^Side [A-Z]$/.test(t.title)));
+export const untitled = (p: Pressing) => p.sides.every(s => s.tracks.every(t => /^(?:Side [A-Z]|Disc \d+)$/.test(t.title)));
 export async function loadPreviews(a: Album, p: Pressing): Promise<ReturnType<typeof pickPreviews>> {
   const titles = p.sides.flatMap(s => s.tracks.map(t => t.title)), wait = 60000; if (untitled(p)) return { urls: titles.map(() => undefined), lens: [], other: [] };
   // 编号早就配好的，不用再搜

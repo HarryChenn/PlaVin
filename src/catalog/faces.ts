@@ -1,6 +1,7 @@
 import { codeOf, ENGLISH } from './country';
 import { wearsObi } from './remarks';
 import type { Pressing, Shot } from './types';
+import { CD } from '../medium';
 /**
  * 封面、封底用哪张照片。Discogs 只给照片的先后和大小，不说拍的是什么，图也不让跨站读，认不出内容。
  * 规矩是看过六百多个版本的照片定的：第二张不一定是封底，也可能是标芯、折页、赠品、摆在架子上的实拍；拿不准就不用，照资料画。
@@ -64,8 +65,21 @@ export const WHOLE = [0, 0, 1, 0, 1, 1, 0, 1];
 export const quadOf = (u: string): number[] | undefined => read().q[shotKey(u)];
 export function setQuad(u: string, q?: number[]) { const m = read(), k = shotKey(u), l = { ...m.q }; if (q && q.some((v, i) => v !== WHOLE[i])) l[k] = q.map(v => Math.round(v * 1e4) / 1e4); else delete l[k]; return write({ ...m, q: l }); }
 
+/**
+ * CD 的封面、封底。塑料盒的封底纸连着两条盒脊扫，宽是高的 1.28 倍上下，封面和盘面都没有这种比例：看过 71 个版本的照片，第二张是这个比例的 20 个，20 个都是封底。
+ * 1.1 到 1.2 的有封底，也有打开的盒子、盘面、贴纸，不猜；盘面没法从比例认，只用 Cover Art Archive 上写明的
+ */
+export const trayIn = (l: Shot[] = []): Shot | undefined => { const s = l[1], k = s ? s.w / s.h : 0; return k > 1.23 && k < 1.34 ? s : undefined; };
+/** 顺序：自己挑的，写明是封底的，按比例认出来的 */
+export function cdFaces(p: Pressing): Pick<Pressing, 'coverUrl' | 'backUrl'> {
+  const l = p.shots ?? [], find = (k: string | 0) => k ? l.find(s => shotKey(s.u) === k) : undefined, f = pickOf(p.id, 'front'), r = pickOf(p.id, 'rear'), known = p.knownBack;
+  const front = find(f) ?? (f || !l[0] || off(l[0]) > 0.1 ? undefined : l[0]), mine = find(r)?.u ?? (known && shotKey(known) === r ? known : undefined);
+  return { coverUrl: front?.u, backUrl: mine ?? (r === '-' ? undefined : known ?? (p.cd?.case === 'jewel' ? trayIn(l)?.u : undefined)) };
+}
+
 /** 这一版用哪张当封面、封底、标芯：自己挑过的听自己的，没挑过的按上面的规矩 */
 export function facesOf(p: Pressing): Pick<Pressing, 'coverUrl' | 'backUrl' | 'bare' | 'labels' | 'bagUrl' | 'bagBack' | 'gateUrl'> {
+  if (CD) return cdFaces(p);
   const l = p.shots ?? [], find = (k: string | 0) => k ? l.find(s => shotKey(s.u) === k) : undefined, f = pickOf(p.id, 'front'), r = pickOf(p.id, 'rear'), { tag, bag } = planOf(p), first = tag === 0, mine = find(f), /** 挑的是装它的纸袋：中间照样开着孔 */ sack = !!mine && bag !== undefined && l.indexOf(mine) >= bag, bare = sack || f === '-' || !mine && f !== '=' && first;
   // 长宽差得多的多半带着背景，换成专辑的封面
   const front = sack ? undefined : mine ?? (bare || f === '=' || !l[0] || off(l[0]) > 0.1 ? undefined : l[0]), known = p.knownBack, back = find(r) ?? (r && known && shotKey(known) === r ? { u: known } : undefined) ?? (r === '-' || first && !front || /* 带侧标的常常先拍一张带着的、再拍一张拿掉的，都是正面：看过 78 张日版 LP，第二张是封底的只有 50 张 */ wearsObi(p) ? undefined : first ? undefined : backIn(l)) ?? (known && r !== '-' && !(first && !front) ? { u: known } : undefined);

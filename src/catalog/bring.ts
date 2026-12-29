@@ -1,6 +1,7 @@
 import { type Coded, codedAs, deepAlbum, deepRow, findLoose, pressedAs } from './deep';
 import { askLink, discogsToken } from './discogs';
 import { leadRow } from './index';
+import { CD } from '../medium';
 import { fold, type Entry } from './all';
 // 从 Discogs 带过来：贴进来的唱片链接、导出的收藏。都写着发行号，名字和编号只用来找到是哪张专辑，最后拿发行号核对，不会认错
 
@@ -41,11 +42,11 @@ export function table(t: string): string[][] {
   row.push(s); if (row.some(Boolean)) out.push(row); return out;
 }
 /** Format 一栏：“LP, Album, RE”“2xLP”“7", EP”是黑胶，“CD, EP”“Cass”不是 */
-const VINYL = /(?:^|[+;,]\s*)(?:\d+x)?(?:LP|Vinyl|Flexi|Shellac|Lathe|Acetate|\d+(?:[.½¼¾]\d*)?")/i;
+const VINYL = /(?:^|[+;,]\s*)(?:\d+x)?(?:LP|Vinyl|Flexi|Shellac|Lathe|Acetate|\d+(?:[.½¼¾]\d*)?")/i, /** CDr 不算 */ DISCS = /(?:^|[+;,]\s*)(?:\d+x)?(?:CD|SACD|Hybrid)\b/i;
 /** Discogs 导出的收藏：列按名字找。不是这种文件就是空的；other 是 CD、磁带这些 */
-export function wanted(t: string): { list: Want[]; other: number } | undefined {
+export function wanted(t: string, cd = CD): { list: Want[]; other: number } | undefined {
   const [head, ...rows] = table(t), at = (n: string) => head?.findIndex(x => x.trim().toLowerCase() === n) ?? -1, id = at('release_id'), [no, artist, title, format, added] = ['catalog#', 'artist', 'title', 'format', 'date added'].map(at); if (id < 0) return;
-  const seen = new Set<string>(), all = rows.filter(r => /^\d+$/.test(r[id]?.trim() ?? '') && !seen.has(r[id]) && seen.add(r[id])), list = all.filter(r => !r[format]?.trim() || VINYL.test(r[format]));
+  const seen = new Set<string>(), all = rows.filter(r => /^\d+$/.test(r[id]?.trim() ?? '') && !seen.has(r[id]) && seen.add(r[id])), list = all.filter(r => !r[format]?.trim() || (cd ? DISCS : VINYL).test(r[format]));
   return { other: all.length - list.length, list: list.map(r => ({ id: r[id].trim(), no: r[no] || undefined, artist: r[artist] ?? '', title: r[title] ?? '', at: Date.parse((r[added] ?? '').replace(' ', 'T')) || undefined })) };
 }
 /** 选进来的文件：CSV，或者装着它的 zip */

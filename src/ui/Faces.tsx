@@ -3,15 +3,17 @@ import { Check, Crop, RotateCcw, X } from 'lucide-react';
 import { fair, facesOf, pickFace, pickOf, quadOf, setQuad, shotKey, spreads, WHOLE, type Side } from '../catalog/faces';
 import type { Album, Pressing } from '../catalog/types';
 import { L, M } from '../i18n';
+import { CD } from '../medium';
 import { canvas, drawBack, drawGate } from '../scene/art';
 import { drawBagged } from '../scene/house';
+import { drawInlay } from '../cd/case';
 import { drawLabel } from '../scene/label';
 import { halfOf } from '../scene/warp';
 import { IconBtn } from './bits';
 
 /** 封套、标芯用哪张照片：列出这一版在 Discogs 上的照片，点哪张就换成哪张；带着背景的，把四个角拖到封套的角上。唱片拿出来以后换的是标芯，tag 是第几面；折门打开时换的是里面。mended 是换过以后要做的事，trimmed 是裁的时候 */
 export function Faces({ a, p, rear, tag, gate, turn, mended, trimmed, close, boxRef }: { a: Album; p: Pressing; rear: boolean; tag?: number; gate?: boolean; turn: (rear: boolean) => void; mended: () => void; trimmed: () => void; close: () => void; boxRef: React.RefObject<HTMLElement | null> }) {
-  const lab = tag !== undefined, side: Side = gate ? 'gate' : tag ?? (rear ? 'rear' : 'front'), url = gate ? p.gateUrl : lab ? p.labels?.[tag] : rear ? p.backUrl ?? p.bagBack ?? p.bagUrl : p.coverUrl ?? p.bagUrl, shots = gate ? spreads(p) : p.shots ?? [], [cut, setCut] = useState(''), lp = /\b(LP|Album|Mini-Album|Compilation)\b/.test(p.notes ?? '');
+  const lab = tag !== undefined, side: Side = gate ? 'gate' : tag ?? (rear ? 'rear' : 'front'), url = gate ? p.gateUrl : lab ? p.labels?.[tag] : rear ? p.backUrl ?? p.bagBack ?? p.bagUrl : p.coverUrl ?? p.bagUrl, shots = gate ? spreads(p) : p.shots ?? [], [cut, setCut] = useState(''), lp = CD || /\b(LP|Album|Mini-Album|Compilation)\b/.test(p.notes ?? '');
   const pick = (v: string) => {
     pickFace(p.id, side, v);
     // 两面的标芯多半挨着拍：挑了这一面，那一面还空着就顺手贴上旁边那张
@@ -32,7 +34,7 @@ export function Faces({ a, p, rear, tag, gate, turn, mended, trimmed, close, box
 }
 /** 画好了当图片放：圆角的面板里再有圆角的画布，Chrome 会把后面的 3D 画面丢掉 */
 function Drawn({ a, p, rear, tag, gate }: { a: Album; p: Pressing; rear: boolean; tag?: number; gate?: boolean }) {
-  const [src, set] = useState(''); useEffect(() => { const [c, g] = canvas(240); const s = tag === undefined ? undefined : p.sides[tag]; if (gate) { c.width = 480; drawGate(g, 240, a, p, true); g.translate(240, 0); drawGate(g, 240, a, p, false); } else if (s) g.drawImage(drawLabel(a, p, s), 0, 0, 240, 240); else if (rear && !p.bare) drawBack(g, 240, a, p); else drawBagged(g, 240, a, p); set(c.toDataURL()); }, [a, p, rear, tag, gate, p.bare]);
+  const [src, set] = useState(''); useEffect(() => { const [c, g] = canvas(240); const s = tag === undefined ? undefined : p.sides[tag]; if (gate) { c.width = 480; drawGate(g, 240, a, p, true); g.translate(240, 0); drawGate(g, 240, a, p, false); } else if (s) g.drawImage(drawLabel(a, p, s), 0, 0, 240, 240); else if (rear && CD) drawInlay(g, 240, 240, a, p); else if (rear && !p.bare) drawBack(g, 240, a, p); else drawBagged(g, 240, a, p); set(c.toDataURL()); }, [a, p, rear, tag, gate, p.bare]);
   return src ? <img src={src} alt="" /> : null;
 }
 const CORNERS: [string, string][] = [['左上角', 'Top left corner'], ['右上角', 'Top right corner'], ['右下角', 'Bottom right corner'], ['左下角', 'Bottom left corner']];
