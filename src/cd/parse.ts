@@ -22,14 +22,14 @@ export const caseIn = (t: string): CdCase | undefined => { const s = t.replace(/
 export const TECH: [string, RegExp][] = [['SHM-SACD', /\bshm[- ]?sacd/i], ['SHM-CD', /\bshm[- ]?cd/i], ['Blu-spec CD2', /\bblu[- ]?spec ?cd ?2|\bbscd ?2/i], ['Blu-spec CD', /\bblu[- ]?spec(?! ?cd ?2)/i], ['UHQCD', /\buhq ?cd/i], ['HQCD', /\bhq ?cd|\bhi ?quality ?cd/i], ['K2HD', /\bk2 ?hd/i], ['XRCD', /\bxrcd/i], ['HDCD', /\bhdcd\b/i], ['MQA-CD', /\bmqa/i]];
 const HUE = /\b(clear|transparent|black|white|gr[ae]y|red|blue|yellow|green)[- ](?:cd |disc |inner )?tray/i;
 /** 八十年代的盒子托盘是灰的、黑的，1993 年前后透明的托盘才普遍 */
-export function specOf(f: string, notes = '', year = 0): { cd: CdSpec; discs: number; assumed: string[] } {
+export function specOf(f: string, notes = '', year = 0, land = 'Japan'): { cd: CdSpec; discs: number; assumed: string[] } {
   const l = itemsOf(f), cds = l.filter(x => x.mark !== '+'), all = l.map(x => x.text).join(', '), tags = new Set(l.flatMap(x => x.tags)), told = /^(?:.*\W)?([2-9]|1\d) ?x? ?cds?\b/i.exec(all), qty = cds.reduce((n, x) => n + x.n, 0), /* 张数那格填了 1，说明里写着 2CD */ discs = Math.max(1, Math.min(60, qty < 2 && told ? +told[1] : qty)), assumed: string[] = [];
   const small = tags.has('Mini') || /\b(?:3 ?(?:["”]|inch)|8 ?cm|mini[- ]?(?:cd|disc))/i.test(all), boxed = l.some(x => x.mark === '+' && /box set/i.test(x.name)), single = tags.has('Single') || tags.has('Maxi-Single');
-  let kind = caseIn(all) ?? (boxed ? 'box' : undefined) ?? caseIn(notes) ?? (LONG.test(`${all} ${notes}`) ? 'jewel' : undefined); if (kind === 'card' && small && single) kind = 'snap'; if (boxed && kind && kind !== 'box' && discs > 2) kind = 'box';
-  if (!kind) { assumed.push('包装'); kind = small && single ? 'snap' : discs > 4 ? 'box' : discs > 2 ? 'fat' : single && !small ? 'slim' : 'jewel'; }
+  let kind = caseIn(all) ?? (boxed ? 'box' : undefined) ?? caseIn(notes) ?? (LONG.test(`${all} ${notes}`) ? 'jewel' : undefined); /* 日本的八厘米单曲装在长条的短冊里，别处的不是 */ const strip = small && single && /japan/i.test(land); if (kind === 'card' && strip) kind = 'snap'; if (boxed && kind && kind !== 'box' && discs > 2) kind = 'box';
+  if (!kind) { assumed.push('包装'); kind = strip ? 'snap' : discs > 4 ? 'box' : discs > 2 ? 'fat' : single && !small ? 'slim' : 'jewel'; }
   if (kind === 'jewel' && discs > 2) kind = 'fat'; const cd: CdSpec = { kind: cds.some(x => x.mark === '%') || tags.has('Hybrid') ? 'hybrid' : cds.some(x => x.mark === '$') ? 'sacd' : 'cd', case: kind };
   if (small) cd.small = true; if (/\bgold (?:cd|disc|plated)|\b24[- ]?(?:k|kt|karat)\b/i.test(`${all} ${notes}`)) cd.gold = true;
-  const tech = TECH.filter(([, r]) => r.test(all) || [...tags].some(t => r.test(t))).map(x => x[0]); if (tech.length) cd.tech = tech; const tray = HUE.exec(`${all} ${notes}`)?.[1]?.toLowerCase(); if (tray) cd.tray = tray === 'transparent' ? 'clear' : tray.replace('gray', 'grey'); else if (year) cd.tray = year < 1988 ? 'grey' : year < 1995 ? 'black' : 'clear';
+  const tech = TECH.filter(([, r]) => r.test(all) || [...tags].some(t => r.test(t))).map(x => x[0]); if (tech.length) cd.tech = tech; const tray = HUE.exec(`${all} ${notes}`)?.[1]?.toLowerCase(); if (tray) cd.tray = tray === 'transparent' ? 'clear' : tray.replace('gray', 'grey'); else if (kind === 'snap') cd.tray = 'white'; else if (year) cd.tray = year < 1988 ? 'grey' : year < 1995 ? 'black' : 'clear';
   const pages = +(/(\d+)[- ]?(?:page|pg|pp)/i.exec(`${all} ${notes}`)?.[1] ?? 0); if (pages) cd.pages = pages; if (/\bgatefold|\btri[- ]?fold|\bfold[- ]?out (?:sleeve|cover)/i.test(`${all} ${notes}`)) cd.fold = true;
   const extra = [...new Set(l.filter(x => x.mark === '+' && !/box set|all media/i.test(x.name)).map(x => x.n > 1 ? `${x.n} × ${x.name}` : x.name))]; if (extra.length) cd.extra = extra; return { cd, discs, assumed };
 }
@@ -69,7 +69,7 @@ function spread(ts: Track[], at: string[], discs: number, out: Side[]): Side[] {
 }
 /** 名单里的一行 → CD 的一个版本 */
 export function cdFromDump([id, year, country, label, catno, f = '', , notes = '']: string[], list: string[][] = []): Pressing {
-  const { cd, discs, assumed } = specOf(f, notes, +year.slice(0, 4) || 0), l = itemsOf(f), sides = discsOf(list, discs), n = Math.max(discs, sides.length / 2), none = /^not on label/i.test(label), own = /self[- ]released/i.test(label), tags = [...new Set(l.filter(x => x.mark !== '+').flatMap(x => [...x.tags, ...x.text.split(/,\s*/)]))].filter(Boolean);
+  const { cd, discs, assumed } = specOf(f, notes, +year.slice(0, 4) || 0, country), l = itemsOf(f), sides = discsOf(list, discs), n = Math.max(discs, sides.length / 2), none = /^not on label/i.test(label), own = /self[- ]released/i.test(label), tags = [...new Set(l.filter(x => x.mark !== '+').flatMap(x => [...x.tags, ...x.text.split(/,\s*/)]))].filter(Boolean);
   return { id, year, country, label: none ? '' : label, catno: /^none$/i.test(catno) ? '' : catno, cd, ...(none ? { indie: own ? 'self' as const : 'none' as const } : {}), size: 12, rpm: 33, weight: 140, look: { style: 'black', colors: ['#0c0c0d'], opacity: 1, text: '' }, packaging: cd.case === 'box' ? 'box' : cd.fold ? 'gatefold' : 'single', inner: 'white', obi: obiIn(country, notes, tags), notes: `${n > 1 ? `${n} × ` : ''}${tags.join(', ')}`, sides, ...(assumed.length ? { assumed } : {}) };
 }
 /** 日本版的塑料盒几乎都有侧标；备注说有的也算 */

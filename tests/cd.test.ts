@@ -5,12 +5,13 @@ import { setLang } from '../src/i18n';
 import * as THREE from 'three';
 import { cdPose, LIFT, setDown, type CdInput } from '../src/cd/ritual';
 import { shellOf, sizeOf } from '../src/cd/case';
+import { bandOf } from '../src/cd/strip';
 const at = (...l: string[]) => l.map(x => { const [a, t = 'x', d = '3:00'] = x.split('|'); return [a, t, d, '']; }), counts = (l: string[][], n = 1) => discsOf(l, n).filter((_, i) => i % 2 === 0).map(s => s.tracks.length);
 describe('CD 的规格', () => {
   it('盒子', () => {
     expect(specOf('1||Album').cd).toEqual({ kind: 'cd', case: 'jewel' }); expect(specOf('1||Album').assumed).toEqual(['包装']);
     expect(specOf('1|Digipak|Album').cd.case).toBe('digipak'); expect(specOf('1|Gatefold Cardboard Sleeve|Album').cd).toMatchObject({ case: 'card', fold: true });
-    expect(specOf('1|Mini-LP Sleeve, SHM-CD|Album,Reissue').cd).toMatchObject({ case: 'mini', tech: ['SHM-CD'] }); expect(specOf('1||Mini,Single').cd).toMatchObject({ case: 'snap', small: true });
+    expect(specOf('1|Mini-LP Sleeve, SHM-CD|Album,Reissue').cd).toMatchObject({ case: 'mini', tech: ['SHM-CD'] }); expect(specOf('1||Mini,Single').cd).toMatchObject({ case: 'snap', small: true }); expect(specOf('1||Mini,Single', '', 1989, 'UK').cd).toMatchObject({ case: 'jewel', small: true });
     expect(specOf('1||Maxi-Single').cd.case).toBe('slim'); expect(specOf('3||Compilation').cd.case).toBe('fat'); expect(specOf('6||Compilation;+1|Box Set||').cd.case).toBe('box');
     expect(specOf('1||Album', 'standard jewel case,clear tray,16-page booklet')).toMatchObject({ cd: { case: 'jewel', tray: 'clear', pages: 16 }, assumed: [] });
   });
@@ -42,6 +43,14 @@ describe('放 CD 的动作', () => {
   it('套装盒：翻开时纸套抬出来，碟整张离开纸套以前不往前挪；拿走以后落回去', () => {
     const at = (T: number) => cdPose(input('box', T)); expect(at(0).wallet).toBe(0); expect(at(1).wallet).toBeCloseTo(0.12); expect(at(1).disc.p.y - at(1).box.p.y).toBeGreaterThan(0.25); expect(at(2).wallet).toBe(0); expect(at(2).lid).toBe(0); expect(cdPose(input('hinge', 1)).wallet).toBe(0);
     for (let T = 1; T < 1 + LIFT; T += 0.01) { const q = at(T), o = q.disc.p.clone().sub(q.box.p).applyQuaternion(q.box.q.clone().invert()); if (o.y < 0.65) expect(o.z, T.toFixed(2)).toBeLessThan(0.125); } expect(setDown(input('box', 1), at(1), 1).wallet).toBe(0);
+  });
+  it('塑料盒三种厚；短冊窄长、照折页开', () => {
+    const at = (f: string, land = 'UK') => cdFromDump(['1', '1993', land, 'X', 'Y', f, '', '']), d = (f: string) => sizeOf(at(f)).d; expect(d('1||Maxi-Single')).toBeLessThan(d('1||Album')); expect(d('4||Compilation')).toBeGreaterThan(d('1||Album') * 2); expect(d('2||Album')).toBe(d('1||Album'));
+    const s = at('1||Mini,Single', 'Japan'); expect(s.cd).toMatchObject({ case: 'snap', tray: 'white' }); expect(shellOf(s)).toBe('digi'); expect(sizeOf(s).h / sizeOf(s).w).toBeCloseTo(1.98, 1); expect(at('1||Mini,Single').cd!.case).not.toBe('snap');
+  });
+  it('短冊：方图里两边留白的，认出中间那一条', () => {
+    const n = 32, px = (ink: (x: number, y: number) => boolean) => Array.from({ length: n * n }, (_, i) => ink(i % n, i / n | 0) ? [20, 90, 160, 255] : [250, 251, 252, 255]).flat();
+    expect(bandOf(px(x => x > 7 && x < 24), n)).toEqual([8 / 32, 24 / 32]); expect(bandOf(px(() => true), n)).toBeUndefined(); expect(bandOf(px(x => x > 1 && x < 30), n)).toBeUndefined(); expect(bandOf(px(x => x > 15), n)).toBeUndefined(); expect(bandOf(px((x, y) => x > 7 && x < 24 || y === 3), n)).toBeUndefined();
   });
   it('套装盒有多厚看几张', () => {
     const p = (n: number) => cdFromDump(['1', '2013', 'US', 'X', 'Y', `${n}|Box Set|`, Array.from({ length: n }, (_, i) => `${i + 1}-1|a|3:00`).join(';'), '']), d = (n: number) => sizeOf({ ...p(n), sides: Array.from({ length: n * 2 }, () => ({ name: '', tracks: [] })) }).d; expect(shellOf(p(5))).toBe('box'); expect(d(4)).toBeLessThan(d(8)); expect(d(60)).toBe(0.24);

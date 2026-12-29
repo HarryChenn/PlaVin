@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { homeOf, type ShelfItem } from '../catalog/shelf';
-import { shellOf, sizeOf as caseOf } from '../cd/case';
+import { shellOf, sizeOf as caseOf, snapFace } from '../cd/case';
 import { CD } from '../medium';
 import type { Album } from '../catalog/types';
 import { canvas, drawBag, drawCover, loadArtFont } from './art';
@@ -63,9 +63,10 @@ export class Wall {
   private face(x: ShelfItem): THREE.Texture {
     const N = 512, [c, g] = canvas(N), t = new THREE.CanvasTexture(c); g.fillStyle = '#d3cec4'; g.fillRect(0, 0, N, N); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false;
     const show = async (s: CanvasImageSource) => { for (const k of [0.2, 0.3, 0.45, 0.65, 1]) { if (this.dead || !this.art.has(keyOf(x))) return; g.globalAlpha = k; g.drawImage(s, 0, 0, N, N); g.globalAlpha = 1; t.needsUpdate = true; this.done(); await new Promise(r => setTimeout(r, 50)); } };
-    const square = (i: HTMLImageElement) => { const [q, h] = canvas(N), k = Math.min(i.naturalWidth, i.naturalHeight); h.drawImage(i, (i.naturalWidth - k) / 2, (i.naturalHeight - k) / 2, k, k, 0, 0, N, N); return q; };
+    const snap = x.pressing.cd?.case === 'snap', long = (i?: HTMLImageElement) => { const [q, h] = canvas(N); h.scale(N / 620, N / 1226); snapFace(h, { ...x, source: x.src } as unknown as Album, x.pressing, i); return q; };
+    const square = (i: HTMLImageElement) => { if (snap) return long(i); const [q, h] = canvas(N), k = Math.min(i.naturalWidth, i.naturalHeight); h.drawImage(i, (i.naturalWidth - k) / 2, (i.naturalHeight - k) / 2, k, k, 0, 0, N, N); return q; };
     void (async () => {
-      const al = { ...x, source: x.src } as unknown as Album, bag = bagged(al, x.pressing, false), hang = async () => { await loadArtFont(x.title + x.artist + x.pressing.label); const [q, h] = canvas(N), s = x.pressing.sides[0]; if (bag) drawBagged(h, N, al, x.pressing, s && drawLabel(al, x.pressing, s)); else drawCover(h, N, x); return show(q); }; /* 贴不进 3D 的图垫在画布后面，这里不用画 */ const far = farOf(x); if (far && await opens(far)) return; if (inBag(x)) return void hang();
+      const al = { ...x, source: x.src } as unknown as Album, bag = bagged(al, x.pressing, false), hang = async () => { await loadArtFont(x.title + x.artist + x.pressing.label); if (snap) return show(long()); const [q, h] = canvas(N), s = x.pressing.sides[0]; if (bag) drawBagged(h, N, al, x.pressing, s && drawLabel(al, x.pressing, s)); else drawCover(h, N, x); return show(q); }; /* 贴不进 3D 的图垫在画布后面，这里不用画 */ const far = farOf(x); if (far && await opens(far)) return; if (inBag(x)) return void hang();
       const urls = [...new Set([x.pressing.coverUrl, x.coverUrl, x.spareUrl])].filter(u => !!u), got = await cover(urls[0], async () => urls[1], aloof(urls[0]) ? 3500 : undefined); let i = got.now ?? (got.soon || !urls[2] ? undefined : await pic(urls[2]));
       if (x.src === 'archive') { const bag = (i?: HTMLImageElement) => { const [q, h] = canvas(N); drawBag(h, N, i); return show(q); }; await bag(i); i = await got.soon; if (i) await bag(i); return; } if (i) return show(square(i));
       await hang(); i = await first([...got.soon ? [got.soon] : [], this.seek(x).then(pic, () => undefined)]); if (i) await show(square(i));
@@ -100,7 +101,7 @@ export class Wall {
     const g = new THREE.BoxGeometry(w, h, d); if (plastic) { /* 正面用整张图，别的面只取边上那一条透明塑料 */ const uv = g.attributes.uv, n = g.attributes.normal; for (let j = 0; j < uv.count; j++) if (n.getZ(j) < 0.5) uv.setXY(j, 0.995, uv.getY(j)); } g.applyMatrix4(m);
     const o = put(lit(g, light), room.skin({ rough: plastic ? 0.12 : 0.55 }, plastic ? this.shell() : undefined)), W = plastic ? 1.2 : w, fx = plastic ? w / 2 - 0.018 - W / 2 : 0, q = new THREE.PlaneGeometry(W, plastic ? W : h), uv = q.attributes.uv, at = m.clone().multiply(new THREE.Matrix4().makeTranslation(fx, 0, d / 2 + 0.002)); for (let j = 0; j < uv.count; j++) uv.setY(j, 1 - uv.getY(j)); q.applyMatrix4(at);
     const f = new THREE.Mesh(lit(q, light), room.skin({ rough: plastic ? 0.14 : 0.5 }, art)); f.receiveShadow = true; f.matrixAutoUpdate = false; f.userData.hit = o.userData.hit = 'wall' + i; o.add(f);
-    const far = farOf(x); if (far) { const k = 'wall/' + keyOf(x); held.add(k); this.panes.set(k, { mesh: f, w: W, at, url: far, level: 1, tone: () => room.tone(cx, y), skin: () => pierce(room.skin({ rough: 0.5 })) }); } return o;
+    const far = farOf(x); if (far) { const k = 'wall/' + keyOf(x); held.add(k); const slim = x.pressing.cd?.case === 'snap'; this.panes.set(k, { mesh: f, w: W, at: slim ? at.clone().multiply(new THREE.Matrix4().makeScale(1, h / w, 1)) : at, ...slim && { spine: w / h }, url: far, level: 1, tone: () => room.tone(cx, y), skin: () => pierce(room.skin({ rough: 0.5 })) }); } return o;
   }
   /** 盒盖正面：左边一条带齿的合页，其余是透明塑料 */
   private shell() {
