@@ -1,5 +1,5 @@
 // 按编号（SHVL 804、BLP 1577）找唱片的索引，写到 public/find/c：编号 → 第几张。先跑 pack-find.mjs，它读打好的切片，不用工作目录。
-// 用法：node --max-old-space-size=8000 tools/pack-codes.mjs，再 tar --sort=name --mtime=@0 --owner=0 --group=0 -cf codes-期号.tar -C public/find/c .，放到 data 分支，改 tools/find.json
+// 用法：node --max-old-space-size=8000 tools/pack-codes.mjs，再 tar --sort=name --mtime=@0 --owner=0 --group=0 -cf codes-期号.tar -C public/find/c .，放到 PlaVin-data 仓库 discogs-期号 分支的 vinyl/，改 tools/find.json
 // 网站上限 1 GB，放不下全部：收有两个以上版本的，和只有一个版本但有人收藏的。一个文件：几条；各条的记号（差值）；各条是第几张（三个字节分三列，好压）。同一个编号里热门的在前。
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
