@@ -9,9 +9,10 @@ const K = 64, W = 32, H = 384, /** 盒子的厚、高、深 */ T = 0.104, TALL =
 const A = 'Late North Blue Quiet Paper Glass Sunday Harbour Electric Slow Morning Hidden Silver Distant Golden Midnight Open Second'.split(' '), B = 'Rooms Tide Garden Signals Letters Station Weather Colours Stairs Avenue Theory Windows Motion Dreams Streets Orchard'.split(' ');
 const WHO = 'The Arcades;Marlow & Sons;Ida Fenn;Oslo Trio;Pale Horizon;J. Winter;The Low Suns;Vera Lane;Kite Club;Nils Arno;Two Rivers;Anna Moore Quartet'.split(';');
 const PAPER = ['#f4f3ef', '#ffffff', '#ece7da', '#17181a', '#1f2224', '#0f1113', '#22303f', '#7c2a22', '#b33a2c', '#d09a3f', '#55694f', '#8da08c', '#3f5d75', '#8196a8', '#cdbd9f', '#4b3a55', '#e4e6e8', '#2c5a58', '#c96f4a', '#e8d9b4'];
-/** 盒脊，名字都是编的；最后一条是素的，给隔板用 */
+/** 盒脊，名字都是编的；最后一条是素的，给隔板用。画一次，换房间接着用 */
+let made: THREE.CanvasTexture | undefined;
 export function spines(): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = K * W; c.height = H; const g = c.getContext('2d')!, R = rng('cd rack'), pick = <V>(l: V[]) => l[Math.floor(R() * l.length)];
+  if (made) return made; const c = document.createElement('canvas'); c.width = K * W; c.height = H; const g = c.getContext('2d')!, R = rng('cd rack'), pick = <V>(l: V[]) => l[Math.floor(R() * l.length)];
   for (let i = 0; i < K - 1; i++) {
     const bg = pick(PAPER), n = parseInt(bg.slice(1), 16), dark = (n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11 < 128, ink = pick(dark ? ['#f2efe6', '#e3b75f', '#d5dade'] : ['#17181a', '#94301f', '#23405c']), x = i * W;
     // 两边是透明塑料的棱，中间夹着印好的一条纸
@@ -19,7 +20,7 @@ export function spines(): THREE.CanvasTexture {
     g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x + 6.5, 6, 2, H - 12); g.save(); g.translate(x + W / 2, 0); g.rotate(Math.PI / 2); g.textBaseline = 'middle'; g.fillStyle = ink; const who = pick(WHO), what = `${pick(A)} ${pick(B)}`, big = R() < 0.4;
     g.font = `800 ${big ? 17 : 14}px ${FONT}`; const a = big ? who.toUpperCase() : who; g.fillText(a, 46, 1); const w = g.measureText(a).width; g.font = `500 ${big ? 13 : 14}px ${FONT}`; g.fillText(what, 46 + w + 12, 1); g.font = `600 9px ${FONT}`; g.textAlign = 'right'; g.fillText(`${pick(A).slice(0, 2).toUpperCase()} ${100 + Math.floor(R() * 9800)}-2`, H - 14, 1); g.restore();
   }
-  g.fillStyle = '#ffffff'; g.fillRect((K - 1) * W, 0, W, H); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; return t;
+  g.fillStyle = '#ffffff'; g.fillRect((K - 1) * W, 0, W, H); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; return made = t;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -64,7 +65,7 @@ export function restock(root: THREE.Object3D, board: string) {
     const quad = (pts: number[][], n: number[], uvs: number[][], light: [number, number][], c: number[] | number[][]) => { const k = pos.length / 3; pts.forEach((s, i) => { pos.push(...flip ? [-s[2], s[1], s[0]] : [s[0], s[1], s[2]]); nor.push(...flip ? [-n[2], n[1], n[0]] : n); uv.push(...uvs[i]); uv1.push(...light[i]); col.push(...(Array.isArray(c[0]) ? c[i] : c) as number[]); }); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
     const hollow = hollows(root, flip, l);
     for (const [n, b] of l.entries()) {
-      const raw = fit(b.face); if (!raw) continue; /* 只在黑胶原来占着的范围里取光，出去就是光照图上别的东西了 */ const F: Fit = (a, y) => raw(clamp(a, b.a0 + 0.04, b.a1 - 0.04), clamp(y, b.y + 0.05, b.y + 3.08)), top = fit(b.top), { half, a0, a1, y0, y1, back } = hollow[n], wide = a1 - a0;
+      const raw = fit(b.face); if (!raw) continue; /* 只在黑胶原来占着的范围里取光，出去就是光照图上别的东西了 */ const F: Fit = (a, y) => raw(clamp(a, b.a0 + 0.04, b.a1 - 0.04), clamp(y, b.y + 0.05, b.y + 3.08)), lid0 = fit(b.top), top: Fit | undefined = lid0 && ((a, f) => lid0(clamp(a, b.a0 + 0.04, b.a1 - 0.04), clamp(f, b.f - 2.9, b.f - 0.1))), { half, a0, a1, y0, y1, back } = hollow[n], wide = a1 - a0;
       const front = (x0: number, x1: number, y0: number, y1: number, z: number, u: number[][], c: number[] | number[][]) => { const s = [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]; quad(s, [0, 0, 1], u, s.map(p => F(p[0], p[1])), c); };
       const lid = (x0: number, x1: number, y: number, z: number, deep: number, u: number[][], c: number[]) => { const s = [[x0, y, z], [x1, y, z], [x1, y, z - deep], [x0, y, z - deep]]; quad(s, [0, 1, 0], u, s.map(p => (top ?? F)(p[0], top ? p[2] : y)), c); };
       const plain = [0, 1, 2, 3].map(() => [(K - 0.5) / K, 0.5]);
