@@ -1,5 +1,6 @@
 import { type Hub, hubOf } from './tag';
 import { getLang, L, tr } from '../i18n';
+import { CD } from '../medium';
 import type { Pressing } from './types';
 import { parseVinylLook } from './parseVinyl';
 // Discogs 的格式说明都是英文。中文界面里把常见的词翻过来；有一个词不认识就整句留原文，不硬翻。
@@ -47,7 +48,7 @@ const PLANT = /^(Terre Haute|Jacksonville|Pitman|Winchester|Santa Maria|Los Ange
 /** “First Pressing”这类：第几版，或者在哪压的 */
 const ORDER: Record<string, string> = { first: '第 1 版', second: '第 2 版', third: '第 3 版', fourth: '第 4 版', fifth: '第 5 版', original: '原版', contract: '代工压制', audiophile: '发烧压制', 'east coast': '东岸压制', 'west coast': '西岸压制', french: '法国压制', german: '德国压制', dutch: '荷兰压制', italian: '意大利压制', uk: '英国压制', british: '英国压制', us: '美国压制', usa: '美国压制', canadian: '加拿大压制', japanese: '日本压制', spanish: '西班牙压制', swedish: '瑞典压制', czech: '捷克压制', netherlands: '荷兰压制', export: '出口版', club: '唱片俱乐部版', 'record club': '唱片俱乐部版', early: '早期版', later: '后期版', late: '后期版', 'first uk': '英国第 1 版', 'first us': '美国第 1 版' };
 /** 封套的做法 */
-const MAKE: Record<string, string> = { textured: '压纹', embossed: '凹凸压印', laminated: '覆膜', glossy: '亮面', gloss: '亮面', matte: '哑光', matt: '哑光', foil: '箔面', 'faux-leather': '仿皮', envelope: '信封式', 'die-cut': '模切', diecut: '模切', flipback: '翻边', 'flip-back': '翻边', lenticular: '光栅变画', plain: '素面', zipper: '拉链', toploader: '上开口', 'top-loader': '上开口', 'toploading': '上开口', single: '单', double: '双', unipak: '内开口', plastic: '塑料', pvc: 'PVC', cardboard: '硬纸', trifold: '三折', 'tri-fold': '三折' };
+const MAKE: Record<string, string> = { textured: '压纹', embossed: '凹凸压印', laminated: '覆膜', glossy: '亮面', gloss: '亮面', matte: '哑光', matt: '哑光', foil: '箔面', 'faux-leather': '仿皮', envelope: '信封式', 'die-cut': '模切', diecut: '模切', flipback: '翻边', 'flip-back': '翻边', lenticular: '光栅变画', plain: '素面', zipper: '拉链', toploader: '上开口', 'top-loader': '上开口', 'toploading': '上开口', single: '单', double: '双', unipak: '内开口', plastic: '塑料', pvc: 'PVC', cardboard: '硬纸', card: '硬纸', paper: '纸', trifold: '三折', 'tri-fold': '三折' };
 function sleeve(t: string): string | undefined {
   let no = false, zh = '', fold = false; const ws = t.toLowerCase().replace(/^(non|no)[- ]/, () => { no = true; return ''; }).replace(/[.]/g, ' ').split(/\s+/).filter(Boolean); if (!ws.length || !/gatefold|sleeve|cover|jacket|textured|laminated|trifold|tri-fold|unipak|lenticular|flipback|toploader/i.test(t)) return;
   for (const w of ws) { if (w === 'gatefold') fold = true; else if (w in MAKE) zh += MAKE[w]; else if (!zh && w in COLOR) zh = COLOR[w].replace(/色$/, '') + '色'; else if (!/^(sleeve|cover|jacket)$/.test(w)) return; }
@@ -62,12 +63,14 @@ function hole(t: string): string | undefined {
 const LOW = new Map(Object.entries(TERM).map(([k, v]) => [k.toLowerCase(), v]));
 /** 一段格式说明的中文 */
 export function term(t: string): string {
-  if (getLang() !== 'zh' || CJK.test(t)) return tr(t); const known = hole(t) ?? LOW.get(t.toLowerCase()); if (known) return known;
+  if (getLang() !== 'zh' || CJK.test(t)) return tr(t); if (CD && /^picture[ -]?(?:disc|cd|label)$/i.test(t)) return '图案盘面'; const known = hole(t) ?? LOW.get(t.toLowerCase()); if (known) return known;
   let m = /^(\d)(?:st|nd|rd|th)(?: (?:Pressing|Issue|Press|State|Edition|Release))?$/i.exec(t); if (m) return `第 ${m[1]} 版`; m = /^(\d+)(?:st|nd|rd|th) Anniversary(?: Edition)?$/i.exec(t); if (m) return `${m[1]} 周年版`;
   const s = sleeve(t); if (s) return s; if (PLANT.test(t)) return `${t} 压制`; m = /^["“']?([A-Z])["”']? Sleeve(?: Variant)?$/i.exec(t); if (m) return `“${m[1]}”款封套`; m = /^(?:Version|Variant) (\d)$/i.exec(t) ?? /^(\d)(?:st|nd|rd|th) Version$/i.exec(t); if (m) return `第 ${m[1]} 版`;
-  m = /^(.+?) (?:Press(?:ing)?|Issue)$/i.exec(t); const o = m && ORDER[m[1].toLowerCase()]; if (o) return o; m = /^(.+?) Press(?:ing)?$/i.exec(t); if (m) return `${m[1]} 压制`; m = /^(.+?) (Labels?|Logo|Text|Lettering|Cover|Sleeve)$/i.exec(t); const c = m && part(m[1]); return c ? c + { l: '标芯', o: '标志', t: '字', c: '封面', s: '封套' }[/^label/i.test(m![2]) ? 'l' : /^logo/i.test(m![2]) ? 'o' : /^(text|lett)/i.test(m![2]) ? 't' : /^c/i.test(m![2]) ? 'c' : 's'] : t;
+  m = /^(.+?) (?:Press(?:ing)?|Issue)$/i.exec(t); const o = m && ORDER[m[1].toLowerCase()]; if (o) return o; m = /^(.+?) Press(?:ing)?$/i.exec(t); if (m) return `${m[1]} 压制`; m = /^(.+?) (Labels?|Logo|Text|Lettering|Cover|Sleeve)$/i.exec(t); const c = m && part(m[1]); return c ? c + { l: CD ? '盘面' : '标芯', o: '标志', t: '字', c: '封面', s: '封套' }[/^label/i.test(m![2]) ? 'l' : /^logo/i.test(m![2]) ? 'o' : /^(text|lett)/i.test(m![2]) ? 't' : /^c/i.test(m![2]) ? 'c' : 's'] : t;
 }
-/** 这一版和别的版本不同在哪：去掉尺寸、转速、克重、胶色这些别处已经写了的 */
-export function detail(p: Pressing): string[] {
-  const seen = p.look.text.split(/[,;]/).map(x => x.trim()); return [...new Set((p.notes ?? '').replace(/^\d+ × ?/, '').split(/[,;]/).map(x => x.trim()).filter(t => t && !seen.includes(t) && !/^(LP|Album|Stereo|Single|EP|Gatefold( (Sleeve|Cover))?|\d+(\.\d+)?["″]|\d+½"|\d+ (⅓ )?RPM|1[2-9]0|2[0-2]0|\d+ ?-?(g|gm|gr|grams?)\.?)$/i.test(t)))].map(term);
+/** 格式说明拆成一段一段：去掉尺寸、转速、克重、胶色这些别处已经写了的 */
+export function pieces(p: Pressing): string[] {
+  const seen = p.look.text.split(/[,;]/).map(x => x.trim()); return [...new Set((p.notes ?? '').replace(/^\d+ × ?/, '').replace(/,\s*(?=(?:Inc|Ltd|LLC|GmbH|Co)\b)/gi, ' ').split(/[,;]/).map(x => x.trim()).filter(t => t && !seen.includes(t) && !/^(LP|Album|Stereo|Single|EP|Gatefold( (Sleeve|Cover))?|\d+(\.\d+)?["″]|\d+½"|\d+ (⅓ )?RPM|1[2-9]0|2[0-2]0|\d+ ?-?(g|gm|gr|grams?)\.?)$/i.test(t)))];
 }
+/** 这一版和别的版本不同在哪 */
+export const detail = (p: Pressing): string[] => pieces(p).map(term);

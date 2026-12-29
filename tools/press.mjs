@@ -1,4 +1,4 @@
-// CD 的版本和曲目（工作目录/a，go run tools/dump/*.go … cd 产出）压成网站用的：gzip 要一千多兆，一个 Pages 网站最多 1 GB，换成 tools/press/cm.c 那种压法，小三分之一。
+// CD 的版本和曲目（工作目录/a，sh tools/dump/run.sh … cd 产出）压成网站用的：gzip 要一千多兆，一个 Pages 网站最多 1 GB，换成 tools/press/cm.c 那种压法，小三分之一。
 // 用法：node tools/press.mjs 工作目录 输出目录 [只数不压]。四个线程，约十五分钟。产出：输出目录/a/<n>.z 和 a/words.z（公用字典，gzip）；切成几片写进输出目录/meta.json 的 albums。
 // 每一片开头一个字节说明怎么压的：0x1f 是普通 gzip（专辑版本特别多的那几片，自家的解起来慢，就不省这点了），0x50 是自家的，后面两个字节是字典的校验，再往后是压好的内容。读法在 src/catalog/deep.ts 和 src/cd/press.ts。
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

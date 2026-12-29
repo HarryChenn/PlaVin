@@ -12,14 +12,14 @@ bash tools/dump/get.sh $D $W
 
 ## 二、CD
 
-提取：专辑、版本、曲目，再取风格和条码。
+提取：专辑、版本、曲目，再取风格、条码，和每张专辑自己的年份、流派（各个版本标的合起来不准：有一版标错，整张都跟着沾上）。
 
 ```bash
-go run tools/dump/*.go $W/discogs_${D}_releases.xml.gz $W/cd cd
+sh tools/dump/run.sh $W/discogs_${D}_releases.xml.gz $W/cd cd
 ```
 
 ```bash
-go run tools/dump/*.go $W/discogs_${D}_releases.xml.gz $W/cd styles cd && go run tools/dump/*.go $W/discogs_${D}_releases.xml.gz $W/cd barcodes cd
+sh tools/dump/run.sh $W/discogs_${D}_releases.xml.gz $W/cd styles cd && sh tools/dump/run.sh $W/discogs_${D}_releases.xml.gz $W/cd barcodes cd && sh tools/dump/run.sh $W/discogs_${D}_releases.xml.gz $W/cd masters cd
 ```
 
 有多少人收藏，用来排先后（整份数据里没有，向 Discogs 的接口取；能随时停，再跑接着取）：
@@ -70,7 +70,7 @@ npm run build && node tools/cd-sample.mjs $W/cd-site
 
 ## 三、黑胶
 
-步骤写在 `CLAUDE.md` 的数据那一段和各个脚本开头：`tools/dump` 提取 → `pack-find` → `pack-songs` → `pack-codes` → `pack-labels` → `pack-styles` → `pack-bars` → `pack-notes`。包放进资料仓库的 `vinyl/`，把 `tools/find.json` 里的期号、文件名和校验和改掉，走一遍测试再合并到 `main`。
+步骤写在 `CLAUDE.md` 的数据那一段和各个脚本开头：`tools/dump` 提取（最后也加跑一次 `masters`，写到同一个工作目录）→ `pack-find` → `pack-songs` → `pack-codes` → `pack-labels` → `pack-styles` → `pack-bars` → `pack-notes`。包放进资料仓库的 `vinyl/`，把 `tools/find.json` 里的期号、文件名和校验和改掉，走一遍测试再合并到 `main`。
 
 跟着期号变的几份目录也重跑：`tools/han.mjs`、`tools/fit-speed.mjs`。
 

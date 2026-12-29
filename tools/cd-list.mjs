@@ -1,6 +1,6 @@
 // CD 首页的轻目录：出过 CD 的专辑里收藏人数最多的七万多张，写法和 public/catalog/*.json 一样，压好放进 PlaVin-data 的 cd/catalog/。
 // 用法：node --max-old-space-size=8000 tools/cd-list.mjs 工作目录 缓存目录[,缓存目录…] 输出目录
-// 工作目录是 `go run tools/dump/*.go … cd` 产出的；收藏人数由 tools/fetch-cd.mjs、fetch-all.mjs 取。“华语”“日本”按艺人的唱片多半在哪里发行来定，查过国籍的（tools/region.json）按国籍。
+// 工作目录是 `sh tools/dump/run.sh … cd` 产出的；收藏人数由 tools/fetch-cd.mjs、fetch-all.mjs 取。“华语”“日本”按艺人的唱片多半在哪里发行来定，查过国籍的（tools/region.json）按国籍。
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { folder, tongues } from '../src/catalog/words.ts';
@@ -14,10 +14,10 @@ const born = json('tools/region.json').who, east = r => /[\u3040-\u30fa\u30fc-\u
 const want = new Set(pool.map(r => keyOf(r[2]))), of = new Map(), who = new Map(), rows = new Map(pool.map(r => [String(r[0]), undefined])); for (const r of all) { const k = keyOf(r[2]); if (want.has(k)) of.set(String(r[0]), k); }
 for (let n = 0; n < 16384; n++) { const c = gunzipSync(readFileSync(`${work}/a/${n}.z`)).toString().split('\x02', 6).map(x => x.split('\n')); let v = 0; c[0].forEach((id, i) => { const l = c[5].slice(v, v += +c[1][i]).filter(Boolean), k = of.get(id); if (!l.length || !k) return; const cn = l.filter(x => CN.test(x)).length / l.length, jp = l.filter(x => x === 'Japan').length / l.length; if (rows.has(id)) rows.set(id, { cn, jp }); const t = who.get(k) ?? who.set(k, { n: 0, cn: 0, jp: 0 }).get(k); t.n++; t.cn += cn; t.jp += jp; }); }
 // 黑胶那边逐位核过的艺人（tools/region.mjs）先用；没有的才按发行地和名字推。同名的人用 Discogs 的编号分开，如 Sugar (5)
-const known = new Map(); for (const f of ['top', 'rest', 'more']) for (const r of json(`public/catalog/${f}.json`)) if (!VARIOUS.test(r[2])) { const t = known.get(r[2]) ?? known.set(r[2], [0, 0, 0]).get(r[2]); t[r[4] >> 15 & 1 ? 1 : r[4] >> 16 & 1 ? 2 : 0]++; }
+const known = new Map(), same = new Map([[123383, 0] /* 瑞士的 Double，不是日本那位 */]); for (const f of ['top', 'rest', 'more']) for (const r of json(`public/catalog/${f}.json`)) if (!VARIOUS.test(r[2])) { same.set(r[0], r[4] >> 15 & 1 ? 1 : r[4] >> 16 & 1 ? 2 : 0); const t = known.get(r[2]) ?? known.set(r[2], [0, 0, 0]).get(r[2]); t[r[4] >> 15 & 1 ? 1 : r[4] >> 16 & 1 ? 2 : 0]++; }
 const HIRA = /[\u3040-\u309f]/, writes = new Set(all.filter(r => HAN.test(r[1] + r[2]) && !KANA.test(r[1] + r[2])).map(r => keyOf(r[2]))), SAY = new Map(Object.entries({ 偏執症者: 0, '偏執症者 (Paranoid)': 0, '光田 康典': 2, 光田康典: 2, 'Meitei / 冥丁': 2, 冥丁: 2, 'Shiroh Sagisu': 2, Christopher: 0, Tina: 0, 'ザ・フー': 0, 'タイニー・ティム': 0, 'Red Garland Trio': 0 }));
 const home = r => {
-  const k = keyOf(r[2]), t = who.get(k), x = rows.get(String(r[0])), text = r[1] + r[2], sure = known.get(r[2]), say = SAY.get(r[2].split(' = ')[0]); if (say !== undefined) return say; if (sure) { const h = sure.indexOf(Math.max(...sure)); if (sure[h] / (sure[0] + sure[1] + sure[2]) > 0.6) return h; } if (!t || !x) return 0;
+  if (same.has(r[0])) return same.get(r[0]); /* 同一张专辑，黑胶那边核过 */ const k = keyOf(r[2]), t = who.get(k), x = rows.get(String(r[0])), text = r[1] + r[2], sure = known.get(r[2]), say = SAY.get(r[2].split(' = ')[0]); if (say !== undefined) return say; if (sure) { const h = sure.indexOf(Math.max(...sure)); if (sure[h] / (sure[0] + sure[1] + sure[2]) > 0.6) return h; } if (!t || !x) return 0;
   const cn = t.cn / t.n, jp = t.jp / t.n, han = HAN.test(r[2]), kana = KANA.test(r[2]), latin = !han && !kana, land = VARIOUS.test(r[2]) ? '' : born[k] ?? '';
   if (VARIOUS.test(r[2])) return x.jp > 0.8 && KANA.test(text) ? 2 : x.cn > 0.8 && HAN.test(text) && !KANA.test(text) ? 1 : 0;
   if (land === 'JP') return latin && !KANA.test(text) && !HAN.test(text) && x.jp < 0.6 ? 0 /* 同名的外国人，如 Tina、Exile */ : 2; if (/^(HK|TW|CN|MO)$/.test(land)) return writes.has(k) ? 1 : 0; if (land && !/^(SG|MY)$/.test(land)) return 0;

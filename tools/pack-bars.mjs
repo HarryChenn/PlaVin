@@ -1,4 +1,4 @@
-// 按封底的条码找唱片的索引，写到 public/find/b：条码 → 第几张的第几版。先跑 pack-find.mjs（要它的名单和切片），条码由 go run tools/dump/*.go … barcodes 取出来。
+// 按封底的条码找唱片的索引，写到 public/find/b：条码 → 第几张的第几版。先跑 pack-find.mjs（要它的名单和切片），条码由 sh tools/dump/run.sh … barcodes 取出来。
 // 用法：node --max-old-space-size=8000 tools/pack-bars.mjs 工作目录/bars.tsv，再 tar --sort=name --mtime=@0 --owner=0 --group=0 -cf bars-期号.tar -C public/find/b .，放到 PlaVin-data 仓库 discogs-期号 分支的 vinyl/，改 tools/find.json
 // 同一张专辑几个版本用同一个条码的，记最早的那版。一个文件：几条；各条的记号（差值）；各条是第几张（三个字节分三列，好压）；各条是第几版。同一个条码里热门的在前。
 import { createReadStream, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
