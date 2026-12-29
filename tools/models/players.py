@@ -38,7 +38,7 @@ def pad(x0, x1, y0, y1, h, m, rc=.02, rb=.008, back=-.05, **k):
     return plate(x0, x1, -y1, -y0, back, h, m, rc, rb, 3, **k)
 def mark(t, x, y, h, size, m, **k): return text(t, x, h, -y, size, m, **k)
 
-# ---------- 红砖：Sony CDP-101，1982 ----------
+# ---------- 酒窖：Sony CDP-101，1982 ----------
 def cdp101(M):
     X0, X1, Y0, Y1, ZB, ZF = -1.275, 2.275, .12, 1.17, -1.73, 1.50; node('static')
     # 铁皮机壳：上盖包到两侧，后半截开着散热槽；四只脚
@@ -105,7 +105,7 @@ def hub(M, x, y, z, m='black', r=.105, balls=True):
     if balls:
         for i in range(3): a = i / 3 * math.tau + .5; turned([(0, -.012), (.0085, -.0085), (.012, 0), (.0085, .0085), (0, .012)], M['steel'], (x + .068 * math.cos(a), y + .013, z + .068 * math.sin(a)), n=14, b=0)
 
-# ---------- 原木：Rega Apollo，2006 ----------
+# ---------- 客厅：Rega Apollo，2006 ----------
 def apollo(M):
     X0, X1, ZB, ZF, Y0, Y1, CX = -1.675, 2.675, -1.25, 1.45, .10, .94, .5; node('static'); feet(M, X0 + .4, X1 - .4, ZB + .3, ZF - .35, Y0)
     # 一整块挤出来的铝壳：上沿前后圆下来
@@ -125,7 +125,7 @@ def apollo(M):
     node('lid'); w, z0, z1 = .86, -.92, .80; plate(CX - w, CX + w, z0, z1, .945, .985, M['gloss'], .36, .018, 4); plate(CX - w + .06, CX + w - .06, z0 + .06, z1 - .06, .983, 1.004, M['gloss'], .32, .018, 4); plate(CX - .24, CX + .24, z1 - .05, z1 + .035, .950, .978, M['satin'], .03, .012, 3); turned([(0, .905), (.15, .905), (.16, .915), (.16, .95), (0, .95)], M['black'], (CX, 0, -.02), n=48, b=.004)
     mark('REGA', CX, -.52, 1.0046, .10, M['inkl'], space=1.15); node('static'); rear_jacks(M, .5, ZB + .02)
 
-# ---------- 胡桃：Philips CD100，1982 ----------
+# ---------- 书房：Philips CD100，1982 ----------
 def cd100(M):
     X0, X1, ZB, ZF, CX, CZ = -1.1, 2.1, -1.35, 1.35, -.14, -.06; node('static'); feet(M, X0 + .3, X1 - .3, ZB + .3, ZF - .35, .07, .09); A = 38; yb, zb = .27, ZF; ln = .60; yt, zt = yb + ln * math.cos(math.radians(A)), zb - ln * math.sin(math.radians(A))
     prof = [(.07, ZB), (.07, ZF - .02), (.09, ZF), (yb, zb), (yt, zt), (yt, ZB)]; on = lambda me: (me.transform(Matrix.Translation(P(0, yb, zb)) @ rot('x', 90 - A)), me)[1]
@@ -143,7 +143,7 @@ def cd100(M):
     node('lid'); plate(lx0, lx1, lz0, lz1, yt - .040, yt + .012, M['black'], .03, .010, 3, [ccut(CX, CZ, .575, 0, 2, 128)], .004); turned([(0, yt - .005), (.572, yt - .005), (.572, yt + .004), (0, yt + .004)], M['clear'], (CX, 0, CZ), n=96, b=.002); turned([(0, yt - .045), (.12, yt - .045), (.13, yt - .035), (.13, yt - .006), (0, yt - .006)], M['black'], (CX, 0, CZ), n=40, b=.004)
     node('static'); rear_jacks(M, .42, ZB, 1.5)
 
-# ---------- 纯白：B&O BeoSound 3000，2000 ----------
+# ---------- 画廊：B&O BeoSound 3000，2000 ----------
 def bs3000(M):
     X0, X1, ZB, ZF, Y0, Y1, CX, CY = -1.1, 2.1, -.88, .62, .05, 3.62, .5, 2.26; node('static')
     plate(CX - 1.35, CX + 1.35, ZB + .1, ZF - .1, 0, .06, M['rubber'], .1, .01, 2); W = .035
@@ -161,7 +161,7 @@ def bs3000(M):
     for n, x0, x1, e in (('doorl', X0 - .03, CX - .006, 1), ('doorr', CX + .006, X1 + .03, -1)): node(n); k = len(bag); pad(x0, x1, Y0 + .065, Y1 - .005, .022, M['clear'], .01, .006, 0); front(k, ZF + .004); k = len(bag); pad(*((x1 - .018, x1) if e > 0 else (x0, x0 + .018)), Y0 + .065, Y1 - .005, .030, M['satin'], .006, .006, 0); front(k, ZF + .004)
     node('static'); rear_jacks(M, .6, ZB, 1.2)
 
-# ---------- 深夜：Technics SL-P1200，1987 ----------
+# ---------- 酒吧：Technics SL-P1200，1987 ----------
 def slp1200(M):
     X0, X1, ZB, ZF = -1.65, 2.65, -2.05, 1.72; node('static'); feet(M, X0 + .4, X1 - .4, ZB + .4, ZF - .4, .14, .16); y0, z0, G = .56, ZF - .02, 9; t = math.radians(G); at = lambda v: (y0 + v * math.sin(t), z0 - v * math.cos(t)); L1 = 2.36; y1, z1 = at(L1); B = 38; L2 = .82; yb, zb = y1 + L2 * math.cos(math.radians(B)), z1 - L2 * math.sin(math.radians(B))
     prof = [(.14, ZB), (.14, ZF - .05), (.18, ZF), (y0 - .02, ZF), (y0, z0), (y1, z1), (yb, zb), (yb, ZB + .04), (yb - .04, ZB)]
@@ -217,7 +217,7 @@ def muji(M):
     node('play'); y0 = CY - W; rod((CX, .125, zc), (CX, y0 + .02, zc), .019, .019, M['white'], 14, .002, group='play'); turned([(0, 0), (.050, 0), (.055, .006), (.055, .205), (.050, .211), (0, .211)], M['white'], (CX, .48, zc), n=36, b=.004)
     node('static'); tube([(CX, .13, zc), (CX + .06, .13, zc + .03), (CX + .36, .13, zc), (CX + .66, .13, .02), (CX + .69, .13, -.34), (CX + .50, .13, -.56), (CX + .38, .06, -.74), (CX + .34, .022, -1.1), (CX + .36, .022, -2.4), (CX + .36, .02, -3.0), (CX + .36, -.12, -3.2), (CX + .36, -.9, -3.26)], .019, M['white'], 40, 10, group='static')
 
-# ---------- 粉彩：Sony D-50，1984 ----------
+# ---------- 海边：Sony D-50，1984 ----------
 def d50(M):
     CX, W, ZF, ZB, Y0, Y1 = .5, .6375, 1.25, -.08, .03, .40; Z = .60; node('static')
     for x in (CX - .48, CX + .48):

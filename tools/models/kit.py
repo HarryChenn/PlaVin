@@ -99,6 +99,15 @@ def tube(pts, r, m, n=10, seg=8, flat=1.0, **k):
     if tex: world_uv(me, tex, gr)
     return add(me, 'tube', m, k.get('tint'), k.get('group', 'far'))
 
+def hoop(pts, r, m, n=24, **k):
+    """首尾相连的一圈管子，没有接头：点要密，圈大致朝着 z"""
+    c = [P(*q) for q in pts]; N = len(c); bm = bmesh.new(); face = P(0, 0, 1); rings = []
+    for i, q in enumerate(c): t = (c[(i + 1) % N] - c[i - 1]).normalized(); s = t.cross(face).normalized(); u = s.cross(t).normalized(); rings.append([bm.verts.new(q + (s * math.cos(a) + u * math.sin(a)) * r) for a in [j / n * math.tau for j in range(n)]])
+    for a in range(N):
+        A, B = rings[a], rings[(a + 1) % N]
+        for i in range(n): bm.faces.new([A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new('hoop'); bm.to_mesh(me); bm.free(); return add(me, 'hoop', m, k.get('tint'), k.get('group', 'far'))
+
 def sheet(f, nu, nv, m, flip=False, uv=None, **k):
     """曲面：f(u,v) → 网页坐标，u、v 在 0..1"""
     bm = bmesh.new(); L = bm.loops.layers.uv.new('UVMap'); g = [[bm.verts.new(P(*f(i / nu, j / nv))) for j in range(nv + 1)] for i in range(nu + 1)]

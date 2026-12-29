@@ -15,7 +15,7 @@ export const M = (zh: string, en: string, cdZh: string, cdEn: string) => CD ? L(
 /** 数据里的中文（精选目录、场景、程序补上的说明）在英文界面下的写法；没有对应就原样返回 */
 const EN: Record<string, string> = {
   爵士: 'Jazz', 摇滚: 'Rock', 华语流行: 'Mandopop & Cantopop', 电子: 'Electronic', 后朋克: 'Post-punk', 流行: 'Pop', 波萨诺瓦: 'Bossa nova', 城市流行: 'City pop', 嘻哈: 'Hip-hop', 放克与灵魂: 'Funk & soul', 古典: 'Classical', 民谣与世界音乐: 'Folk & world', 拉丁: 'Latin', 雷鬼: 'Reggae', 蓝调: 'Blues', 影视音乐: 'Stage & screen', 歌剧: 'Opera', 舞曲: 'Dance music', 夏威夷音乐: 'Hawaiian', 宗教音乐: 'Sacred', 喜剧: 'Comedy', 儿童: "Children's", 非音乐: 'Spoken & effects', 铜管与军乐: 'Brass & military', 日本流行: 'J-pop', 迷幻: 'Psychedelic', 灵魂乐: 'Soul',
-  原木: 'Oak', 胡桃: 'Walnut', 纯白: 'White', 深夜: 'Late night', 红砖: 'Brick loft', 和室: 'Tatami', 粉彩: 'Pastel',
+  客厅: 'Living room', 书房: 'Study', 画廊: 'Gallery', 酒吧: 'Listening bar', 酒窖: 'Wine cellar', 和室: 'Tatami room', 海边: 'Seaside',
   胶色: 'color', 花纹: 'pattern', 分面: 'which side', 尺寸: 'size', 外形: 'shape', 包装: 'packaging', 克重: 'weight', 转速: 'speed', 没有这张专辑: 'Album not found', 没有这个版本: 'Pressing not found',
 };
 export const tr = (s: string) => lang === 'zh' ? s : EN[s] ?? s;

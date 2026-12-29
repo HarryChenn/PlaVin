@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
 # 圆的、小的东西：展开后也是一条条的，但本来就是连着的曲面，一条条分开抹匀反而会看出接缝
-ROUND = {'clay', 'white', 'leaf', 'brass', 'soil', 'wool', 'cloth', 'linen'}
+ROUND = {'bottle', 'wine', 'glass', 'iron', 'tile', 'clay', 'white', 'leaf', 'brass', 'soil', 'wool', 'cloth', 'linen'}
 
 def cover(glb, res, skip=()):
     """光照图上哪些像素真的有面贴着；skip 里的材质不算"""

@@ -30,8 +30,9 @@ import { consent } from '../audio/tube';
 import { Stage, type Cue, type StageState, type View } from '../scene/stage';
 import { carried, carry, fetchModels } from '../scene/models';
 import { deckName, turntable } from '../scene/turntables';
-import { ROOMS, roomSays, savedRoom, type RoomSpec } from '../scene/rooms';
+import { ROOMS, roomSays, roomSound, savedRoom, type RoomSpec } from '../scene/rooms';
 import { roomTiles } from '../scene/room';
+import { GEAR, gearTiles } from '../scene/gear';
 import { caa } from '../catalog/all';
 import { nobody, tongues } from '../catalog/words';
 import { L, M, tr, useLang } from '../i18n';
@@ -54,7 +55,7 @@ const spinText = (r: number) => L(`${rpmText(r)} 转`, `${rpmText(r)} rpm`);
 
 /** 还没进唱机页就先把模型取下来 */
 function Haul({ done }: { done: boolean }) { const [part, set] = useState(0); useEffect(() => { if (done) return set(1); const t = setInterval(() => set(carried()), 150); return () => clearInterval(t); }, [done]); return <Moving done={done} part={part} />; }
-const fetched = new Set<string>(), peek = (r: RoomSpec) => { if (fetched.has(r.id)) return; fetched.add(r.id); return CD ? fetchModels('', r.id, roomTiles(r), 'cd-' + machineOf(r.deck).id) : fetchModels(r.deck, r.id, roomTiles(r)); };
+const fetched = new Set<string>(), peek = (r: RoomSpec) => { if (fetched.has(r.id)) return; fetched.add(r.id); const tiles = [...new Set([...roomTiles(r), ...gearTiles(GEAR[r.id])])]; return CD ? fetchModels('', r.id, tiles, 'cd-' + machineOf(r.deck).id) : fetchModels(r.deck, r.id, tiles); };
 export const warm = () => peek(savedRoom());
 
 export default function Player({ src, id, pid }: { src: Source; id: string; pid: string }) {
@@ -173,8 +174,8 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
     </aside>}
     {panel === 'table' && p && s && <aside ref={box} className="panel" aria-label={L('场景', 'Scene')}>
       <div className="head"><h2>{L('场景', 'Scene')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
-      <ul className="decks" ref={reveal}>{ROOMS.map(r => <li key={r.id}><button aria-pressed={s.room.id === r.id} aria-busy={s.arranging && s.room.id === r.id} onPointerEnter={() => void (r.id !== s.room.id && peek(r))} onClick={() => void st!.setRoom(r.id)}><img src={THUMB[`./rooms/${CD ? 'cd-' : ''}${r.id}.webp`]} alt="" width="320" height="220" /><span>{tr(r.name)}<small>{roomSays(r)}</small></span></button></li>)}</ul>
-      <p className="aside">{p.rpm === 78 && !turntable(s.room.deck).speeds.includes(78) && L('这台唱机没有 78 转，老唱片改用 Victor V 留声机放。', 'This turntable has no 78 rpm, so old records play on a Victor V gramophone. ')}{M('唱机照实物仿建，型号和商标归各自的所有者，与本站无关。', 'Modeled on the real turntables. Names and trademarks belong to their owners, who have no connection with this site.', 'CD 机照实物仿建，型号和商标归各自的所有者，与本站无关。', 'Modeled on the real CD players. Names and trademarks belong to their owners, who have no connection with this site.')}</p>
+      <ul className="decks" ref={reveal}>{ROOMS.map(r => <li key={r.id}><button aria-pressed={s.room.id === r.id} aria-busy={s.arranging && s.room.id === r.id} onPointerEnter={() => void (r.id !== s.room.id && peek(r))} onClick={() => void st!.setRoom(r.id)}><img src={THUMB[`./rooms/${CD ? 'cd-' : ''}${r.id}.webp`]} alt="" width="320" height="220" /><span>{tr(r.name)}<small>{roomSays(r)}</small>{roomSound(r).map(x => <small key={x}>{x}</small>)}</span></button></li>)}</ul>
+      <p className="aside">{p.rpm === 78 && !turntable(s.room.deck).speeds.includes(78) && L('这台唱机没有 78 转，老唱片改用 Victor V 留声机放。', 'This turntable has no 78 rpm, so old records play on a Victor V gramophone. ')}{M('唱机、功放和音箱照实物仿建，型号和商标归各自的所有者，与本站无关。', 'Turntables, amplifiers and speakers are modeled on real ones. Names and trademarks belong to their owners, who have no connection with this site.', 'CD 机、功放和音箱照实物仿建，型号和商标归各自的所有者，与本站无关。', 'CD players, amplifiers and speakers are modeled on real ones. Names and trademarks belong to their owners, who have no connection with this site.')}</p>
     </aside>}
     {panel === 'tracks' && p && s && <aside ref={box} className="panel list" aria-label={L('曲目', 'Tracks')}>
       <div className="head"><h2>{L('曲目', 'Tracks')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>

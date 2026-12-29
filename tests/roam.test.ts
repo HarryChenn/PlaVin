@@ -3,10 +3,11 @@ import { Box3, Vector3 } from 'three';
 import { before, over, walled } from '../src/scene/roam';
 import { INSIDE as room, shy } from '../src/scene/room';
 import { ROOMS } from '../src/scene/rooms';
+import { GEAR } from '../src/scene/gear';
 
 const box = (a: number[], b: number[]) => new Box3(new Vector3(...a), new Vector3(...b));
-// 封套、左右音箱（照场景里量的），加上每套布置自己要绕开的
-const sleeve = box([2.76, 0, -3.28], [6.59, 3.08, -2.56]), boxes = [box([-8, 0, -2.98], [-6.2, 2.96, -0.78]), box([6.9, 0, -2.98], [8.7, 2.96, -0.78])], rooms = ROOMS.map(r => ({ id: r.id, lantern: shy(r).lantern, things: [sleeve, ...boxes, ...shy(r).boxes] }));
+// 封套（照场景里量的）、左右音箱，加上每套布置自己要绕开的
+const sleeve = box([2.76, 0, -3.28], [6.59, 3.08, -2.56]), boxes = (id: string) => { const { pair: [l, r, z, y], size: [w, h, d] } = GEAR[id]; return [l, r].map(x => box([x - w, y, z - d], [x + w, y + h, z + d])); }, rooms = ROOMS.map(r => ({ id: r.id, lantern: shy(r).lantern, things: [sleeve, ...boxes(r.id), ...shy(r).boxes] }));
 const t = new Vector3(-0.15, 0.95, 0.1), at = (az: number, el: number, d: number) => new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(d).add(t);
 
 test('自由视角转一整圈：不出房间、不贴脸、墙边不跳', () => {

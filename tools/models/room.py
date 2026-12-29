@@ -1,4 +1,4 @@
-"""听音室，七套：oak 原木、walnut 胡桃、white 纯白、night 深夜、brick 红砖、tatami 和室、pastel 粉彩。房间的壳、窗和人待的位置都一样，墙、桌、灯和摆设各是各的。
+"""听音室，七套：oak 客厅（浅橡木矮柜）、walnut 书房（胡桃木高脚柜，两边落地音箱）、white 画廊（挂在墙上的一块板）、night 酒吧（吧台和背光酒架）、brick 酒窖（厚木板架在橡木桶上）、tatami 和室（席地坐的矮柜，墙上开圆窗）、pastel 海边（灰泥长台）。房间的壳、窗和人待的位置都一样，地面高低、台子、灯和摆设各是各的。
 用法：THEME=oak python room.py 贴图目录 输出目录 [烘焙边长] [采样数]；PREVIEW=图片 只渲染几个角度看看
 桌上的规矩：唱机居中，两边对称；右边空出来，那是封套靠墙的地方；桌后留一道槽，线从那里落下去，不在桌面上爬。"""
 import sys, os, math, random
@@ -8,14 +8,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 
 TEX, OUT = sys.argv[1], sys.argv[2]; RES = int(sys.argv[3]) if len(sys.argv) > 3 else 1024; SPP = int(sys.argv[4]) if len(sys.argv) > 4 else 64
-FLOOR, CEIL, WL, WR, WF, WB = -6.6, 19.4, -17, 19, -3.4, 31          # 地、顶、左右前后墙
+THEME = os.environ.get('THEME', 'oak'); FLOOR = {'night': -10.4, 'brick': -10.1, 'tatami': -4.0}.get(THEME, -6.6)   # 台面总在 0，地面跟着台子的高矮走：吧台、酒桶高，席地坐的矮
+CEIL, WL, WR, WF, WB = 19.4, -17, 19, -3.4, 31                         # 顶、左右前后墙
 reset(); R = random.Random(3)
 
 # 材质只记平均色，用来算光的反弹；网页里再换成真贴图。-n 结尾的是主光照得到的近处
-THEME = os.environ.get('THEME', 'oak'); OAK, WAL, WHI, NIG, BRI, TAT, PAS = (THEME == t for t in ('oak', 'walnut', 'white', 'night', 'brick', 'tatami', 'pastel')); WOOD = 'walnut' if WAL or BRI else 'oak'; LOW = NIG or TAT
+OAK, WAL, WHI, NIG, BRI, TAT, PAS = (THEME == t for t in ('oak', 'walnut', 'white', 'night', 'brick', 'tatami', 'pastel')); WOOD = 'walnut' if WAL or BRI else 'oak'
 M = {n: mat(n, c) for n, c in {
     'wall-n': srgb('#e6e2d9'), 'wall': srgb('#e6e2d9'), 'trim': srgb('#f0eee8'), 'ceil': srgb('#f4f2ed'), 'floor': (.54, .38, .22), 'oak-n': (.57, .38, .20), 'oak': (.57, .38, .20), 'dark-n': (.02, .02, .02), 'dark': (.02, .02, .02), 'inside-n': (.42, .27, .14),
-    'spine-n': (.22, .18, .15), 'spine': (.22, .18, .15), 'wool': (.60, .57, .50), 'cloth': (.42, .44, .38), 'linen': (.66, .60, .50), 'curtain': (.8, .78, .72), 'leaf': (.05, .11, .04), 'clay': srgb('#b9a48c'), 'soil': (.04, .03, .02), 'paper': (.8, .77, .7), 'shade': (.75, .68, .55), 'art': (.5, .45, .38), 'brass': (.5, .35, .14), 'glassy': (.7, .7, .7), 'outside': (.6, .65, .6), 'white': (.75, .73, .69), 'proxy': (.22, .18, .15), 'slat-n': (.03, .02, .015), 'globe': (.8, .77, .7), 'brass-n': (.5, .35, .14), 'white-n': (.75, .73, .69), 'clay-n': (.3, .26, .2), 'leaf-n': (.10, .14, .08), 'band-n': (.5, .25, .18), 'band': (.5, .25, .18) }.items()}
+    'spine-n': (.22, .18, .15), 'spine': (.22, .18, .15), 'wool': (.60, .57, .50), 'cloth': (.42, .44, .38), 'linen': (.66, .60, .50), 'curtain': (.8, .78, .72), 'leaf': (.05, .11, .04), 'clay': srgb('#b9a48c'), 'soil': (.04, .03, .02), 'paper': (.8, .77, .7), 'shade': (.75, .68, .55), 'art': (.5, .45, .38), 'brass': (.5, .35, .14), 'glassy': (.7, .7, .7), 'outside': (.6, .65, .6), 'white': (.75, .73, .69), 'proxy': (.22, .18, .15), 'slat-n': (.03, .02, .015), 'globe': (.8, .77, .7), 'brass-n': (.5, .35, .14), 'white-n': (.75, .73, .69), 'clay-n': (.3, .26, .2), 'leaf-n': (.10, .14, .08), 'band-n': (.5, .25, .18), 'band': (.5, .25, .18), 'bottle': (.5, .5, .48), 'bottle-n': (.5, .5, .48), 'wine-n': (.3, .06, .04), 'iron-n': (.12, .11, .10), 'tile-n': (.25, .42, .40), 'iron': (.12, .11, .10), 'glass-n': (.8, .8, .8), 'led': (.9, .7, .45), 'flame': (.9, .6, .3), 'view': (.6, .65, .6), 'wool-n': (.60, .57, .50) }.items()}
+g_ = M['glass-n'].node_tree; t_, x_ = g_.nodes.new('ShaderNodeBsdfTransparent'), g_.nodes.new('ShaderNodeMixShader'); x_.inputs[0].default_value = .1; g_.links.new(t_.outputs[0], x_.inputs[1]); g_.links.new(g_.nodes['Principled BSDF'].outputs[0], x_.inputs[2]); g_.links.new(x_.outputs[0], g_.nodes['Material Output'].inputs[0])   # 玻璃不挡光：烤的时候光从里面穿过去
 for n, c in {'walnut': {'wall-n': srgb('#5d6a5c'), 'wall': srgb('#5d6a5c'), 'trim': srgb('#5d6a5c'), 'floor': (.30, .16, .08), 'oak-n': (.17, .08, .04), 'oak': (.17, .08, .04), 'inside-n': (.12, .055, .03), 'cloth': (.25, .10, .04), 'wool': (.52, .44, .33)},
              'white': {'wall-n': srgb('#eeeeec'), 'wall': srgb('#eeeeec'), 'trim': srgb('#f2f2f0'), 'floor': srgb('#c6c5c1'), 'oak-n': srgb('#ececea'), 'oak': srgb('#ececea'), 'inside-n': srgb('#dededc'), 'cloth': srgb('#d8d6d0'), 'linen': srgb('#8d8f90'), 'wool': srgb('#d9d8d4')},
              'night': {'wall-n': srgb('#2b2826'), 'wall': srgb('#3a3532'), 'trim': srgb('#2b2826'), 'ceil': srgb('#3a3633'), 'floor': (.06, .035, .022), 'oak-n': (.05, .038, .032), 'oak': (.05, .038, .032), 'inside-n': (.02, .016, .014), 'cloth': (.16, .055, .025), 'linen': (.12, .10, .08), 'wool': (.09, .05, .04), 'curtain': (.10, .07, .055), 'white': (.05, .045, .04)},
@@ -38,8 +40,8 @@ def book(x, y, z, w, h, t, tint, stand, turn=0):
 def quad(a, b, c, d, m, uv=None, **k):
     va = [Vector(q) for q in (a, b, c, d)]; f = lambda u, v: va[0].lerp(va[1], u).lerp(va[3].lerp(va[2], u), v); o = sheet(f, k.pop('nu', 1), k.pop('nv', 1), m, uv=uv, **k); return o
 # 看不见的墙不留：藏在门板、护墙色后面的墙烤出来是全黑的，边上的像素偶尔会把它透出来，看着是断断续续的黑线
-DX0, DX1, DT = -12, -4, 14.2                                          # 后墙的门
-BY_ = 3.75; LOW_ = BY_ - .004 if PAS else FLOOR                       # 粉彩的墙，齐腰往下是另一片
+DX0, DX1, DT = -12, -4, FLOOR + (18.4 if TAT else 20.8)                                          # 后墙的门
+BY_ = 3.75; LOW_ = BY_ - .004 if PAS else FLOOR                       # 海边那间的墙，齐腰往下是另一片
 WALLS = [quad((WL, LOW_, WF), (WR, LOW_, WF), (WR, CEIL, WF), (WL, CEIL, WF), M['wall-n'], **near)]
 if not TAT: fl = quad((WL, FLOOR, WB), (WR, FLOOR, WB), (WR, FLOOR, WF), (WL, FLOOR, WF), M['floor']); world_uv(fl.data, 'terrazzo' if PAS else 'floor', 'z', (0, 0))
 else:        # 榻榻米：一张一米八长、九十公分宽，长边包黑绿色的布边；相邻两排横竖错开
@@ -100,73 +102,117 @@ if TAT:      # 襖：两扇糊纸的推拉门，黑漆细边、圆手抠；上�
     for x0, x1, z, px in ((DX0, dm + .12, WB - .12, DX0 + .62), (dm - .12, DX1, WB - .24, DX1 - .62)):
         quad((x1 - .15, FLOOR, z), (x0 + .15, FLOOR, z), (x0 + .15, DT, z), (x1 - .15, DT, z), M['ceil'])
         for a, b, c, d in ((x0, x0 + .17, FLOOR, DT), (x1 - .17, x1, FLOOR, DT), (x0, x1, FLOOR, FLOOR + .3), (x0, x1, DT - .2, DT)): box(a, b, c, d, z - .05, z + .02, M['linen'], .015, 1, tint=(.35, .33, .32))
-        lathe([(0, .03), (.2, .03), (.22, .05), (.27, .05), (.28, 0), (0, 0)], M['linen'], (px, -.2, z), (0, 0, -1), 32, tint=(.3, .28, .27))
+        lathe([(0, .03), (.2, .03), (.22, .05), (.27, .05), (.28, 0), (0, 0)], M['linen'], (px, FLOOR + 6.4, z), (0, 0, -1), 32, tint=(.3, .28, .27))
 else:
   for x0, x1, y0, y1, sk in ((DX0 - .5, DX0, FLOOR, DT, 'fu'), (DX1, DX1 + .5, FLOOR, DT, 'fu'), (DX0 - .5, DX1 + .5, DT, DT + .5, 'f')): box(x0, x1, y0, y1, WB - .22, WB, M['trim'], .04, skip=sk)
   # 门板就在墙面上，不往门框里埋：埋着的那一截烤出来是黑的，会从缝里渗成断断续续的黑线
-  holed((DX1 + .03, DX1 - 1, DX0 + 1, DX0 - .03), (FLOOR, FLOOR + 1.3, 1.4, 2.3, DT - 1, DT + .03), WB - .012, {(1, 1), (1, 3)}, M['trim'])
-  for y0, y1 in ((FLOOR + 1.3, 1.4), (2.3, DT - 1)):   # 两块门芯，各围一圈压条；压条底下不留面，影子才匀
+  holed((DX1 + .03, DX1 - 1, DX0 + 1, DX0 - .03), (FLOOR, FLOOR + 1.3, FLOOR + 8, FLOOR + 8.9, DT - 1, DT + .03), WB - .012, {(1, 1), (1, 3)}, M['trim'])
+  for y0, y1 in ((FLOOR + 1.3, FLOOR + 8), (FLOOR + 8.9, DT - 1)):   # 两块门芯，各围一圈压条；压条底下不留面，影子才匀
       a, b, w = DX0 + 1, DX1 - 1, .17; holed((b - w, a + w), (y0 + w, y1 - w), WB - .012, (), M['trim'], (.93,) * 3)
       for *q, sk in ((a, b, y0, y0 + w, 'f'), (a, b, y1 - w, y1, 'f'), (a, a + w, y0 + w, y1 - w, 'fud'), (b - w, b, y0 + w, y1 - w, 'fud')): box(*q, WB - .1, WB - .012, M['trim'], .03, 2, skip=sk)
-  lathe([(0, 0), (.3, 0), (.3, .05), (.09, .08), (.09, .5), (0, .5)], M['brass'], (DX1 - .55, 2, WB - .012), (0, 0, -1), 24); tube([(DX1 - .55, 2, WB - .55), (DX1 - 1, 2, WB - .57), (DX1 - 1.75, 2, WB - .55)], .085, M['brass'], 12)
-box(-2.5, -1.7, 3.4, 4.2, WB - .09, WB, M['trim'], .03); box(-2.32, -1.88, 3.55, 4.05, WB - .13, WB, M['trim'], .03)
+  lathe([(0, 0), (.3, 0), (.3, .05), (.09, .08), (.09, .5), (0, .5)], M['brass'], (DX1 - .55, FLOOR + 8.6, WB - .012), (0, 0, -1), 24); tube([(DX1 - .55, FLOOR + 8.6, WB - .55), (DX1 - 1, FLOOR + 8.6, WB - .57), (DX1 - 1.75, FLOOR + 8.6, WB - .55)], .085, M['brass'], 12)
+sw = FLOOR + 10; box(-2.5, -1.7, sw, sw + .8, WB - .09, WB, M['trim'], .03); box(-2.32, -1.88, sw + .15, sw + .65, WB - .13, WB, M['trim'], .03)
 
-# ---------- 唱片柜（当桌子） ----------
+# ---------- 酒、酒杯：酒吧、酒窖、海边都用得着 ----------
+BOT = {'bdx': [(0, 0), (.36, 0), (.375, .04), (.375, 1.95), (.34, 2.1), (.19, 2.3), (.145, 2.45), (.14, 2.9), (.158, 2.91), (.158, 3.0), (0, 3.0)], 'bur': [(0, 0), (.4, 0), (.415, .04), (.415, 1.5), (.37, 1.78), (.22, 2.2), (.15, 2.48), (.14, 2.9), (.158, 2.91), (.158, 3.0), (0, 3.0)],
+       'rum': [(0, 0), (.42, 0), (.44, .05), (.44, 1.6), (.38, 1.82), (.18, 1.98), (.16, 2.3), (.21, 2.31), (.21, 2.6), (0, 2.6)], 'gin': [(0, 0), (.36, 0), (.38, .05), (.38, 2.1), (.33, 2.24), (.17, 2.34), (.16, 2.62), (.19, 2.63), (.19, 2.95), (0, 2.95)], 'dec': [(0, 0), (.5, 0), (.54, .07), (.54, .95), (.46, 1.2), (.2, 1.4), (.17, 1.75), (.22, 1.76), (.27, 1.95), (.22, 2.14), (0, 2.18)]}
+def bottle(x, y, z, kind, tint, label=None, foil=None, sfx='', n=28, turn=0):
+    """站着的一瓶。label 是瓶身上的纸标，foil 是瓶口的封套，都只是颜色"""
+    k = dict(group='near' if sfx else 'far'); q = BOT[kind]; lathe(q, M['bottle' + sfx], (x, y, z), n=n, angle=50, tint=tint, **k); r = max(a for a, _ in q) + .008; h = max(b for a, b in q if a > r - .02)
+    if label: lathe([(r, h * .30), (r, h * .82)], M['white' + sfx], (x, y, z), n=n * 2, angle=80, arc=.42, turn=rot('y', 194.4 + turn), tint=label, **k)
+    if foil: top = q[-1][1]; lathe([(a + .005, b) for a, b in q if b > top * .8 and a > 0] + [(0, top + .004)], M['white' + sfx], (x, y, z), n=n, angle=50, tint=foil, **k)
+def lying(x, y, z, tint, foil, sfx='', n=12):
+    """躺着的一瓶，瓶口朝人：只看得见瓶口、瓶颈和瓶肩"""
+    k = dict(group='near' if sfx else 'far'); lathe([(.375, 0), (.375, 1.0), (.34, 1.14), (.18, 1.36), (.14, 1.5)], M['bottle' + sfx], (x, y, z - 2.05), (0, 0, 1), n, angle=60, tint=tint, **k); lathe([(.146, 1.46), (.146, 1.94), (.165, 1.95), (.165, 2.04), (0, 2.05)], M['white' + sfx], (x, y, z - 2.05), (0, 0, 1), n, angle=50, tint=foil, **k)
+FOILS = ((.32, .05, .07), (.10, .10, .11), (.62, .48, .24), (.16, .24, .18), (.45, .12, .10), (.80, .76, .66)); GLASSES = ((.05, .085, .045), (.075, .10, .04), (.035, .05, .035), (.10, .085, .035))
+def cup(x, z, fill, y=0, k=1.0):
+    """高脚杯，盛着酒。杯子透明，酒是实的"""
+    c = curve([(.032, .80), (.10, .85), (.30, .97), (.43, 1.18), (.465, 1.45), (.44, 1.80), (.375, 2.25)], 6)[1:]; q = [(r * k, h * k) for r, h in [(0, .05), (.36, .02), (.38, .035), (.1, .07), (.035, .14), (.032, .78)] + c]; lathe(q, M['glass-n'], (x, y, z), n=48, angle=70, **near); lathe([(r * k * .955, h * k) for r, h in c[::-1]], M['glass-n'], (x, y, z), n=48, angle=70, **near)
+    if fill: w = [(r * .95, h + .02) for r, h in c if .86 < h < 1.36]; lathe([(0, .87 * k)] + [(r * k, h * k) for r, h in w] + [(w[-1][0] * k, 1.39 * k), (0, 1.385 * k)], M['wine-n'], (x, y, z), n=56, angle=40, tint=fill, **near)
+    lathe([(0, 0), (.46, 0), (.46, .02), (0, .02)], M['dark-n'], (x, y - .001, z), n=40, tint=(1.6, 1.2, .9), **near)
+
+# ---------- 台子 ----------
 # 桌面后沿离墙 .3：线从这道槽里落下去
-CX0, CX1, CZ0, CZ1, CB = -8.3, 9.0, WF + .3, 2.9, FLOOR + .5 if LOW else -4.35
+CX0, CX1 = {'white': (-9.4, 10.4), 'night': (-11.6, 12.4), 'pastel': (WL + .01, WR - .01)}.get(THEME, (-8.3, 9.0)); CZ0, CZ1, CB = WF + .3, 2.9, FLOOR + .1 if TAT else -4.35
 def oak(x0, x1, y0, y1, z0, z1, g, r=.03, seg=2, m='oak-n', gr='near', **k): return box(x0, x1, y0, y1, z0, z1, M[m], r, seg, WOOD, g, gr, **k)
+LPS = []   # 台子底下的唱片：左、右、底、装几成
 bays = 5; TH = .3
 if WHI:
-    # 一整块白柜：外框是一圈连着的板，门和框齐平、没有把手，只留细缝；左边一格敞着放唱片，底座缩进去
-    W_ = .26; CB = FLOOR + .8; oak(CX0, CX1, -W_, 0, CZ0, CZ1, 'x', .018, 2); oak(CX0, CX1, CB - .02, CB + .24, CZ0, CZ1, 'x', .018, 2)
-    for x in (CX0, CX1 - W_): oak(x, x + W_, CB + .22, -W_ + .02, CZ0, CZ1, 'y', .018)
-    inner0, inner1 = CX0 + W_ + .02, CX1 - W_ - .02; bw = (inner1 - inner0) / bays; BAYS = ((0, .97),); box(inner0, inner1, CB + .2, -.2, CZ0 + .04, CZ0 + .12, M['inside-n'], 0, 1, **near); box(CX0 + .5, CX1 - .5, FLOOR, CB, CZ0 + .1, CZ1 - .7, M['dark-n'], .01, **near)
-    oak(inner0 + bw - .08, inner0 + bw + .06, CB + .22, -W_ + .02, CZ0 + .04, CZ1 - .02, 'y', .012); box(inner0 + bw, inner1, CB + .22, -W_ + .02, CZ1 - .32, CZ1 - .28, M['dark-n'], 0, 1, **near)
-    for i in range(1, 5): oak(inner0 + bw * i + (.085 if i == 1 else .018), inner0 + bw * (i + 1) - .018, CB + .275, -W_ - .035, CZ1 - .26, CZ1 - .012, 'y', .012)
-    LY = CB + .24; oak(inner0, inner0 + bw - .07, LY, LY + .9, CZ0 + .1, CZ1 - .3, 'x', .01); CB += .9
+    # 一块板从墙里伸出来，下面什么都没有；左边另挂一只敞口的盒子放唱片。板后沿藏着一条灯带，往下照着墙
+    TH = .42; BAYS = (); oak(CX0, CX1, -TH, 0, CZ0, CZ1, 'x', .02, 2)
+    for x in (-6.5, .5, 7.5): box(x - .7, x + .7, -TH + .04, -.3, WF, CZ0 + .1, M['white'], 0, 1, **near)
+    bx0, bx1, by1, W_ = -8.7, -4.98, -1.2, .16; by0 = by1 - 2 * W_ - 3.26; bz = CZ1 - .16
+    oak(bx0, bx1, by1 - W_, by1, WF, bz, 'x', .012, 2); oak(bx0, bx1, by0, by0 + W_, WF, bz, 'x', .012, 2)
+    for x in (bx0, bx1 - W_): oak(x, x + W_, by0 + W_ - .02, by1 - W_ + .02, WF, bz, 'y', .012)
+    box(bx0 + W_, bx1 - W_, by0 + W_, by1 - W_, WF, WF + .1, M['inside-n'], 0, 1, **near); LPS.append((bx0 + W_ + .02, bx1 - W_ - .02, by0 + W_, .96)); box(CX0 + .3, CX1 - .3, -TH - .05, -TH - .005, CZ0 + .1, CZ0 + .2, M['led'], 0, 1)
 elif BRI:
-    # 厚木板架在黑色方钢上：五格全敞着，隔板是薄钢板，后面看得见砖墙
-    TH = .44; top = oak(CX0, CX1, -TH, 0, CZ0, CZ1, 'x', .05, 3); world_uv(top.data, WOOD, 'x', (.31, .62)); inner0, inner1 = CX0 + .28, CX1 - .28; bw = (inner1 - inner0) / bays; BAYS = ((0, 1), (1, .95), (2, 1), (3, 1), (4, .88)); st = lambda *q, r=.018: box(*q, M['dark-n'], r, 1, **near)
-    for z in (CZ0 + .22, CZ1 - .30): st(CX0 + .06, CX1 - .06, -TH - .2, -TH, z - .1, z + .1); st(CX0 + .06, CX1 - .06, CB - .1, CB + .1, z - .1, z + .1)
-    for x in (CX0 + .16, CX1 - .16):
-        for z in (CZ0 + .22, CZ1 - .30): st(x - .1, x + .1, FLOOR + .06, -TH - .02, z - .1, z + .1); lathe([(0, 0), (.16, 0), (.16, .05), (.05, .07), (0, .07)], M['dark-n'], (x, FLOOR, z), n=24, **near)
-        st(x - .1, x + .1, FLOOR + .55, FLOOR + .75, CZ0 + .22, CZ1 - .30); st(x - .08, x + .08, CB - .08, CB + .08, CZ0 + .22, CZ1 - .30)
-    for i in range(1, bays): x = inner0 + bw * i; st(x - .03, x + .03, CB + .2, -TH, CZ0 + .3, CZ1 - .34, r=0); st(x - .06, x + .06, CB + .08, -TH, CZ1 - .40, CZ1 - .22)
-    for x in (inner0 - .04, inner1 + .04): st(x - .03, x + .03, CB + .2, -TH, CZ0 + .3, CZ1 - .34, r=0)
-    oak(CX0 + .27, CX1 - .27, CB + .06, CB + .24, CZ0 + .15, CZ1 - .2, 'x', .02); st(CX0 + .16, CX1 - .16, FLOOR + .57, FLOOR + .73, CZ0 + .14, CZ0 + .3)
+    # 两块厚木板架在两只橡木桶上；中间摞着三只木箱，两只放唱片，一只放酒。音箱各站一只桶
+    TH = .6; BAYS = ()
+    for z0, z1, o_ in ((CZ0, -.11, .31), (-.07, CZ1, .77)): world_uv(oak(CX0, CX1, -TH, 0, z0, z1, 'x', .05, 3, tint=(.98, .95, .92)).data, WOOD, 'x', (o_, .62))
+    def barrel(cx, cz, y0, H=9.5, re=2.85, rm=3.42, N=30):
+        """橡木桶：一条条桶板，六道铁箍，桶盖缩进去一截"""
+        rr = lambda v: re + (rm - re) * (1 - (2 * v - 1) ** 2) ** 1.05; r_ = random.Random(int(cx * 10) + 99)
+        for i in range(N):
+            a0, a1 = i / N * math.tau, (i + 1) / N * math.tau; ou, ov = r_.random(), r_.random(); g_ = r_.uniform(.74, 1.0); E = (0, .10, .90, 1)
+            def stave(u, v, a0=a0, a1=a1): k = round(u * 3); a = a0 + (a1 - a0) * E[k]; r = rr(v) - (.035 if k in (0, 3) else 0); return (cx + r * math.cos(a), y0 + H * v, cz + r * math.sin(a))
+            sheet(stave, 3, 12, M['oak-n'], flip=True, tint=(g_, g_ * .93, g_ * .84), uv=lambda u, v, ou=ou, ov=ov: (ou + v * H / 9, ov + u * .16), angle=25, **near)
+        for v in (.035, .125, .30, .70, .875, .965): w_ = .17; r0, r1 = rr(v - w_ / H), rr(v + w_ / H); lathe([(r0 - .01, y0 + H * v - w_), (r0 + .028, y0 + H * v - w_ + .01), (rr(v) + .03, y0 + H * v), (r1 + .028, y0 + H * v + w_ - .01), (r1 - .01, y0 + H * v + w_)], M['iron-n'], (cx, 0, cz), n=60, angle=40, **near)
+        lathe([(re - .02, y0 + H), (re - .13, y0 + H + .01), (re - .17, y0 + H - .3)], M['oak-n'], (cx, 0, cz), n=60, tex=WOOD, grain='y', tint=(.8, .74, .66), **near); lathe([(re - .14, y0 + H - .26), (0, y0 + H - .26)], M['oak-n'], (cx, 0, cz), n=48, tex=WOOD, grain='x', tint=(.84, .78, .70), **near)
+        turned([(0, 0), (.2, 0), (.18, .1), (0, .12)], M['clay-n'], (cx, y0 + H * .5, cz + rm - .02), (0, 0, 1), 24, .02, group='near', tint=(.34, .20, .11))
+    for cx, cz in ((-5.3, .12), (6.0, .12), (-12.7, 1.95), (13.4, 1.95)): barrel(cx, cz, FLOOR)
+    def crate(x0, x1, y0, h, z0, z1):
+        """松木箱，口朝人"""
+        t = .13; c = (1.0, .90, .72); kw = dict(tint=c); oak(x0, x1, y0, y0 + t, z0, z1, 'x', .012, 1, **kw); oak(x0, x1, y0 + h - t, y0 + h, z0, z1, 'x', .012, 1, **kw)
+        for x in (x0, x1 - t): oak(x, x + t, y0 + t, y0 + h - t, z0, z1, 'z', .012, 1, **kw)
+        oak(x0 + t, x1 - t, y0 + t, y0 + h - t, z0, z0 + t, 'x', 0, 1, **kw)
+    kx0, kx1 = -1.62, 2.32
+    for k in range(2): y = FLOOR + k * 3.72; crate(kx0 + .05 * k, kx1 + .05 * k, y, 3.70, CZ0 + .2, CZ1 - .35 - .1 * k); LPS.append((kx0 + .05 * k + .15, kx1 + .05 * k - .15, y + .13, (1, .93)[k], CZ1 - .55 - .1 * k))
+    y = FLOOR + 7.44; crate(kx0 + .02, kx1 + .02, y, 2.0, CZ0 + .2, CZ1 - .5); r_ = random.Random(5)
+    for j in range(2):
+        for i in range(4): lying(kx0 + .60 + i * .92 + (.04 if j else 0), y + .13 + .4 + j * .78, CZ1 - .8 + r_.uniform(-.08, .08), GLASSES[r_.randrange(4)], FOILS[r_.randrange(6)], '-n')
 elif PAS:
-    # 圆角的矮柜：米白台面，鼠尾草绿的柜身，门上是一根根竖着的半圆条；四条胖腿
-    TH = .34; plate(CX0, CX1, CZ0, CZ1, -TH, 0, M['white-n'], .5, .14, 5, group='near'); inner0, inner1 = CX0 + .28, CX1 - .28; bw = (inner1 - inner0) / bays; BAYS = ((0, 1), (1, .9)); y1_ = -TH + .02
-    plate(CX0 + .1, CX1 - .1, CZ0 + .1, CZ1 - .12, CB - .04, CB + .24, M['oak-n'], .42, .05, 3, group='near')
-    for x, s_ in ((CX0 + .1, 1), (CX1 - .34, -1)): oak(x, x + .24, CB + .2, y1_, CZ0 + .4, CZ1 - .5, 'y', .02)
-    for x, a0_ in ((CX0 + .52, 180), (CX1 - .52, 270)): lathe([(.42, CB + .2), (.42, y1_)], M['oak-n'], (x, 0, CZ1 - .54), n=16, arc=.25, turn=rot('y', {180: 270, 270: 0}[a0_]), **near); lathe([(.20, y1_), (.20, CB + .2)], M['oak-n'], (x, 0, CZ1 - .54), n=16, arc=.25, turn=rot('y', {180: 270, 270: 0}[a0_]), **near)
-    for i in range(1, bays): x = inner0 + bw * i; oak(x - .1, x + .1, CB + .22, y1_, CZ0 + .14, CZ1 - (.62 if i > 2 else .16), 'y', .03)
-    box(CX0 + .3, CX1 - .3, CB + .2, y1_, CZ0 + .12, CZ0 + .2, M['inside-n'], 0, 1, **near)
-    for i in (2, 3, 4):
-        x0, x1 = inner0 + bw * i + (.11 if i == 2 else .02), inner0 + bw * (i + 1) - (.24 if i == 4 else .02); z = CZ1 - .2; n = 17; oak(x0, x1, CB + .25, y1_ - .01, z - .2, z - .1, 'y', 0)
-        for k in range(n): a, b = x0 + (x1 - x0) * k / n, x0 + (x1 - x0) * (k + 1) / n; oak(a + .004, b - .004, CB + .26, y1_ - .02, z - .13, z, 'y', .088, 4, skip='bud')
-        turned([(0, 0), (.055, 0), (.055, .08), (.15, .11), (.17, .19), (.13, .26), (0, .28)], M['brass'], (x0 + .38 if i == 3 else x1 - .38, -2.35, z - .01), (0, 0, 1), 32, .01, group='far')
-    for x in (CX0 + 1.1, CX1 - 1.1):
-        for z in (CZ0 + .95, CZ1 - 1.0): turned([(0, 0), (.30, 0), (.40, CB - FLOOR), (0, CB - FLOOR)], M['white-n'], (x, FLOOR, z), n=48, b=.05, group='near')
+    # 从这头墙砌到那头墙的一道灰泥长台：圆边，下面一排拱洞，放唱片和杂物；台面靠墙贴两排手工小方砖
+    TH = .36; BAYS = (); pz = CZ1 - .28; pl = dict(group='near'); R_, SP, yb = 1.46, -3.12, FLOOR + .9; cs = [.35 + 3.92 * k for k in range(-4, 5)]
+    plate(CX0, CX1, CZ0, CZ1, -TH, 0, M['white-n'], 0, .13, 5, tex='plaster', **pl)
+    cuts = []
+    for c in cs: cuts.append(prism([(c - R_, -yb), (c + R_, -yb), (c + R_, -SP)] + [(c + R_ * math.cos(a), -SP - R_ * math.sin(a)) for a in [math.pi * i / 24 for i in range(1, 24)]] + [(c - R_, -SP)], -1, 9))
+    k = len(bag); plate(CX0, CX1, TH - .04, -FLOOR, pz - .3, pz, M['white-n'], 0, 0, 2, cuts, .05, tex='plaster', **pl); moved(k, rot('x', 90))
+    for c in cs:   # 每个洞的里面：底、两边、拱顶一张皮，再加背板
+        pr = [(c + R_, yb), (c + R_, SP)] + [(c + R_ * math.cos(a), SP + R_ * math.sin(a)) for a in [math.pi * i / 16 for i in range(1, 16)]] + [(c - R_, SP), (c - R_, yb), (c + R_, yb)]; n = len(pr) - 1
+        sheet(lambda u, v, pr=pr, n=n: (*pr[round(u * n)], pz - .2 - v * 3.3), n, 1, M['inside-n'], flip=False, angle=40, **near); quad((c - R_, yb, pz - 3.48), (c + R_, yb, pz - 3.48), (c + R_, SP + R_, pz - 3.48), (c - R_, SP + R_, pz - 3.48), M['inside-n'], **near)
+    for k, f_ in ((3, 1), (4, .94), (5, 1)): LPS.append((cs[k] - R_ + .06, cs[k] + R_ - .06, yb + .005, f_, pz - .42))
+    r_ = random.Random(6); y = yb
+    for x, h, r, c in ((cs[2] - .55, 2.5, .72, (.98, .80, .62)), (cs[2] + .75, 1.4, .5, (.62, .76, .74)), (cs[6] - .5, 1.7, .78, (.93, .60, .46)), (cs[6] + .72, 2.7, .52, (.96, .90, .80)), (cs[1], 2.1, .95, (.96, .88, .76)), (cs[7] + .1, 2.2, .9, (.60, .73, .70))): lathe([(0, 0)] + curve([(r * .55, 0), (r * .95, h * .25), (r, h * .5), (r * .62, h * .8), (r * .42, h * .92), (r * .5, h)]) + [(r * .42, h * .99), (r * .34, h * .88), (0, h * .84)], M['clay-n'], (x, y, pz - 1.5), n=56, angle=70, tint=c, **near)
+    n = 71; w_ = (WR - WL) / n
+    for i in range(n):
+        for j in range(2): g_ = r_.uniform(.80, 1.12); d_ = r_.uniform(-.012, .012); box(WL + i * w_ + .012, WL + (i + 1) * w_ - .012, .012 + j * .5, .5 + j * .5, WF + .012, WF + .07 + d_, M['tile-n'], .02, 1, tint=(.36 * g_, .62 * g_, .60 * g_), skip='b', **near)
+elif NIG:
+    # 吧台：一整条厚木台面，底下五格唱片、五格躺着的酒，两头是竖条的柜门；一根铜脚杆
+    TH = .5; CB = -4.35; inner0, inner1 = -8.02, 8.72; bw = (inner1 - inner0) / bays; BAYS = ((0, 1), (1, .97), (2, 1), (3, 1), (4, .9)); y0_ = FLOOR + .9; top = oak(CX0, CX1, -TH, 0, CZ0, CZ1, 'x', .16, 6); world_uv(top.data, WOOD, 'x', (.42, .40))
+    for i in range(bays + 1): x = inner0 + bw * i; oak(x - .1, x + .1, y0_, -TH, CZ0 + .04, CZ1 - .16, 'y')
+    for a, b in ((CB, CB + .24), (y0_, y0_ + .24)): oak(inner0, inner1, a, b, CZ0 + .1, CZ1 - .18, 'x', .02)
+    box(inner0, inner1, y0_, -TH, CZ0 + .04, CZ0 + .12, M['inside-n'], 0, 1, WOOD, 'x', **near); box(CX0 + .4, CX1 - .4, FLOOR, y0_, CZ0 + .1, CZ1 - .8, M['dark-n'], .01, **near)
+    for x0, x1 in ((CX0 + .12, inner0 - .1), (inner1 + .1, CX1 - .12)):
+        n = 19; z = CZ1 - .2; oak(x0, x1, y0_, -TH, z - .2, z - .1, 'y', 0); oak(x0, x1, y0_, -TH, CZ0 + .04, CZ0 + .2, 'y', 0)
+        for x in (x0, x1 - .12): oak(x, x + .12, y0_, -TH, CZ0 + .04, z - .1, 'y', .02)
+        for k in range(n): a, b = x0 + (x1 - x0) * k / n, x0 + (x1 - x0) * (k + 1) / n; oak(a + .004, b - .004, y0_ + .01, -TH - .01, z - .13, z, 'y', .088, 4, skip='bud')
+    r_ = random.Random(5); rows_ = 5; ph = (CB - y0_ - .24) / rows_
+    for i in range(bays):
+        a, b = inner0 + bw * i + .1, inner0 + bw * (i + 1) - .1
+        for j in range(rows_):
+            y = y0_ + .24 + ph * j; j and oak(a, b, y - .04, y + .03, CZ0 + .3, CZ1 - .5, 'x', .01, 1)
+            for k in range(3):
+                if r_.random() < .9: lying(a + (b - a) * (k + .5) / 3, y + .03 + .378, CZ1 - .58 + r_.uniform(-.07, .05), GLASSES[r_.randrange(4)], FOILS[r_.randrange(6)], '-n')
+    tube([(CX0 + .2, FLOOR + 2.0, CZ1 + .7), (0, FLOOR + 2.0, CZ1 + .7), (CX1 - .2, FLOOR + 2.0, CZ1 + .7)], .13, M['brass-n'], 14, 4, **near)
+    for x in (CX0 + 1.2, inner0 + bw, inner0 + bw * 2.5, inner0 + bw * 4, CX1 - 1.2): tube([(x, FLOOR + .06, CZ1 + .1), (x, FLOOR + 1.0, CZ1 + .55), (x, FLOOR + 1.95, CZ1 + .7)], .07, M['brass-n'], 10, 6, **near); lathe([(.21, -.14), (.21, .14)], M['brass-n'], (x, FLOOR + 2.0, CZ1 + .7), (1, 0, 0), 24, **near)
 else:
     top = oak(CX0, CX1, -TH, 0, CZ0, CZ1, 'x', .055, 4); world_uv(top.data, WOOD, 'x', (.42, .30 if WAL else .40))
     for x in (CX0 + .04, CX1 - .28): oak(x, x + .24, CB, -TH, CZ0, CZ1 - .06, 'y')
     oak(CX0 + .04, CX1 - .04, CB - .02, CB + .24, CZ0, CZ1 - .06, 'x'); inner0, inner1 = CX0 + .28, CX1 - .28; bw = (inner1 - inner0) / bays
-    DOORS = {'oak': (1, 2, 3), 'walnut': (0, 4), 'night': (), 'tatami': (1, 2, 3)}[THEME]; BAYS = {'oak': ((0, .98), (4, .9)), 'tatami': ((0, .92), (4, 1)), 'walnut': ((1, 1), (2, .93), (3, 1)), 'night': ((0, 1), (1, .97), (2, 1), (3, 1), (4, .9))}[THEME]
+    DOORS = {'oak': (1, 2, 3), 'walnut': (0, 4), 'tatami': (1, 2, 3)}[THEME]; BAYS = {'oak': ((0, .98), (4, .9)), 'tatami': ((0, .92), (4, 1)), 'walnut': ((1, 1), (2, .93), (3, 1))}[THEME]
     for i in range(1, bays): x = inner0 + bw * i; oak(x - .1, x + .1, CB + .24, -TH, CZ0 + .04, CZ1 - (.62 if i in DOORS and i - 1 in DOORS else .1), 'y')
     box(inner0, inner1, CB + .2, -TH, CZ0 + .04, CZ0 + .12, M['inside-n'], 0, 1, WOOD, 'x', **near)
-    if LOW:  # 落地的柜子比一张唱片高得多：下面垫一条抽屉
-        if TAT:
-            for i in (2, 3): x = inner0 + bw * i; oak(x - .1, x + .1, CB + .22, CB + 1.78, CZ0 + .5, CZ1 - .1, 'y')
-        for i in range(bays):
-            x0 = inner0 + bw * i + .11; x1 = inner0 + bw * (i + 1) - .11; oak(x0 + .02, x1 - .02, CB + .26, CB + 1.72, CZ1 - .5, CZ1 - .16, 'x', .02); TAT or lathe([(0, 0), (.09, 0), (.1, .02), (.1, .12), (.08, .14), (0, .14)], M['brass'], ((x0 + x1) / 2, CB + 1.0, CZ1 - .16), (0, 0, 1), 28)
-            if TAT:  # 铁活：半圆的提环、四角包铁
-                cx = (x0 + x1) / 2; zf = CZ1 - .16; tube([(cx - .3, CB + 1.08, zf + .03), (cx - .27, CB + .9, zf + .06), (cx, CB + .8, zf + .07), (cx + .27, CB + .9, zf + .06), (cx + .3, CB + 1.08, zf + .03)], .03, M['dark-n'], 8, 5, **near)
-                for q in (-.3, .3): turned([(0, 0), (.1, 0), (.1, .02), (.05, .05), (0, .05)], M['dark-n'], (cx + q, CB + 1.08, zf), (0, 0, 1), 24, .006, group='near')
-                for a, b in ((x0 + .02, x0 + .42), (x1 - .42, x1 - .02)):
-                    for c, d in ((CB + .26, CB + .34), (CB + 1.64, CB + 1.72)): box(a, b, c, d, zf - .01, zf + .015, M['dark-n'], 0, 1, **near)
-        oak(inner0, inner1, CB + 1.75, CB + 1.95, CZ0 + .1, CZ1 - .12, 'x', .02); CB += 1.71
-        box(CX0 + .3, CX1 - .3, FLOOR, FLOOR + .52, CZ0 + .1, CZ1 - .5, M['dark-n'], .01, **near)
+    if TAT: box(CX0 + .3, CX1 - .3, FLOOR, CB, CZ0 + .1, CZ1 - .4, M['dark-n'], .01, **near)   # 席地坐的矮柜：高度正好放下一张唱片，底座缩进去
     for i in DOORS:
         x0 = inner0 + bw * i + (.1 if i - 1 not in DOORS else -.02); x1 = inner0 + bw * (i + 1) - (.1 if i + 1 not in DOORS else -.02)
         if OAK:  # 竖条推拉门
@@ -180,7 +226,7 @@ else:
             px = x0 + .42 if i == 3 else x1 - .42; turned([(0, 0), (.13, 0), (.14, .02), (.17, .02), (.17, -.02), (0, -.02)][::-1], M['dark-n'], (px, y0_ + 1.0, z - .045), (0, 0, 1), 36, .004, group='near')
         else:    # 平板门，黄铜圆钮
             z = CZ1 - .22; oak(x0 + .015, x1 - .015, CB + .265, -TH - .015, z - .12, z, 'x', .015); px = x1 - .5 if i == 0 else x0 + .5; turned([(0, 0), (.05, 0), (.05, .1), (.13, .14), (.14, .2), (.11, .24), (0, .25)], M['brass'], (px, -2.3, z), (0, 0, 1), 32, .01, group='far')
-    if not LOW:  # 四条腿和横撑
+    if not TAT:  # 四条腿和横撑
         for x, sx in ((CX0 + 1.3, -1), (CX1 - 1.3, 1)):
             for z, sz in ((CZ0 + .75, -.4), (CZ1 - .75, .7)):
                 a, b = Vector((x, CB, z)), Vector((x + sx * .28, FLOOR, z + sz * .28)); q = a.lerp(b, .78); rod(a, q if WAL else b, .2, .14 if WAL else .125, M['oak-n'], 24, tex=WOOD, grain='y', **near)
@@ -208,6 +254,7 @@ def shelf_of_lps(x0, x1, y, z, depth, m, group, axis='x', full=1.0, lean=90):
         face([pt(x, h, f - g), pt(X, h, f - g), pt(X, h, bk), pt(x, h, bk)], [(u0, .97), (u1, .97), (u1, .99), (u0, .99)], 1)
         if tilt or X >= stop - .05: face([pt(X, 0, f), pt(X, 0, bk), pt(X, h, bk), pt(X, h, f)], [(u0, .3)] * 4, 2)
         me = bpy.data.meshes.new('lp'); bm.to_mesh(me); bm.free(); v = R.uniform(.82, 1); add(me, 'lp', m, (v, v, v), 'lp', smooth=False); x += t + .004
+for x0, x1, y, full, *z in LPS: shelf_of_lps(x0, x1, y, z[0] if z else CZ1 - .32, 3.1, M['spine-n'], 'near', 'x', full)
 for i, full in BAYS: shelf_of_lps(inner0 + bw * i + (.12 if i else .02), inner0 + bw * (i + 1) - (.12 if i < 4 else .02), CB + .24, CZ1 - .32, 3.1, M['spine-n'], 'near', 'x', full)
 
 # ---------- 地毯 ----------
@@ -311,12 +358,13 @@ def leaf(base, direction, L, W, droop, tint, up=Vector((0, 1, 0)), m='leaf', nu=
     def f(u, v):  # 沿一段圆弧往下垂，两半顺着主脉微微折起，边上有一点起伏
         t, q = T(u), Q(v); wide = float(np.interp(t, WIDE[:, 0], WIDE[:, 1])); lift = W * wide * (.24 * abs(q) ** 1.35 + .05 * q * q * math.sin(t * 8 + ph + (1.7 if q > 0 else 0))); return b + d * (L * math.sin(k * t) / k) - n * (L * (1 - math.cos(k * t)) / k) + (n * math.cos(k * t) + d * math.sin(k * t)) * lift + s * (q * W * wide)
     return sheet(f, nu, 6, M[m], tint=tint, uv=lambda u, v: (T(u), .5 + Q(v) / 2), angle=180, **k_)
-if OAK or WAL or BRI or PAS:
-    PX, PZ = -12.4, .9; POT = (.30, .30, .31) if BRI else (.95, .60, .46) if PAS else (.93, .91, .87); lathe([(0, 0), (1.15, 0), (1.25, .08), (1.6, 2.6), (1.62, 2.75), (1.5, 2.75), (1.42, 2.4), (0, 2.4)], M['white'], (PX, FLOOR, PZ), n=64, tint=POT); lathe([(0, 2.42), (1.43, 2.42)][::-1], M['soil'], (PX, FLOOR, PZ), n=32)
+if OAK or WAL or PAS:   # 两边站着落地音箱、开着拱窗的，挪到右边
+    k_ = len(bag); PX, PZ = (-12.4, .9) if OAK else (15.6, .9); POT = (.95, .60, .46) if PAS else (.93, .91, .87); lathe([(0, 0), (1.15, 0), (1.25, .08), (1.6, 2.6), (1.62, 2.75), (1.5, 2.75), (1.42, 2.4), (0, 2.4)], M['white'], (PX, FLOOR, PZ), n=64, tint=POT); lathe([(0, 2.42), (1.43, 2.42)][::-1], M['soil'], (PX, FLOOR, PZ), n=32)
     for si, (ox, oz, h, bx, bz) in enumerate(((0, .1, 9.6, -.8, .5), (.35, -.2, 7.4, 1.3, .9), (-.4, -.1, 6.2, -.6, -1.0), (.1, .5, 5.2, 1.0, 1.9))):
         b = Vector((PX + ox, FLOOR + 2.4, PZ + oz)); top_ = b + Vector((bx, h, bz)); mid = b.lerp(top_, .5) + Vector((-bx * .2, .2, -bz * .2)); tube([b, mid, top_], lambda t: .11 - .065 * t, M['clay'], 14, 10, tint=(.42, .39, .28)); tube([top_ - Vector((0, .04, 0)), top_ + Vector((bx * .02, .32, bz * .02)), top_ + Vector((bx * .06, .78, bz * .06))], lambda t: .05 * (1 - t) ** .7 + .003, M['clay'], 10, 5, tint=(.78, .36, .28)); n = int(h * 1.55)
         for k in range(n):
             t = .22 + .78 * (k + 1) / n; q = b.lerp(mid, t * 2) if t < .5 else mid.lerp(top_, t * 2 - 1); a = k * 2.4 + si; el = .15 + .95 * t ** 2; d = Vector((math.cos(a) * math.cos(el), math.sin(el), math.sin(a) * math.cos(el))); L = R.uniform(1.7, 2.35) * (1.05 - .35 * t); g = R.uniform(.75, 1.15); e = q + d * .35; tube([q, q + d * .17 - Vector((0, .035, 0)), e + d * .02], lambda t: .036 - .010 * t, M['leaf'], 8, 4, tint=(1, 1, .72)); leaf(e, d, L, L * .30, R.uniform(.12, .5), (g * R.uniform(.85, 1.2), g, g * .8))
+    if PAS: moved(k_, Matrix.Translation(P(16.7, 0, -.7)) @ Matrix.Scale(.42, 4) @ Matrix.Translation(-P(PX, FLOOR, PZ)))   # 台子砌到墙边，落地的放不下，缩成一小盆放在台上
 
 # ---------- 桌上的摆设：一间最多一样，放在功放后面 ----------
 if OAK:      # 粗陶瓶，插几枝桉树叶
@@ -327,20 +375,58 @@ if OAK:      # 粗陶瓶，插几枝桉树叶
             t = .24 + .76 * (k + 1) / n; q = pts_[min(len(pts_) - 1, int(t * (len(pts_) - 1)))]; d_ = (pts_[-1] - pts_[-4]).normalized()
             for sd in (0, 1) if k < n - 1 else (0,):
                 az = k * 1.9 + sd * math.pi; o = Vector((math.cos(az), 0, math.sin(az))); dr = (o * .9 + d_ * (.55 if k < n - 1 else 3)).normalized(); L = r_.uniform(.36, .5) * (1.12 - .4 * t); g_ = r_.uniform(.85, 1.15); leaf(q + dr * .03, dr, L, L * .36, r_.uniform(.1, .35), (.80 * g_, .92 * g_, .84 * g_), m='leaf-n', nu=8, **near)
-if TAT:      # 黑陶瓶，斜着插一枝红枫
-    VX, VZ = -5.35, -2.25; lathe([(0, 0)] + curve([(.30, 0), (.62, .16), (.78, .42), (.66, .70), (.24, .86), (.15, 1.0), (.19, 1.12)], 8) + [(.18, 1.14), (.13, 1.1), (.11, .98), (0, .95)], M['white-n'], (VX, 0, VZ), n=80, angle=70, tint=(.17, .16, .155), **near); r_ = random.Random(21)
+if TAT:      # 床之间：一根原木柱子、抬高一截的地板、一幅字画，黑陶瓶里斜插一枝红枫
+    TX0, TX1, TY, TZ = 11.4, WR - .14, FLOOR + 1.3, WF + 3.3; oak(TX0, TX1, FLOOR, TY, WF, TZ, 'x', .04, 2, 'oak', 'far'); rod((TX0 - .1, FLOOR, TZ - .35), (TX0 - .1, 13.7, TZ - .35), .42, .38, M['oak'], 28, tex=WOOD, grain='y', tint=(.78, .70, .62)); oak(TX0, TX1, 12.2, 13.0, TZ - .5, TZ - .15, 'x', .04, 2, 'oak', 'far'); quad((TX0, 13.0, TZ - .32), (TX1, 13.0, TZ - .32), (TX1, CEIL, TZ - .32), (TX0, CEIL, TZ - .32), M['wall'])
+    sx_, sw_ = 14.9, 1.55; zz = WF + .1; world_uv(quad((sx_ - sw_, .4, zz), (sx_ + sw_, .4, zz), (sx_ + sw_, 11.6, zz), (sx_ - sw_, 11.6, zz), M['cloth']).data, 'cloth', 'y'); quad((sx_ - sw_ + .22, 2.7, zz + .02), (sx_ + sw_ - .22, 2.7, zz + .02), (sx_ + sw_ - .22, 9.0, zz + .02), (sx_ - sw_ + .22, 9.0, zz + .02), M['art'], uv=lambda u, v: (.60 + u * .20, .10 + v * .675))
+    for y in (.34, 11.66): rod((sx_ - sw_ - .22, y, zz + .06), (sx_ + sw_ + .22, y, zz + .06), .11, .11, M['oak'], 16, tex=WOOD, grain='x', tint=(.4, .3, .25))
+    tube([(sx_ - .9, 11.7, zz + .06), (sx_, 12.1, zz + .03), (sx_ + .9, 11.7, zz + .06)], .02, M['linen'], 6, 4)
+    VX, VZ = 17.0, WF + 1.5; lathe([(0, 0)] + curve([(.30, 0), (.62, .16), (.78, .42), (.66, .70), (.24, .86), (.15, 1.0), (.19, 1.12)], 8) + [(.18, 1.14), (.13, 1.1), (.11, .98), (0, .95)], M['white'], (VX, TY, VZ), n=80, angle=70, tint=(.17, .16, .155), group='far'); r_ = random.Random(21)
     for way, n in (((( 0, .95, 0), (-.25, 1.8, .15), (-.75, 2.6, .25), (-.95, 3.6, .2), (-.55, 4.5, .1)), 13), (((-.62, 2.35, .22), (-.1, 2.9, .4), (.75, 3.1, .5), (1.35, 3.45, .45)), 8), (((-.92, 3.3, .22), (-1.5, 3.7, .35), (-1.95, 4.2, .3)), 6)):
-        pts_ = [Vector((VX, 0, VZ)) + Vector(q) for q in way]; tube(pts_, lambda t: .034 - .022 * t, M['clay-n'], 8, 8, tint=(.36, .27, .22), **near); c_ = spline(pts_, 8)
+        pts_ = [Vector((VX, TY, VZ)) + Vector(q) for q in way]; tube(pts_, lambda t: .034 - .022 * t, M['clay'], 8, 8, tint=(.36, .27, .22), group='far'); c_ = spline(pts_, 8)
         for k in range(n):
-            t = .22 + .78 * k / (n - 1); q = c_[min(len(c_) - 1, int(t * (len(c_) - 1)))]; az = k * 2.4 + len(way); o = Vector((math.cos(az), .25 + .3 * math.sin(k * 1.7), math.sin(az) * .8)).normalized(); e = q + o * .22; tube([q, e], .009, M['clay-n'], 5, 2, tint=(.6, .25, .2), **near); g_ = r_.uniform(.8, 1.2); size = r_.uniform(.30, .44); right = o.cross(Vector((0, 1, 0))).normalized()
-            for f_ in (-2, -1, 0, 1, 2): d_ = (o * math.cos(f_ * .62) + right * math.sin(f_ * .62)).normalized(); leaf(e, d_, size * (1 - .13 * abs(f_)), size * .115, .25, (1.0 * g_, .92 * g_, .8 * g_), m='leaf-n', nu=5, **near)
-if BRI:      # 水泥盆里一丛虎尾兰
-    VX, VZ = -5.35, -2.25; lathe([(0, 0), (.50, 0), (.53, .03), (.60, .86), (.58, .89), (.52, .89), (.50, .80), (0, .80)], M['white-n'], (VX, 0, VZ), n=64, angle=40, tint=(.62, .61, .59), **near); lathe([(0, .81), (.505, .81)][::-1], M['clay-n'], (VX, 0, VZ), n=32, tint=(.16, .13, .11), **near); r_ = random.Random(33)
-    for k in range(13):
-        az = k * 2.4; d0 = .06 + .30 * (k / 13) ** .6; L = r_.uniform(1.5, 2.5) * (1.12 - .5 * k / 13); lean = .10 + .26 * k / 13; W_ = r_.uniform(.10, .135); b = Vector((VX + math.cos(az) * d0, .78, VZ + math.sin(az) * d0)); out = Vector((math.cos(az), 0, math.sin(az))); tw = r_.uniform(-.7, .7); g_ = r_.uniform(.8, 1.15)
-        def blade(u, v, b=b, out=out, L=L, lean=lean, W_=W_, tw=tw, az=az):
-            w_ = W_ * (.62 + .9 * u - .55 * u * u) * (1 - u ** 7) ** .5 * (1 if u < 1 else 0); a_ = az + 1.57 + tw * u; s_ = Vector((math.cos(a_), 0, math.sin(a_))); n_ = Vector((-math.sin(a_), 0, math.cos(a_))); q_ = v * 2 - 1; return b + Vector((0, L * u, 0)) + out * (L * lean * u * u) + s_ * (q_ * w_) + n_ * (.38 * w_ * q_ * q_)
-        sheet(blade, 12, 4, M['leaf-n'], tint=(.86 * g_, .98 * g_, .80 * g_), uv=lambda u, v: (.10 + .5 * u, .1 + v * .8), angle=180, **near)
+            t = .22 + .78 * k / (n - 1); q = c_[min(len(c_) - 1, int(t * (len(c_) - 1)))]; az = k * 2.4 + len(way); o = Vector((math.cos(az), .25 + .3 * math.sin(k * 1.7), math.sin(az) * .8)).normalized(); e = q + o * .22; tube([q, e], .009, M['clay'], 5, 2, tint=(.6, .25, .2), group='far'); g_ = r_.uniform(.8, 1.2); size = r_.uniform(.30, .44); right = o.cross(Vector((0, 1, 0))).normalized()
+            for f_ in (-2, -1, 0, 1, 2): d_ = (o * math.cos(f_ * .62) + right * math.sin(f_ * .62)).normalized(); leaf(e, d_, size * (1 - .13 * abs(f_)), size * .115, .25, (1.0 * g_, .92 * g_, .8 * g_), m='leaf', nu=5, group='far')
+    # 台上：黑漆小托盘，一把酒壶、两只杯
+    ax, az = 5.35, 1.55; plate(ax - 1.0, ax + 1.0, az - .62, az + .62, 0, .09, M['dark-n'], .16, .02, 3, [bcut(ax - .93, ax + .93, az - .55, az + .55, .035, 1, .12)], .008, tint=(1.5, .7, .5), group='near'); ty = .037
+    lathe([(0, 0)] + curve([(.30, 0), (.42, .14), (.45, .45), (.34, .80), (.15, 1.02), (.13, 1.2), (.21, 1.36)], 8) + [(.18, 1.36), (.11, 1.2), (.1, 1.0), (0, .98)], M['white-n'], (ax - .42, ty, az - .12), n=56, angle=70, tint=(.80, .84, .80), **near)
+    for x, z in ((ax + .30, az + .16), (ax + .62, az - .22)): lathe([(0, 0), (.13, 0), (.14, .05), (.2, .12), (.23, .34), (.215, .35), (.18, .14), (0, .08)], M['white-n'], (x, ty, z), n=40, angle=60, tint=(.80, .84, .80), **near)
+    # 左边墙上开一扇圆窗，看得见院子里的竹子
+    RX, RY, RR = -13.5, 6.0, 2.95; lathe([(RR + .02, .03), (0, .03)][::-1], M['view'], (RX, RY, WF), (0, 0, 1), 72); lathe([(RR, 0), (RR, .34), (RR + .06, .40), (RR + .30, .40), (RR + .36, .34), (RR + .36, 0)][::-1], M['oak'], (RX, RY, WF), (0, 0, 1), 96, WOOD, 'x', angle=40, tint=(.62, .52, .44))
+    for d in (-1.55, 0, 1.55): h = math.sqrt(RR * RR - d * d); oak(RX + d - .045, RX + d + .045, RY - h, RY + h, WF + .1, WF + .2, 'y', .01, 1, 'oak', 'far', tint=(.62, .52, .44)); oak(RX - h, RX + h, RY + d - .035, RY + d + .035, WF + .12, WF + .18, 'x', .01, 1, 'oak', 'far', tint=(.62, .52, .44))
+    # 台前两只坐垫
+    for x, z, a, sd in ((-2.9, 9.6, 4, 7), (4.0, 9.9, -6, 8)): cushion(5.4, 1.0, 5.4, M['cloth'], Matrix.Translation(P(x, FLOOR + .48, z)) @ rot('y', a), seed=sd, puff=.8)
+if BRI:      # 酒窖：两边墙上砌着拱形酒龛；台上一截蜡烛、一瓶一杯
+    r_ = random.Random(33)
+    for cx in (-13.1, 14.2):
+        hw, sp, y0, zf = 2.75, 8.4, FLOOR, WF + 1.55; g_ = 'far'; world_uv(quad((cx - hw, y0, WF + .03), (cx + hw, y0, WF + .03), (cx + hw, sp + hw, WF + .03), (cx - hw, sp + hw, WF + .03), M['dark']).data, 'plaster', 'x')
+        for s_ in (-1, 1): a, b = sorted((cx + s_ * hw, cx + s_ * (hw + .95))); world_uv(box(a, b, y0, sp, WF, zf + .1, M['wall'], .03, 1, 'brick', 'x').data, 'brick', 'x', (.13, .37))
+        n = 23
+        for i in range(n):   # 一圈楔形砖
+            a = math.pi * (i + .5) / n; t_ = math.pi * (hw + .05) / n - .05; v = r_.uniform(.74, 1.1); box(cx + hw, cx + hw + .95, sp - t_ / 2, sp + t_ / 2, WF, zf + .1, M['clay'], .03, 1, tint=(.36 * v, .135 * v, .085 * v), turn=rot('z', math.degrees(a)), about=(cx, sp, WF + .5))
+        cols = 6; pw = hw * 2 / cols; rows_ = int((sp + hw + 1.6) / pw) + 1; yb = -1.6; inside = lambda x, y, m=.42: abs(x - cx) < hw - m * .9 and (y < sp or (x - cx) ** 2 + (y - sp) ** 2 < (hw - m) ** 2)
+        for j in range(rows_ + 1):
+            y = yb + j * pw; h = hw if y < sp else math.sqrt(max(0, hw * hw - (y - sp) ** 2)); h > .2 and box(cx - h, cx + h, y - .04, y + .04, WF + .1, zf - .12, M['oak'], .01, 1, WOOD, 'x', tint=(.55, .5, .46))
+        for i in range(1, cols): x = cx - hw + i * pw; h = sp + math.sqrt(max(0, hw * hw - (x - cx) ** 2)); box(x - .04, x + .04, yb, h, WF + .1, zf - .12, M['oak'], .01, 1, WOOD, 'y', tint=(.55, .5, .46))
+        for i in range(cols):
+            for j in range(rows_):
+                x, y = cx - hw + (i + .5) * pw, yb + j * pw + .04 + .378
+                if inside(x, y) and r_.random() < .88: lying(x, y, zf - .16 + r_.uniform(-.05, .05), GLASSES[r_.randrange(4)], FOILS[r_.randrange(6)])
+    bottle(7.75, 0, -1.7, 'bur', GLASSES[1], (.93, .89, .78), FOILS[0], '-n', 32, -12); cup(5.45, 1.45, (.20, .012, .028)); turned([(0, 0), (.115, 0), (.12, .4), (0, .4)], M['clay-n'], (6.55, .12, .75), (1, 0, .35), 20, .02, group='near', tint=(.86, .70, .50))
+    KX, KZ = -7.72, -1.9; turned([(0, 0), (.42, 0), (.46, .05), (.44, .09), (.24, .1), (.22, .22), (0, .22)], M['iron-n'], (KX, 0, KZ), n=48, b=.01, group='near'); lathe([(0, .2), (.19, .2), (.2, .5), (.195, 1.62), (.17, 1.70), (.10, 1.66), (0, 1.63)], M['white-n'], (KX, 0, KZ), n=40, angle=60, tint=(.98, .92, .78), **near); rod((KX, 1.6, KZ), (KX, 1.82, KZ), .012, .012, M['dark-n'], 8, .002, **near); lathe([(0, 1.76), (.045, 1.82), (.06, 1.92), (.035, 2.08), (0, 2.22)], M['flame'], (KX, 0, KZ), n=20, angle=80)
+if NIG:      # 吧台后面两边的酒架：灯带藏在每层后沿，从瓶子后面照上来；台前两只高脚凳
+    r_ = random.Random(17); SPIRIT = (('rum', (.60, .27, .07), (.90, .84, .70)), ('gin', (.72, .80, .82), (.94, .94, .92)), ('rum', (.42, .15, .04), (.10, .10, .10)), ('bdx', (.07, .10, .05), (.92, .88, .78)), ('gin', (.12, .30, .22), (.90, .88, .80)), ('dec', (.66, .34, .10), None), ('gin', (.80, .62, .26), (.20, .12, .10)), ('bur', (.09, .12, .05), (.95, .92, .84)), ('rum', (.70, .38, .12), (.82, .72, .50)), ('gin', (.16, .26, .46), (.92, .92, .92)))
+    BARS = ((-16.5, -10.4), (11.1, 18.5))
+    for x0, x1 in BARS:
+        for j, y in enumerate((.5, 4.55, 8.6)):
+            oak(x0, x1, y - .15, y, WF + .14, WF + 1.4, 'x', .025, 2, 'oak', 'far', tint=(1.5, 1.35, 1.2)); box(x0 + .12, x1 - .12, y, y + .05, WF + .18, WF + .24, M['led'], 0, 1); x, k = x0 + .55, r_.randrange(10)
+            while x < x1 - .45: q, t, l = SPIRIT[k % 10]; bottle(x, y, WF + .85 + r_.uniform(-.06, .06), q, t, l, r_.choice(FOILS), turn=r_.uniform(-14, 14)); x += .98 + r_.uniform(0, .10) + (.12 if q == 'dec' else 0); k += r_.choice((1, 1, 3, 4))
+        oak(x0, x1, 12.45, 12.6, WF + .14, WF + 1.4, 'x', .025, 2, 'oak', 'far', tint=(1.5, 1.35, 1.2))
+        for x in (x0 + .1, x1 - .1): rod((x, .2, WF + 1.3), (x, 12.5, WF + 1.3), .045, .045, M['brass'], 12, .004)
+    for x, z in ((-9.9, 6.6), (11.0, 6.9)):
+        turned([(0, 0), (1.75, 0), (1.8, .05), (1.75, .14), (.3, .24), (0, .24)], M['dark'], (x, FLOOR, z), n=64, b=.03, group='far'); rod((x, FLOOR + .2, z), (x, FLOOR + 7.0, z), .19, .19, M['brass'], 24); tube([(x + 1.5 * math.cos(a), FLOOR + 2.6, z + 1.5 * math.sin(a)) for a in [i / 24 * math.tau for i in range(25)]], .085, M['brass'], 10, 2)
+        for i in range(3): a = i * math.tau / 3 + .5; rod((x, FLOOR + 2.6, z), (x + 1.45 * math.cos(a), FLOOR + 2.6, z + 1.45 * math.sin(a)), .06, .06, M['brass'], 10, .004)
+        lathe([(0, 0), (1.55, 0), (1.62, .06), (1.62, .16), (0, .16)], M['brass'], (x, FLOOR + 6.95, z), n=64); lathe([(0, 0), (1.66, 0)] + [(1.66 + .16 * math.sin(t), .36 - .36 * math.cos(t)) for t in [i / 10 * math.pi for i in range(1, 10)]] + [(1.6, .72), (1.1, .80), (0, .82)], M['cloth'], (x, FLOOR + 7.1, z), n=72, tex='wool', grain='x', angle=60)
+    bottle(7.6, 0, -1.75, 'bdx', GLASSES[0], (.93, .89, .80), FOILS[0], '-n', 32, -10); cup(5.5, 1.45, (.20, .012, .028))
 if PAS:      # 甜甜圈花瓶，插三枝郁金香
     VX, VZ, VR, vr = -5.35, -2.25, .52, .25; vt = (.98, .78, .42); lathe([(VR + vr * math.cos(a), vr * math.sin(a)) for a in [i / 28 * math.tau for i in range(29)]], M['white-n'], (VX, VR + vr + .07, VZ), (0, 0, 1), 72, angle=80, tint=vt, **near); turned([(0, 0), (.36, 0), (.33, .10), (0, .12)], M['white-n'], (VX, 0, VZ), n=56, b=.02, group='near', tint=vt); ty = (VR + vr) * 2 + .02; lathe([(.15, 0), (.12, .12), (.13, .26), (.17, .34), (.155, .35), (.115, .27), (.1, .1)], M['white-n'], (VX, ty - .02, VZ), n=48, angle=60, tint=vt, **near); r_ = random.Random(44)
     for bx, by, bz, c in ((-.62, 1.75, .12, (1.25, .62, .50)), (.12, 2.25, -.05, (1.35, .98, .62)), (.72, 1.55, .2, (1.25, .62, .50))):
@@ -349,6 +435,22 @@ if PAS:      # 甜甜圈花瓶，插三枝郁金香
             az = k * math.tau / 6; sd = Vector((math.cos(az), 0, math.sin(az))); sd = (sd - up_ * sd.dot(up_)).normalized(); tn = up_.cross(sd); rr = .17 if k % 2 else .15
             sheet(lambda u, v, b=b, sd=sd, tn=tn, rr=rr: b + up_ * (.50 * u - .03) + sd * (rr * math.sin(math.pi * min(1, u * .82 + .06)) ** .7) + tn * ((v - .5) * 1.25 * rr * math.sin(math.pi * min(1, u * .93 + .05)) ** .6), 9, 4, M['clay-n'], tint=c, angle=180, flip=True, **near)
         leaf(a.lerp(b, .18) + Vector((0, .0, .02)), Vector((bx * .6 + .15, 1, .25)), r_.uniform(1.0, 1.3), .13, .5, (1, 1.05, .85), m='leaf-n', nu=12, **near)
+if WHI:      # 展台上一件石头雕塑：一个扭着的环
+    ex, ez = 15.3, .5; plate(ex - 1.35, ex + 1.35, ez - 1.35, ez + 1.35, FLOOR, -1.1, M['white'], .02, .02, 2, group='far')
+    ring_ = [(ex + (1.32 + .22 * math.cos(2 * a)) * math.cos(a), .92 + (1.32 + .22 * math.cos(2 * a)) * math.sin(a), ez + .42 * math.sin(2 * a + .6)) for a in [i / 120 * math.tau for i in range(120)]]; hoop(ring_, .44, M['clay'], 32)
+ARCHES = (-13.1, 14.3)
+if PAS:      # 两边墙上各一扇拱窗，外面是海；台上一杯橙酒、一碗柠檬
+    for cx in ARCHES:
+        hw, y0, sp = 2.6, 1.35, 8.3; pr = [(cx + hw, y0), (cx + hw, sp)] + [(cx + hw * math.cos(a), sp + hw * math.sin(a)) for a in [math.pi * i / 32 for i in range(1, 32)]] + [(cx - hw, sp), (cx - hw, y0)]
+        for a_, b_ in zip(pr, pr[1:]): q = quad((cx, sp if a_[1] > y0 or b_[1] > y0 else y0, WF + .03), (*a_, WF + .03), (*b_, WF + .03), (cx, sp, WF + .03), M['view'])
+        quad((cx, sp, WF + .03), (cx - hw, y0, WF + .03), (cx + hw, y0, WF + .03), (cx, sp, WF + .03), M['view']); C = (0, .30); w_ = .34
+        def trim(u, v, pr=pr, cx=cx, sp=sp, w_=w_):
+            i = round(u * (len(pr) - 1)); x, y = pr[i]; d = Vector((x - cx, max(0, y - sp))); d = d.normalized() if y > sp else Vector((math.copysign(1, x - cx), 0)); r, z = ((0, 0), (0, .24), (.03, .28), (w_ - .03, .28), (w_, .24), (w_, 0))[round(v * 5)]; return (x + d.x * r, y + d.y * r, WF + z)
+        sheet(trim, len(pr) - 1, 5, M['trim'], flip=False, angle=40); box(cx - hw - .55, cx + hw + .55, y0 - .24, y0, WF, WF + .62, M['trim'], .05)
+        box(cx - .06, cx + .06, y0, sp + hw - .02, WF + .06, WF + .2, M['trim'], .02, 1)
+        for y in (4.7, sp): box(cx - hw, cx + hw, y - .06, y + .06, WF + .06, WF + .2, M['trim'], .02, 1)
+    cup(5.35, 1.45, (.98, .36, .05)); lathe([(0, 0), (.42, 0), (.45, .05)] + curve([(.62, .12), (.86, .34), (.98, .66)], 6) + [(.94, .67), (.8, .36), (.5, .17), (0, .14)], M['clay-n'], (9.9, 0, -.9), n=64, angle=60, tint=(.62, .78, .76), **near)
+    for x, y, z, a in ((9.55, .46, -.9, 20), (10.15, .47, -.62, 80), (10.1, .46, -1.2, 140), (9.85, .86, -.86, 50)): lathe([(0, -.42), (.05, -.38), (.12, -.33), (.24, -.2), (.29, 0), (.24, .2), (.12, .31), (.04, .35), (0, .36)], M['clay-n'], (x, y, z), (math.cos(math.radians(a)), .1, math.sin(math.radians(a))), 28, angle=80, tint=(1.0, .82, .18), **near)
 if WAL:      # 球形台灯，夜里亮着
     BX, BZ, BY, BR = -4.75, -2.15, 1.8, .7; turned([(0, 0), (.46, 0), (.47, .03), (.47, .11), (.44, .14), (.06, .17), (.055, BY - BR - .1), (.2, BY - BR - .06), (.26, BY - BR + .06), (.24, BY - BR + .08), (0, BY - BR + .05)], M['brass-n'], (BX, 0, BZ), n=72, b=.012, group='near')
     lathe([(BR * math.cos(a), BR * math.sin(a)) for a in [-math.pi / 2 + .34 + (math.pi - .34) * i / 60 for i in range(61)]], M['globe'], (BX, BY, BZ), n=80, angle=80)
@@ -388,7 +490,13 @@ day = [light('AREA', (WL - .25, (Y0 + Y1) / 2, (Z0 + Z1) / 2), 6000, Z1 - Z0, Y1
 lamp = [light('POINT', (GX, GY - (.1 if NIG or BRI else 0), GZ), 3600 if NIG or BRI else 3000, .5 if NIG or BRI else GR * .95)]
 lamp2 = [light('POINT', LAMP2, 1000, .5), light('POINT', (LX, 7.0, LZ), 260, 1.7)]
 if WAL: lamp2.append(light('POINT', (BX, BY, BZ), 150, BR * .95))
-if NIG: lamp2.append(light('AREA', ((CX0 + CX1) / 2, -.12, WF + .19), 1100, CX1 - CX0 - .4, .14, (0, 1, -.04), (1, .93, .84)))
+if NIG:
+    lamp2.append(light('AREA', (.35, -.12, WF + .19), 1100, 17, .14, (0, 1, -.04), (1, .93, .84)))
+    for x0, x1 in BARS: lamp2 += [light('AREA', ((x0 + x1) / 2, y + .07, WF + .24), 170, x1 - x0 - .4, .1, (0, 1, -.12), (1, .92, .78)) for y in (.5, 4.55, 8.6)]
+if WHI: lamp2.append(light('AREA', ((CX0 + CX1) / 2, -TH - .07, WF + .5), 700, CX1 - CX0 - .8, .1, (0, -1, -.35), (1, .95, .88)))
+if BRI: lamp2 += [light('POINT', (KX, 2.0, KZ), 90, .12, col=(1, .72, .4))] + [light('AREA', (cx, 11.0, WF + 2.6), 420, 3.4, .3, (0, -1, -.42), (1, .84, .62)) for cx in (-13.1, 14.2)]
+if TAT: day.append(light('AREA', (RX, RY, WF + .06), 480, RR * 1.7, RR * 1.7, (0, -.12, 1)))
+if PAS: day += [light('AREA', (cx, 6, WF + .05), 1000, 4.8, 9, (0, -.16, 1)) for cx in ARCHES]
 def save_light(k, a): np.save(f'{OUT}/{k}.npy', a.astype(np.float16))  # 压成 webp 在 light.py，换参数不用重烤
 SETS = {'day': day, 'lamp': lamp, 'floor': lamp2}
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = SPP; sc.cycles.max_bounces = 6; sc.cycles.diffuse_bounces = 6; sc.cycles.use_adaptive_sampling = False; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False; sc.view_settings.view_transform = 'Standard'
@@ -401,16 +509,17 @@ def hide(names, on=True):
         if o.data.materials[0].name in names: o.hide_render = on
 
 if os.environ.get('PREVIEW'):
-    sc.render.resolution_x, sc.render.resolution_y = 960, 600; sc.cycles.samples = SPP; hide(['proxy', 'curtain', 'paper', 'outside', 'shade', 'globe'])
+    sc.render.resolution_x, sc.render.resolution_y = (int(v) for v in os.environ.get('SIZE', '960x600').split('x')); sc.cycles.samples = SPP; hide(['proxy', 'curtain', 'paper', 'outside', 'shade', 'globe', 'led', 'view', 'flame'])
     for l in day + lamp + lamp2: l.hide_render = False
     lamp[0].data.energy *= .3
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); cam.data.angle = math.radians(62); sc.collection.objects.link(cam); sc.camera = cam
     for i, (p, t) in enumerate((((1.5, 5.5, 14), (1.5, 0, 0)), ((-6, 7, 2), (10, 0, 22)), ((16, 9, 28), (-12, 0, 2)), ((1.8, -1, 13), (2, -2.5, 0)))):
+        if str(i) not in os.environ.get('SHOTS', '0123'): continue
         cam.location = P(*p); cam.rotation_euler = (P(*t) - P(*p)).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = f"{os.environ['PREVIEW']}-{i}.png"; bpy.ops.render.render(write_still=True)
     sys.exit()
 
 # 灯笼、灯罩、窗帘自己会发亮，不参加烘焙，单独留一组
-glow = [o for o in bag if o.data.materials[0].name in ('curtain', 'paper', 'outside', 'shade', 'globe')]
+glow = [o for o in bag if o.data.materials[0].name in ('curtain', 'paper', 'outside', 'shade', 'globe', 'led', 'view', 'flame')]
 lps, near_, far_ = [o for o in bag if o['group'] == 'lp'], [o for o in bag if o['group'] == 'near'], [o for o in bag if o['group'] == 'far' and o not in glow]; lps = join(lps, 'lps'); groups = {'near': join(near_, 'near'), 'far': join(far_, 'far')}; glow = join(glow, 'glow')
 bpy.ops.object.select_all(action='DESELECT')
 for g in groups.values(): light_uv(g)
