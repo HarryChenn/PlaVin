@@ -35,7 +35,7 @@ export class CdStage extends Stage {
   private faces?: { p: Pressing; l: (HTMLCanvasElement | undefined)[] }; private tray?: { p: Pressing; i: HTMLImageElement };
   /** 找到了扫描图：盘面、碟托底下的纸换成真的。封底由 reface 换 */
   async wear(s: Scans) {
-    const p = this.pressing!, id = this.loadId, on = () => id === this.loadId && !this.dead; this.inside = { p, urls: s.pages }; const clear = p.cd?.tray === 'clear' && s.tray; if (clear) void pic(s.tray!).then(i => { if (!i || !on()) return; this.tray = { p, i }; this.rewrap?.(); this.stir(); });
+    const p = this.pressing!, id = this.loadId, on = () => id === this.loadId && !this.dead; this.inside = { p, urls: s.pages, faces: s.discs.filter(Boolean).length }; const clear = p.cd?.tray === 'clear' && s.tray; if (clear) void pic(s.tray!).then(i => { if (!i || !on()) return; this.tray = { p, i }; this.rewrap?.(); this.stir(); });
     const l = (await Promise.all(s.discs.map(u => u ? pic(u) : undefined))).map(i => i && cropDisc(i, 1024)); if (!on() || !l.some(Boolean)) return; this.faces = { p, l }; this.makeRecord();
   }
   protected groove(n: number) { return cdGroove(this.pressing!.sides[n] ?? { name: '', tracks: [] }); }
@@ -50,7 +50,7 @@ export class CdStage extends Stage {
   protected sharp() { if (this.book && this.read > 0.4) return this.tip.copy(this.book.root.position); const s = this.view === 'needle' && this.machine.screen; return s ? this.tip.set(...s.at) : super.sharp(); }
   // ---------- 歌词本 ----------
   /** 拿到面前几成（0 在盒子里，1 在面前）；拿着的那本；这一版内页的扫描图 */
-  private read = 0; private readGoal = 0; private book?: Booklet; private inside?: { p: Pressing; urls: string[] }; /** 竖屏一次看一页：-1 看左页，1 看右页 */ private leaning = 1; private halfway = 1;
+  private read = 0; private readGoal = 0; private book?: Booklet; private inside?: { p: Pressing; urls: string[]; /** 有几张盘面照片（线上实看时用） */ faces: number }; /** 竖屏一次看一页：-1 看左页，1 看右页 */ private leaning = 1; private halfway = 1;
   /** 盒子打开了、还没拿碟的时候，左边那本能拿出来看 */
   protected get bookish() { return !!this.sleeve?.userData.book && this.T > 0.96 && this.T < 1.02; }
   private painters(mine: { img: HTMLImageElement; wide: boolean }[] = []): Paint[] {
@@ -209,7 +209,7 @@ export class CdStage extends Stage {
 
   // ---------- 位姿和镜头 ----------
   private get slim() { return 1 - sm(this.cam.aspect, 0.62, 0.95); }
-  private input(): CdInput { const s = this.sleeve!.userData, p = this.pressing!; return { T: this.T, flip: this.flip, yaw: this.yaw, pitch: this.pitchA, shell: s.shell, w: s.w / 2, h: s.h / 2, seat: s.seat, r: cdR(p), bed: this.player.bed(this.T >= 3 ? this.deck.door : 1, this.deck.angle), lean: this.machine.lean, rest: this.machine.rest, shift: [this.shift.x, this.shift.y], slim: this.slim, raise: s.raise }; }
+  private input(): CdInput { const s = this.sleeve!.userData, p = this.pressing!; return { T: this.T, flip: this.flip, yaw: this.yaw, pitch: this.pitchA, shell: s.shell, w: s.w / 2, h: s.h / 2, seat: s.seat, r: cdR(p), bed: this.player.bed(this.T >= 3 ? this.deck.door : 1, this.deck.angle), lean: this.machine.lean, rest: this.machine.rest, shift: [this.shift.x, this.shift.y], raise: s.raise }; }
   protected lodgeAll(laid: number, dt: number) {
     if (!this.sleeve || !this.record || !this.pressing) return; const i = this.input(), q = setDown(i, cdPose(i), laid), all = [this.sleeve, ...this.bags, this.record];
     for (const [o, k] of [[this.sleeve, q.box], [this.record, q.disc]] as const) { o.position.copy(k.p); o.quaternion.copy(k.q); } for (const b of this.bags) { b.position.copy(q.box.p); b.quaternion.copy(q.box.q); } (this.sleeve.userData.lid as THREE.Object3D).rotation.y = -q.lid; const u = this.sleeve.userData; if (u.tray) (u.tray as THREE.Material).polygonOffset = q.lid < 0.1; if (u.wallet) (u.wallet as THREE.Object3D).position.z = u.low + q.wallet; const obi = this.sleeve.userData.obi as THREE.Object3D | undefined; if (obi) obi.visible = q.lid < 0.02;
