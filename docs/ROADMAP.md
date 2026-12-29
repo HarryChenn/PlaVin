@@ -498,3 +498,4 @@
 - 2026-12-29（功放音箱和七个地方）：尺寸、旋钮和表头的资料：Marantz 2270、McIntosh MA6900、Luxman SQ-N150、Quad 33/303、BeoLab 8000、Rega Brio、DALI Oberon 1、KEF LS50 Meta、JBL L100 Classic 有厂家或评测的公开规格；AR-3a、Beomaster 1900、NS-10M、LS3/5A、MaiA S3 只有外形尺寸，面板凭通行的描述做。Beomaster 1900 的音量条在哪一头没查到，放在靠唱机这头；Quad 33 的大旋钮在左边，所以平常的机位往左让（`stage.ts` 的 stand 里按投影算，小窗口放不下就不让，去“音响”视角里调）
   - 做一套功放音箱：`128 1` 十秒看形体，正式 `1024 48` 约四十秒。房间 `1024 8` 两分钟看中档，512 的小图会串色，别拿它判断脏块。烤的时候机器忙，冒烟里跟三十秒试听有关的检查先把歌从头放
   - 网站大小：dist 962 MB（十进制），Pages 上限 1 GB
+- 2026-12-29（主页截图）：网站一上线就让主页换上新截图（`feat/profile-preview`）：`pages.yml` 里发布后面的 `profile` 那一步，令牌叫 `PROFILE_TOKEN`，没有就跳过
