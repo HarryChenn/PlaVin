@@ -71,7 +71,7 @@ export async function loadRoom(stain: Stain, spec: RoomSpec): Promise<Room> {
     const thru = near ? 0 : k.thru ?? 0, more = m.onBeforeCompile; if (k.clear || thru) m.onBeforeCompile = (s, r) => {
       more.call(m, s, r); // 玻璃：反光有多亮就有多不透明；酒瓶：灯带在背后，瓶身中间透得最多
       if (k.clear) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `vec3 shine = totalSpecular; float edge = ${k.clear.toFixed(3)} + .5 * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.5), veiled = clamp(max(shine.r, max(shine.g, shine.b)) + edge, 0., 1.); outgoingLight = (shine + totalDiffuse * edge * .55) / veiled; diffuseColor.a = veiled;\n#include <opaque_fragment>`);
-      if (thru) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 glowB;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * glowB * ${thru.toFixed(2)} * pow(abs(dot(normal, normalize(vViewPosition))), 1.6);`);
+      if (thru) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 glowB;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nfloat thick = pow(abs(dot(normal, normalize(vViewPosition))), 1.9); totalEmissiveRadiance += diffuseColor.rgb * mix(diffuseColor.rgb, vec3(1.), .25) * glowB * ${thru.toFixed(2)} * thick;`).replace('#include <opaque_fragment>', 'outgoingLight -= totalDiffuse * (.92 - .5 * thick);\n#include <opaque_fragment>');
     };
     m.customProgramCacheKey = () => `room${near}${k.grain ?? ''}${k.small ?? ''}${k.clear ?? ''}/${thru}`; return m;
   };

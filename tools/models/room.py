@@ -435,9 +435,9 @@ if PAS:      # 甜甜圈花瓶，插三枝郁金香
             az = k * math.tau / 6; sd = Vector((math.cos(az), 0, math.sin(az))); sd = (sd - up_ * sd.dot(up_)).normalized(); tn = up_.cross(sd); rr = .17 if k % 2 else .15
             sheet(lambda u, v, b=b, sd=sd, tn=tn, rr=rr: b + up_ * (.50 * u - .03) + sd * (rr * math.sin(math.pi * min(1, u * .82 + .06)) ** .7) + tn * ((v - .5) * 1.25 * rr * math.sin(math.pi * min(1, u * .93 + .05)) ** .6), 9, 4, M['clay-n'], tint=c, angle=180, flip=True, **near)
         leaf(a.lerp(b, .18) + Vector((0, .0, .02)), Vector((bx * .6 + .15, 1, .25)), r_.uniform(1.0, 1.3), .13, .5, (1, 1.05, .85), m='leaf-n', nu=12, **near)
-if WHI:      # 展台上一件石头雕塑：一个扭着的环
+if WHI:      # 展台上一件石头雕塑：一个扭着的环，接头藏在底下，两头多绕一点叠进去
     ex, ez = 15.3, .5; plate(ex - 1.35, ex + 1.35, ez - 1.35, ez + 1.35, FLOOR, -1.1, M['white'], .02, .02, 2, group='far')
-    ring_ = [(ex + (1.32 + .22 * math.cos(2 * a)) * math.cos(a), .92 + (1.32 + .22 * math.cos(2 * a)) * math.sin(a), ez + .42 * math.sin(2 * a + .6)) for a in [i / 40 * math.tau for i in range(41)]]; tube(ring_, .44, M['clay'], 28, 3)
+    ring_ = [(ex + (1.32 + .22 * math.cos(2 * a)) * math.cos(a), .92 + (1.32 + .22 * math.cos(2 * a)) * math.sin(a), ez + .42 * math.sin(2 * a + .6)) for a in [(i / 40 - .25) * math.tau for i in range(-1, 42)]]; tube(ring_, .44, M['clay'], 28, 3)
 ARCHES = (-13.1, 14.3)
 if PAS:      # 两边墙上各一扇拱窗，外面是海；台上一杯橙酒、一碗柠檬
     for cx in ARCHES:

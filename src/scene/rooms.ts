@@ -34,7 +34,7 @@ export const ROOMS: RoomSpec[] = [
   },
   {
     id: 'night', name: '酒吧', deck: 'direct', night: true, gain: 4, ledge: { map: 'oak', color: '#6b584c', rough: 0.5 }, curtain: '#4a3a31', desk: [-11.6, -10.4, -3.1, 12.4, 0, 2.9], lantern: 1.9, tall: [[-16.5, 0, -3.4, -10.4, 12.6, -1.9], [11.1, 0, -3.4, 18.5, 12.6, -1.9], WINE, CUP], shelf: [0, 1, 2, 3, 4].map(i => [bay(i), 3.1, -2.5, 2.7]),
-    looks: { wall: { color: '#3d3733', map: 'plaster' }, slat: { map: 'oak', color: '#6b584c', rough: 0.6 }, trim: { color: '#2d2a28' }, ceil: { color: '#3b3734' }, oak: { color: '#55483f', rough: 0.4, grain: 0.35 }, inside: { color: '#463b34' }, floor: { color: '#4a3626', rough: 0.42 }, cloth: { map: 'wool', color: '#74381f', rough: 0.5 }, linen: { color: '#a08a6c' }, wool: { color: '#5c3f33' }, white: { color: '#c9c2b6' }, clay: { color: '#5a4a3e' }, art: { map: 'halves' }, bottle: { thru: 0.3 } },
+    looks: { wall: { color: '#3d3733', map: 'plaster' }, slat: { map: 'oak', color: '#6b584c', rough: 0.6 }, trim: { color: '#2d2a28' }, ceil: { color: '#3b3734' }, oak: { color: '#55483f', rough: 0.4, grain: 0.35 }, inside: { color: '#463b34' }, floor: { color: '#4a3626', rough: 0.42 }, cloth: { map: 'wool', color: '#74381f', rough: 0.5 }, linen: { color: '#a08a6c' }, wool: { color: '#5c3f33' }, white: { color: '#c9c2b6' }, clay: { color: '#5a4a3e' }, art: { map: 'halves' }, bottle: { thru: 0.75 } },
   },
   {
     id: 'brick', name: '酒窖', deck: 'garrard', gain: 1.5, bright: 1.3, ledge: { color: '#232427', rough: 0.45 }, curtain: '#e9dcc2', desk: [-8.3, -10.1, -3.1, 9, 0, 2.9], lantern: 2.2, tall: [WINE, CUP, [-8.2, 0, -2.4, -7.2, 2.3, -1.4]], shelf: [[0.35, 3.7, -8.4, 2.6], [0.4, 3.7, -4.7, 2.5]],

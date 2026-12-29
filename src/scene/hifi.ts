@@ -9,7 +9,7 @@ import { GEAR, looksOf } from './gear';
 import type { RoomSpec } from './rooms';
 
 export interface Meter { l: number; r: number; kick: number }
-export interface Hifi { root: THREE.Group; /** 立着会挡视线的：两只音箱 */ tall: THREE.Object3D[]; /** 从左边音箱到右边音箱占多大一块，“音响”视角照着取景 */ span: THREE.Box3; ready: Promise<void>; /** 功放的音量旋钮（B&O 是一点会走的红灯） */ knob: THREE.Object3D; /** 音量在最小时旋钮的横向位置：平常的机位照着让一让，别把它切在画面外 */ reach: number; light(k: number): void; update(m: Meter, volume: number, dt: number): void }
+export interface Hifi { root: THREE.Group; /** 立着会挡视线的：两只音箱 */ tall: THREE.Object3D[]; /** 从左边音箱到右边音箱占多大一块，“音响”视角照着取景 */ span: THREE.Box3; ready: Promise<void>; /** 功放的音量旋钮（B&O 是一点会走的红灯） */ knob: THREE.Object3D; /** 旋钮在房间里的位置（会滑的算最小音量时）：平常的机位照着让一让，别把它切在画面外 */ dial: [number, number, number]; light(k: number): void; update(m: Meter, volume: number, dt: number): void }
 
 /** 这个场景的功放和一对音箱，都是真实型号（`gear.ts`）。形体来自 `src/models/hf-场景.glb`（`tools/models/gear.py`）。换唱机不动它 */
 export function buildHifi(room: RoomSpec): Hifi {
@@ -29,7 +29,7 @@ export function buildHifi(room: RoomSpec): Hifi {
 
   // ---------- 接线：不在桌面上爬。桌上的音箱线直着往后，落进桌后的槽；落地的顺着墙上去，藏在柱子或柜子背后，再进台子底下；功放的线从它背后的穿线孔下去。唱机的线在 turntable.ts ----------
   const wires = new THREE.Group(), kit = WIRE(), { black, red, white } = kit, drop = (a: THREE.Vector3, d: THREE.Vector3, then: [number, number, number][], r: number, c: THREE.Material, cord?: THREE.Material) => wire(wires, kit, a, d, then, r, c, cord), [ty, tz, tg] = g.term;
-  const down = new THREE.Vector3(0, -0.97, -0.25).normalize(); boxes.forEach((b, k) => { const s = k ? -1 : 1, z = SZ + tz; for (const i of tg ? [0, 1] : [0]) { const x = b.position.x + (i ? tg : -tg), y = SY + ty; if (cask) drop(new THREE.Vector3(x, y, z - 0.09), down, [[x, 0.1, z - 0.62], [x, -1.2, z - 1.05], [x + s * 0.2, -4, z - 1.7], [x + s * 1.2, -7.5, -2.9]], 0.024, i ? black : red); else if (!floor) drop(new THREE.Vector3(x, y, z - 0.09), down, [[x, 0.2, -3.1], [x, -0.3, -3.22], [x, -0.9, -3.26]], 0.024, i ? black : red); else if (ty < 1) drop(new THREE.Vector3(x + s * 0.32, SY + 0.07, z), BACK, [[x + s * 0.36, SY + 0.03, -2.85], [x + s * 0.3, SY + 0.55, -3.21], [x + s * 0.2, -3, -3.25], [x + s * 0.25, -1.3, -3.25], [x + s * 0.3, -0.8, -3.2], [x + s * 0.3, -0.5, -3.15]], 0.03, black, white); else drop(new THREE.Vector3(x, y, z - 0.09), down, [[x, SY + ty * 0.45, z - 0.3], [x + s * 0.12, SY + 0.12, -3.12], [x + s * 1.4, SY + 0.03, -3.2 + i * 0.07], [x + s * 2.7, SY + 0.4, -3.22 + i * 0.05], [x + s * 3, -2.6, -3.24 + i * 0.05]], 0.024, i ? black : red); } });
+  const down = new THREE.Vector3(0, -0.97, -0.25).normalize(); boxes.forEach((b, k) => { const s = k ? -1 : 1, z = SZ + tz; for (const i of tg ? [0, 1] : [0]) { const x = b.position.x + (i ? tg : -tg), y = SY + ty; if (cask) drop(new THREE.Vector3(x, y, z - 0.09), down, [[x, 0.1, z - 0.62], [x, -1.2, z - 1.05], [x + s * 0.2, -4, z - 1.7], [x + s * 1.2, -7.5, -2.9]], 0.024, i ? black : red); else if (!floor) drop(new THREE.Vector3(x, y, z - 0.09), down, [[x, 0.2, -3.1], [x, -0.3, -3.22], [x, -0.9, -3.26]], 0.024, i ? black : red); else if (ty < 1) drop(new THREE.Vector3(x + s * 0.32, SY + 0.07, z), BACK, [[x + s * 0.36, SY + 0.03, -2.85], [x + s * 0.3, SY + 0.55, -3.21], [x + s * 0.2, -3, -3.25], [x + s * 0.25, -1.5, -3.25], [x + s * 0.55, -0.85, -3.24], [x + s * 1.35, -0.58, -3.24], [x + s * 1.75, -0.2, -3.24]], 0.03, black, white); else drop(new THREE.Vector3(x, y, z - 0.09), down, [[x, SY + ty * 0.45, z - 0.3], [x + s * 0.12, SY + 0.12, -3.12], [x + s * 1.4, SY + 0.03, -3.2 + i * 0.07], [x + s * 2.7, SY + 0.4, -3.22 + i * 0.05], [x + s * 3, -2.6, -3.24 + i * 0.05]], 0.024, i ? black : red); } });
   {
     const { z, out, y, in: ix } = g.rear, back = g.at[1] + z, HX = g.at[0] + (out[0] + out[out.length - 1] + ix) / 3, HZ = Math.max(-2.74, back - 0.42); const ring = mesh(new THREE.TorusGeometry(0.3, 0.026, 12, 48), black, HX, 0.012, HZ), hole = mesh(new THREE.CircleGeometry(0.3, 40), std('#0a0a0a', 0, 1), HX, 0.006, HZ); ring.rotation.x = hole.rotation.x = -Math.PI / 2; hole.castShadow = false; wires.add(ring, hole);
     const plug = (x: number, y: number, r: number, c: THREE.Material, k: number) => drop(new THREE.Vector3(g.at[0] + x, y, back), BACK, [[HX + k * 0.6, 0.2, HZ + 0.02], [HX + k * 0.5, -0.1, HZ - 0.05]], r, c);
@@ -46,7 +46,7 @@ export function buildHifi(room: RoomSpec): Hifi {
     }
   });
   return {
-    root, ready, knob, reach: g.at[0] + g.knob[0], span, tall: boxes,
+    root, ready, knob, dial: [g.at[0] + g.knob[0], g.knob[1], g.at[1] + g.knob[2]], span, tall: boxes,
     light(k) { if (!slide) for (const m of turned) { m.emissive.set('#ffffff'); m.emissiveIntensity = k; } },
     update(m, volume, dt) {
       if (slide) { knob.position.x = home + volume * slide; grab.position.x = (0.5 - volume) * slide; } else knob.rotation.z = TURN / 2 - volume * TURN;
