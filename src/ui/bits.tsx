@@ -9,7 +9,7 @@ import { bagged, bagOf, bagSize, bareOf, drawBagged } from '../scene/house';
 import { drawCover, drawDiscIcon, drawFace, drawDiscPair, kraftSheet, loadArtFont } from '../scene/art';
 import { L, M, tr } from '../i18n';
 import { CD } from '../medium';
-import { drawCdIcon } from '../cd/icon';
+import { drawCaseIcon, drawCdIcon } from '../cd/icon';
 import { queueCover, spareCover, wants } from '../catalog';
 import { discogsToken, dress } from '../catalog/discogs';
 import { note, patience } from '../pics';
@@ -59,8 +59,12 @@ function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
   if (hold) return <div className="cover" role="img" aria-label={alt} />; const quad = src && !round && quadOf(src); if (quad) return <Cut src={src} quad={quad} alt={alt} bad={() => setBad(l => [...l, src])} />;
   return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!bag && !faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => { dropArt(src); setBad(l => [...l, src]); }} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
 }
-/** 版本的小图：黑胶按胶色画，CD 画读取面 */
-export const DiscIcon = (x: { p: Pressing; a: Album; size?: number; pair?: boolean }) => CD ? <CdIcon {...x} /> : <WaxIcon {...x} />;
+/** 版本的小图：黑胶按胶色画，CD 画读取面，版本格子上（pair）画盒子 */
+export const DiscIcon = (x: { p: Pressing; a: Album; size?: number; pair?: boolean }) => !CD ? <WaxIcon {...x} /> : x.pair ? <CaseIcon p={x.p} a={x.a} /> : <CdIcon {...x} />;
+function CaseIcon({ p, a }: { p: Pressing; a: Album }) {
+  const ref = useRef<HTMLCanvasElement>(null), [face, setFace] = useState<HTMLImageElement>(); useEffect(() => { const f = (x: Album) => { if (x === a) setFace(faces.get(a)); }; f(a); waiting.add(f); return () => { waiting.delete(f); }; }, [a]);
+  useEffect(() => { const c = ref.current!, w = 264, h = 180; c.width = w; c.height = h; c.getContext('2d')!.drawImage(drawCaseIcon(w, h, p.cd, face, !!p.obi && /\bobi\b/i.test(p.notes ?? '')), 0, 0); }, [p, face]); return <span className="pack"><canvas ref={ref} /></span>;
+}
 function CdIcon({ p, size = 56 }: { p: Pressing; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), { gold, small } = p.cd ?? {}; useEffect(() => { const c = ref.current!, s = size * 2; c.width = c.height = s; c.getContext('2d')!.drawImage(drawCdIcon(s, p.cd), 0, 0); }, [gold, size]); const w = small ? size * 0.72 : size; return <span className="disc-icon" style={{ width: size, height: size }}><canvas ref={ref} style={{ width: w, height: w }} /></span>;
 }
@@ -103,7 +107,7 @@ export function IconBtn({ label, on, children, ...x }: { label: string; on?: boo
 /** 封套里露出半张唱片；胶色跟着版本走 */
 export function Sleeve({ a, p, out = 0, size = 480, seek }: { a: Album; p?: Pressing; out?: number; size?: number; seek?: boolean | 'slow' }) {
   // CD 装在塑料盒里：左边一条带齿的合页，封面嵌在盒盖里；纸做的包装就是一张封面
-  if (CD) { const kind = p?.cd?.case ?? 'jewel', box = /^(jewel|slim|fat)$/.test(kind); return <div className={`sleeve cdcase${box ? ' plastic' : ''}`} style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<div className="shell"><Cover a={a} size={size} url={p?.coverUrl} seek={seek} p={p} /></div></div>; }
+  if (CD) { const kind = p?.cd?.case ?? 'jewel', box = /^(jewel|slim|fat)$/.test(kind); return <div className={`sleeve cdcase k-${kind}${box ? ' plastic' : ''}`} style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<div className="shell"><Cover a={a} size={size} url={p?.coverUrl} seek={seek} p={p} /></div></div>; }
   return <div className="sleeve" style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<Cover a={a} size={size} url={a.source === 'archive' ? p?.sides[0]?.label : p?.coverUrl} seek={seek} p={p} /></div>;
 }
 /** Discogs 的 token 是可选的：不填也能找、能放，填了版本更全、有胶色 */

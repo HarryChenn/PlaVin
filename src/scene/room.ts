@@ -5,6 +5,7 @@ import { WHITE } from './grade';
 import { laid, model, picture, tile } from './models';
 import scales from '../models/rooms.json';
 import type { RoomSpec } from './rooms';
+import { CD } from '../medium';
 
 /**
  * 听音室。模型和光照都是提前用 Blender 做好、烤好的（`tools/models/room.py`）：
@@ -29,13 +30,15 @@ const LOOKS: Record<string, Look> = {
 export interface Room { root: THREE.Group; /** 桌子后面那面墙上一点在光照图里的位置 */ wallUv(x: number, y: number): [number, number]; /** 挂上墙的东西用的材质：光读墙上那一处 */ skin(k: Look, map?: THREE.Texture): THREE.Material; /** 给反射环境用的一份：同样的形体，最省的材质，窗按真实亮度 */ mirror: THREE.Group; /** 墙上这一处的光是什么颜色（最亮的一路算 1），给贴不进 3D 的封面调色用 */ tone(x: number, y: number): [number, number, number]; light(l: Light, on: number, bulb?: number): void; dispose(): void; /** 窗和灯比白墙亮多少倍：给眼睛看时压低，给反射用时放开 */ expose(k: number): void }
 
 /** 这间房用到哪些平铺贴图 */
-export const roomTiles = (r: RoomSpec) => { const all = { ...LOOKS, ...Object.fromEntries(Object.entries(r.looks).map(([k, v]) => [k, { ...LOOKS[k], ...v }])) }, has = (k: string) => k === 'leaf' ? r.tall.length > 0 : k === 'slat' ? r.id === 'night' : true; return [...new Set(['cloth', 'outside', ...Object.keys(all).filter(has).map(k => all[k].map ?? '')])].filter(Boolean); };
+export const roomTiles = (r: RoomSpec) => { const all = { ...LOOKS, ...Object.fromEntries(Object.entries(r.looks).map(([k, v]) => [k, { ...LOOKS[k], ...v }])) }, has = (k: string) => k === 'leaf' ? r.tall.length > 0 : k === 'slat' ? r.id === 'night' : true; return [...new Set(['cloth', 'outside', ...Object.keys(all).filter(has).map(k => all[k].map ?? '')])].filter(n => n && !(CD && n === 'spines')); };
+/** CD 这边柜子里那块隔板的颜色，跟着柜子 */
+const BOARDS: Record<string, string> = { oak: '#c8b18f', walnut: '#5a3a26', white: '#e8e7e3', night: '#2c2521', brick: '#1d1e20', tatami: '#caa777', pastel: '#a9c3ab' };
 export async function loadRoom(stain: Stain, spec: RoomSpec): Promise<Room> {
   const scale = (scales as Record<string, { day: number; lamp: number; floor: number }>)[spec.id], files: Record<string, THREE.Texture> = {}; for (const n of roomTiles(spec)) files[n] = tile(n);
   const bake = async (n: string, later = false) => { const t = await picture(`room-${spec.id}-${n}`, false, later); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }, none = Object.assign(new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1), { needsUpdate: true });
   // 白天不开灯，灯光那两张开场后再取
   const night = spec.night || daylight(hourNow()).lamp > 0, lit = (later: boolean) => Promise.all([bake('lamp', later), bake('floor', later)]);
-  const [{ scene }, day, lamps] = await Promise.all([model('room-' + spec.id, false), bake('day'), night ? lit(false) : [none, none]]);
+  const [{ scene }, day, lamps] = await Promise.all([model('room-' + spec.id, false), bake('day'), night ? lit(false) : [none, none]]); if (CD) { const { restock, spines } = await import('../cd/rack'); files.spines = spines(); restock(scene, BOARDS[spec.id] ?? '#2b2622'); }
   const u = { bakeDay: { value: day }, bakeLamp: { value: lamps[0] as THREE.Texture }, bakeFloor: { value: lamps[1] as THREE.Texture }, dayC: v3(), lampC: v3(), floorC: v3(), sun: { value: 0 }, dusk: { value: 0 }, win: v3(), ambient: v3(), glowA: v3(), glowB: v3(), boost: { value: 1 }, veil: { value: new THREE.Color(spec.curtain) }, deskLo: { value: new THREE.Vector3(...spec.desk.slice(0, 3) as [number, number, number]) }, deskHi: { value: new THREE.Vector3(...spec.desk.slice(3) as [number, number, number]) } };
   const BAKED = `uniform sampler2D bakeDay, bakeLamp, bakeFloor; uniform vec3 dayC, lampC, floorC; varying vec2 vBake;
     // 压缩过的光照图在平滑的墙上有一格格的色阶：平的地方读模糊几级的，有明暗边界的地方读原图
@@ -46,7 +49,7 @@ export async function loadRoom(stain: Stain, spec: RoomSpec): Promise<Room> {
   const make = (name: string, k: Look, near: boolean, map?: THREE.Texture) => {
     const m = new THREE.MeshStandardMaterial({ color: k.color ?? '#ffffff', ...(map ? { map } : k.map ? { map: files[k.map] } : {}), roughness: k.rough ?? 0.8, metalness: k.metal ?? 0, vertexColors: true, dithering: true, side: k.double ? THREE.DoubleSide : THREE.FrontSide }); m.name = name; m.userData.stain = true;
     // 柜子的隔板和里面唱片的侧面正好和视线平行时，深度算不准，会从桌面里透出一条线：越斜的面越往后推
-    if (near && name || name.startsWith('spine')) { m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 1; }
+    if (near && name || !CD && name.startsWith('spine')) { m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 1; }
     // 墙的上沿和窗台面齐平，不让一步会互相抢像素，窗台上多出一排小点
     if (name === 'wall') { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = 1; }
     m.onBeforeCompile = s => {
