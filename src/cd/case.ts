@@ -85,8 +85,8 @@ export function buildCase(a: Album, p: Pressing, cover?: CanvasImageSource, back
   const spine = [...pal].sort((x, y) => Math.abs(lum(y) - 0.5) - Math.abs(lum(x) - 0.5))[0], side = (mesh: THREE.Mesh, w: number, h: number, more: Partial<Side> = {}): Side => ({ mesh, w, at: new THREE.Matrix4().makeScale(1, h / w, 1), skin: skinOf, ...more }); let seat = new THREE.Matrix4(), f: Side | undefined, r: Side;
   /** 日版的侧标：套在书脊那边，正面宽、背面窄；翻盖的一打开就先摘掉（stage 里管） */
   const belt = (h: number) => {
-    if (!obiOf(p)) return; const ow = 0.34, map = canvasTex(obiCanvas(a, p, h / ow)), m = paper(map, { roughness: 0.65, clearcoat: 0 }), blank = new THREE.MeshStandardMaterial({ color: '#efece4', roughness: 0.8 }), g = new THREE.Group(), e = new THREE.Mesh(new THREE.PlaneGeometry(S.d * 2 + 0.0044, h), blank);
-    g.name = 'obi'; e.rotation.y = -Math.PI / 2; e.position.x = -S.w - 0.0022; g.add(leaf(ow, h, m, -S.w + ow / 2 - 0.002, 0, S.d + 0.0022), leaf(ow * 0.62, h, blank, -S.w + ow * 0.31, 0, -S.d - 0.0022, Math.PI), e); g.traverse(n => { n.renderOrder = 5; }); root.add(g); root.userData.obi = g;
+    if (!obiOf(p)) return; const ow = 0.34, map = canvasTex(obiCanvas(a, p, h / ow)), m = paper(map, { roughness: 0.65, clearcoat: 0 }), light = [...pal].sort((x, y) => lum(y) - lum(x))[0], blank = new THREE.MeshStandardMaterial({ color: light, roughness: 0.8 }), g = new THREE.Group(), D = S.d * 2 + 0.0044, e = new THREE.Mesh(new THREE.PlaneGeometry(h, D), paper(canvasTex(drawSpine(a, p, Math.round(h * 1000), Math.max(24, Math.round(D * 1000)), light)), { roughness: 0.65, clearcoat: 0 }));
+    g.name = 'obi'; /* 书脊上也印名字和编号，字从上往下读 */ e.rotation.y = -Math.PI / 2; e.rotateZ(-Math.PI / 2); e.position.x = -S.w - 0.0022; g.add(leaf(ow, h, m, -S.w + ow / 2 - 0.002, 0, S.d + 0.0022), leaf(ow * 0.62, h, blank, -S.w + ow * 0.31, 0, -S.d - 0.0022, Math.PI), e); g.traverse(n => { n.renderOrder = 5; }); root.add(g); root.userData.obi = g;
   };
   const page = (left: boolean) => tex(1000, 1000, g => drawGate(g, 1000, a, p, left, cover));
   /** 歌词本：封面朝外，背面（打开时朝人的那面）是最后一页；夹在盖子里 */
