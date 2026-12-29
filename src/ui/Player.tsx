@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { artistOf, otherSong, songOf, titleOf } from '../catalog/named';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Armchair, ChevronLeft, ExternalLink, Heart, Images, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Music, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Unlink, Volume2, X } from 'lucide-react';
+import { Armchair, ChevronLeft, ChevronRight, ExternalLink, Heart, Images, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Music, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Unlink, Volume2, X } from 'lucide-react';
 import { getAlbum, getPressing, leadOf, queueCover, type Source } from '../catalog';
 import { fold } from '../catalog/all';
 import { type Found, searchAll, ready, sift } from '../catalog/seek';
@@ -233,6 +233,14 @@ async function seekCover(x: ShelfItem): Promise<string | undefined> {
 }
 
 /** 柜子里的唱片：收藏的、最近放过的，再加上精选；打字就在全部唱片里找，点哪张就换哪张 */
+/** 一排横着翻的封面：停下来总是整张，后面还有就在边上给个箭头，点一下翻一屏 */
+function Strip({ n, children }: { n: number; children: React.ReactNode }) {
+  const list = useRef<HTMLUListElement>(null), [more, setMore] = useState([false, false]);
+  const look = () => { const e = list.current; if (!e) return; const l = e.scrollLeft > 4, r = e.scrollLeft < e.scrollWidth - e.clientWidth - 4; setMore(m => m[0] === l && m[1] === r ? m : [l, r]); };
+  useEffect(() => { look(); const o = new ResizeObserver(look); o.observe(list.current!); return () => o.disconnect(); }, [n]);
+  const turn = (d: number) => { const e = list.current!; e.scrollBy({ left: d * (e.clientWidth - 16), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  return <div className="row"><ul ref={list} onScroll={look}>{children}</ul>{more[0] && <button className="turn prev" aria-label={L('往前翻', 'Previous')} onClick={() => turn(-1)}><i><ChevronLeft /></i></button>}{more[1] && <button className="turn next" aria-label={L('往后翻', 'Next')} onClick={() => turn(1)}><i><ChevronRight /></i></button>}</div>;
+}
 function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱机上这张 */ a?: Album; label?: string; go: () => void; /** 在打字、在看搜索结果：手机上面板要占满，不被键盘挡住 */ seeking: (on: boolean) => void }) {
   const [pk, setPk] = useState<Album[]>([]), [q, setQ] = useState(''), [got, setGot] = useState<Found>(), [busy, setBusy] = useState(''), [bad, setBad] = useState(''), [like, setLike] = useState<Row[]>([]), [focus, setFocus] = useState(false), field = useRef<HTMLInputElement>(null), alive = useRef(true), text = plainAsk(q), typing = focus || !!q;
   useEffect(() => { let on = true; void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); alive.current = true; const t = setTimeout(ready, 200); return () => { on = alive.current = false; clearTimeout(t); }; }, []);
@@ -255,8 +263,8 @@ function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱�
     } catch (e) { if (alive.current) { setBusy(''); setBad(errText(e)); } }
   };
   const no = new Map(hit?.of === text ? hit.nos.map(x => [x.e.a.id, x]) : []), open = (a: Album, song?: string) => ({ href: `#/album/${a.source}/${encodeURIComponent(a.id)}`, 'aria-busy': busy === a.id + (song ?? ''), onClick: (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (!busy) void take(a, song, song ? undefined : no.get(a.id)?.p.id); } });
-  return <><form className="seek" role="search" onSubmit={e => { e.preventDefault(); field.current?.blur(); }}><Search /><input ref={field} type="search" enterKeyHint="search" value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} placeholder={L('唱片、艺人、歌名、编号或条码', 'Album, artist, song, catalog no. or barcode')} aria-label={L('搜索唱片、艺人、歌曲或唱片编号', 'Search albums, artists, songs or catalog numbers')} />{q ? <IconBtn label={L('清空', 'Clear')} onClick={() => { setQ(''); field.current?.focus(); }}><X /></IconBtn> : <ScanBtn onFound={setQ} />}</form>
-    {!text && like.map(r => <section className="like" key={rowLink(r)}><h3>{rowName(r)}<a href={rowLink(r)}>{L('全部', 'See all')}</a></h3><ul>{r.list.map(({ a }) => <li key={a.id}><a {...open(a)}><Cover a={a} size={240} seek="slow" /><strong>{titleOf(a)}</strong><span>{r.by ? a.year : artistOf(a.artist)}</span></a></li>)}</ul></section>)}
+  return <><form className="seek" role="search" onSubmit={e => { e.preventDefault(); field.current?.blur(); }}><Search /><input ref={field} type="search" enterKeyHint="search" value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} placeholder={L('唱片、艺人、歌名、编号或条码', 'Album, artist, song or barcode')} aria-label={L('搜索唱片、艺人、歌曲或唱片编号', 'Search albums, artists, songs or catalog numbers')} />{q ? <IconBtn label={L('清空', 'Clear')} onClick={() => { setQ(''); field.current?.focus(); }}><X /></IconBtn> : <ScanBtn onFound={setQ} />}</form>
+    {!text && like.map(r => <section className="like" key={rowLink(r)}><h3>{rowName(r)}<a href={rowLink(r)}>{L('全部', 'See all')}</a></h3><Strip n={r.list.length}>{r.list.map(({ a }) => <li key={a.id}><a {...open(a)}><Cover a={a} size={240} seek="slow" /><strong>{titleOf(a)}</strong><span>{r.by ? a.year : artistOf(a.artist)}</span></a></li>)}</Strip></section>)}
     {!text && <h3>{mine.length ? L('收藏、最近放过的和精选', 'Saved, recent and picks') : L('精选', 'Picks')}<a href="#/">{L('全部唱片', 'All records')}</a></h3>}
     {bad && <p className="bad" role="alert">{bad}</p>}
     {text && <p role="status">{saidOf(text, hit, !list.length && !songs.length && !mine.length)}</p>}
