@@ -2,13 +2,15 @@
 
 [中文](README.md) · English
 
-Play vinyl in your browser. Pick a record, pick a pressing, slide it out of its sleeve, put it on the turntable and drop the needle.
+Play vinyl and CDs in your browser. Pick an album and a pressing, slide the record out of its sleeve, put it on the turntable and drop the needle. Or open the case, take out the CD, put it in the player and press play.
 
 **Try it: https://harrychenn.github.io/PlaVin/**
 
 ![A walnut turntable playing an orange marbled record](public/share.jpg)
 
-## How it works
+The first time you open the site, you choose vinyl or CD. After that, switch any time in the top bar.
+
+## Playing vinyl
 
 | Drag the inner sleeve out to the right | Drag again to slide the record out | Put it on, then drag the needle over it |
 | :-: | :-: | :-: |
@@ -21,6 +23,13 @@ You work directly on the record and the turntable:
 - Records you save with the heart go up on the wall behind the turntable. Tap one and it comes off the wall to play, then goes back to its spot. You can also open the record shelf and search.
 - Pick a camera angle from live thumbnails: auto, eye level, top, needle or the whole room. Or drag the scene to look around; on a phone, pinch to zoom and move two fingers to pan, even on the record. If you are still holding the record, it leans against the wall so it does not block the view.
 - To sit back and watch, press play at the bottom left. It goes from the sleeve to the needle drop by itself, then flips sides and changes discs in a set.
+
+## Playing CDs
+
+- Drag the case open to the left, drag the disc off its hub, then down into the player. The player reads the disc and shows how many tracks it has and how long it is.
+- Use the keys on the player to play, pause, skip and open it. Each one loads the way the real one does: some have a drawer, some have a lid, and on the MUJI player the disc clips straight on and you pull the cord to play.
+- With the case open, tap the booklet on the left to take it out and turn its pages.
+- Jewel cases, digipaks, card sleeves, Japanese obi strips and 8 cm singles follow the listing for that edition. If the Cover Art Archive has scans of it, the back cover, disc and booklet are the real ones. If not, they are drawn from the listing.
 
 The keyboard works too:
 
@@ -40,6 +49,8 @@ The keyboard works too:
 
 **Pressings.** Each album lists its pressings with year, country, label, catalog number, size, speed, color and sleeve. When there are many, you can look one up by catalog number, year, country or color. Colored, clear, marbled, splattered, picture, shaped and holographic discs are drawn from those notes, and on records cut from the inside out the needle starts at the inner edge and moves outward. Where the data says nothing, the page tells you instead of guessing.
 
+**CDs.** There are also 3.63 million albums released on CD, in 5.47 million editions, searchable the same way. Your CD collection and history are kept apart from your vinyl.
+
 **Sound.** Each song uses the first of these that is available:
 
 1. Your own audio file, or a YouTube link you add.
@@ -50,7 +61,7 @@ The keyboard works too:
 
 ![Eight saved records on the wall above a turntable, amplifier and speakers](docs/wall.jpg)
 
-**Scenes.** Seven scenes, each with its own turntable modeled on a real one and worked by its own switches, knobs and tonearm. Daylight follows your local time, except in Late night, where it is always evening.
+**Scenes.** Seven scenes, each with its own turntable and CD player, modeled on real ones and worked by their own switches, knobs and tonearm. Daylight follows your local time, except in Late night, where it is always evening.
 
 | Oak | Walnut | White | Late night |
 | :-: | :-: | :-: | :-: |
@@ -62,7 +73,19 @@ The keyboard works too:
 | ![Brick loft](src/ui/rooms/brick.webp) | ![Tatami](src/ui/rooms/tatami.webp) | ![Pastel](src/ui/rooms/pastel.webp) |
 | Garrard 301 | Linn Sondek LP12 with an Ittok arm | Pro-Ject Debut EVO 2 |
 
-They work the way the real ones do. The Planar 3 has its switch under the front left corner and changes speed by moving the belt, which happens for you when you change records. The TD 124 starts when you turn its knob to a speed. The Beogram cues and drops its own arm when you press ON. The SL-1210 has START·STOP. The Garrard 301 has its switch on the left and its speed selector on the right. The LP12 and the Debut EVO 2 have a single switch, and the speed is set for you to match the record. The TD 124 and the Garrard 301 also play 78s; in the other scenes a Victor V gramophone takes over for those.
+For CDs, each scene has a CD player instead:
+
+| Oak | Walnut | White | Late night |
+| :-: | :-: | :-: | :-: |
+| ![Oak, CD](src/ui/rooms/cd-oak.webp) | ![Walnut, CD](src/ui/rooms/cd-walnut.webp) | ![White, CD](src/ui/rooms/cd-white.webp) | ![Late night, CD](src/ui/rooms/cd-night.webp) |
+| Rega Apollo | Philips CD100 | B&O BeoSound 3000 | Technics SL-P1200 |
+
+| Brick loft | Tatami | Pastel |
+| :-: | :-: | :-: |
+| ![Brick loft, CD](src/ui/rooms/cd-brick.webp) | ![Tatami, CD](src/ui/rooms/cd-tatami.webp) | ![Pastel, CD](src/ui/rooms/cd-pastel.webp) |
+| Sony CDP-101 | MUJI wall-mounted CD player | Sony D-50 |
+
+The turntables work the way the real ones do. The Planar 3 has its switch under the front left corner and changes speed by moving the belt, which happens for you when you change records. The TD 124 starts when you turn its knob to a speed. The Beogram cues and drops its own arm when you press ON. The SL-1210 has START·STOP. The Garrard 301 has its switch on the left and its speed selector on the right. The LP12 and the Debut EVO 2 have a single switch, and the speed is set for you to match the record. The TD 124 and the Garrard 301 also play 78s; in the other scenes a Victor V gramophone takes over for those.
 
 **Also.** The interface is in Chinese and English, fits phones, and can be installed as an app. There are no accounts: your shelf, history and added audio stay on your device. You can share your shelf as a link. If your collection is on Discogs, choose its exported CSV on the Collection page and the vinyl is matched pressing by pressing. With a Discogs token, sleeves and labels use that pressing's own photos; you can swap a wrong one and crop out the background.
 
@@ -106,6 +129,7 @@ The token is optional. Each visitor enters their own on the page and it stays in
 
 | Folder | Contents |
 | :-- | :-- |
+| `src/cd/` | The CD side: cases, discs, booklets, CD players, and the code that unpacks the CD data |
 | `src/scene/` | 3D: records, sleeves, turntables, rooms, camera, and the full motion from sleeve to needle drop |
 | `src/audio/` | Playback, converting needle position to song time, the YouTube window |
 | `src/catalog/` | Search, pressings, reading vinyl colors from text, and each data source |
@@ -114,13 +138,13 @@ The token is optional. Each visitor enters their own on the page and it stays in
 | `tools/` | Scripts that generate the catalog, data packs, models and fonts |
 | `tests/` | Unit and browser tests |
 
-It is built with TypeScript, React, Three.js and Vite, with no backend and no database. What has been done, why, and what comes next is in [docs/ROADMAP.md](docs/ROADMAP.md) (in Chinese). Each script explains its own use at the top of the file, also in Chinese.
+It is built with TypeScript, React, Three.js and Vite, with no backend and no database. What has been done, why, and what comes next is in [docs/ROADMAP.md](docs/ROADMAP.md) (in Chinese). Each script explains its own use at the top of the file, also in Chinese. The full data lives in [PlaVin-data](https://github.com/HarryChenn/PlaVin-data); the monthly update steps are in [docs/DATA.md](docs/DATA.md).
 
 ## Sources and rights
 
 - Record data comes from the monthly Discogs data release (CC0) and [MusicBrainz](https://musicbrainz.org/).
 - Covers load from Apple, the [Cover Art Archive](https://coverartarchive.org/) and Discogs when you open a page. Previews come from Apple, and full songs play in YouTube's own player. The repository contains no recordings and no real covers.
-- The turntables were modeled from scratch to the published dimensions of the real ones. The first four and the gramophone were checked against photos; the last three were built from written descriptions only, so some details may be off. The model names only say which one each is based on. Rega, Thorens, SME, Bang & Olufsen, Technics, Garrard, Linn, Pro-Ject, Victor and other trademarks belong to their owners, who have no connection with this project. Badges are set in open-source typefaces (Besley and Jost), without the makers' logo artwork. The audio equipment and rooms are original designs. The record in the pictures here is fictional.
+- The turntables were modeled from scratch to the published dimensions of the real ones. The first four and the gramophone were checked against photos; the last three turntables and all seven CD players were built from written descriptions only, so some details may be off. The wooden stand under the MUJI player is our own design. The model names only say which one each is based on. Rega, Thorens, SME, Bang & Olufsen, Technics, Garrard, Linn, Pro-Ject, Victor, Philips, Sony, MUJI and other trademarks belong to their owners, who have no connection with this project. Badges are set in open-source typefaces (Besley and Jost), without the makers' logo artwork. The audio equipment and rooms are original designs. The record in the pictures here is fictional.
 - Licenses for the fonts, libraries and pinyin data are in [licenses.txt](https://harrychenn.github.io/PlaVin/licenses.txt) on the site.
 - This project is not affiliated with Discogs, MusicBrainz, Apple, YouTube or the Internet Archive.
 - The repository has no open-source license yet. If you want to use the code elsewhere, please open an issue and ask first.
