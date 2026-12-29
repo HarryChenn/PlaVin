@@ -170,8 +170,8 @@ export class Stage {
   protected rewrap?: () => void; /** 能贴进 3D 的封底照片，和它的地址 */ protected hind?: { u: string; i: HTMLImageElement };
   /** 换了当封面、封底的照片：封套换一只，别的不动。一开始装在纸袋里的，专辑的封面还没取过 */
   reface() {
-    if (!this.sleeve) return; this.rewrap?.(); this.recut(); this.emit(); const a = this.album!, p = this.pressing!, id = this.loadId, u = frontOf(a, p), r = p.backUrl; if (r && !aloof(r) && this.hind?.u !== r) void pic(large(r)).then(i => i ?? pic(r)).then(i => { if (!i || id !== this.loadId || this.dead || p.backUrl !== r) return; this.hind = { u: r, i }; this.rewrap?.(); this.stir(); }); if (this.cover || !u || aloof(u)) return;
-    void pic(u).then(i => { if (!i || id !== this.loadId || this.dead || frontOf(a, p) !== u) return; this.cover = i; this.rewrap?.(); this.stir(); });
+    if (!this.sleeve) return; this.rewrap?.(); this.snap(); this.recut(); this.emit(); const a = this.album!, p = this.pressing!, id = this.loadId, u = frontOf(a, p), r = p.backUrl; if (r && !aloof(r) && this.hind?.u !== r) void pic(large(r)).then(i => i ?? pic(r)).then(i => { if (!i || id !== this.loadId || this.dead || p.backUrl !== r) return; this.hind = { u: r, i }; this.rewrap?.(); this.snap(); this.stir(); }); if (this.cover || !u || aloof(u)) return;
+    void pic(u).then(i => { if (!i || id !== this.loadId || this.dead || frontOf(a, p) !== u) return; this.cover = i; this.rewrap?.(); this.snap(); this.stir(); });
   }
   /** 换了当标芯、折页的照片 */
   relabel() { this.tags(); this.pages(); this.recut(); }
@@ -199,8 +199,10 @@ export class Stage {
     this.stir();
     if (this.record) disposeTree(this.record); const p = this.pressing!, a = this.album!;
     this.grooves = p.sides.map((_, i) => this.groove(i)); const g = (i: number) => this.grooves[i] ?? this.groove(i);
-    this.record = this.disc(a, [g(this.discIndex * 2), g(this.discIndex * 2 + 1)]); this.tag(this.record, 'disc'); this.stain.on(this.record, true); this.scene.add(this.record); this.tags();
+    this.record = this.disc(a, [g(this.discIndex * 2), g(this.discIndex * 2 + 1)]); this.tag(this.record, 'disc'); this.stain.on(this.record, true); this.scene.add(this.record); this.tags(); this.snap();
   }
+  /** 刚换上的封套和唱片马上摆到现在该在的地方：等下一帧才摆的话，这中间按下去会点不着 */
+  protected snap() { if (!this.sleeve || !this.record) return; this.lodgeAll(this.laid, 0); for (const o of [this.sleeve, ...this.bags, this.record]) o.updateMatrixWorld(true); }
   protected disc(a: Album, g: [GrooveMap, GrooveMap]) { return buildRecord(a, this.plate!, this.discIndex, g, this.cover, this.photos); }
   /** 折门封套里面的照片，一张分给左右两面 */
   protected pages(s = this.sleeve) { const u = this.pressing?.gateUrl; for (const k of [0, 1] as const) { const t = s?.userData['gate' + k] as Side | undefined; this.panes.set('gate' + k, t && aloof(u) ? { ...t, url: u!, level: 3, half: k, behind: ['front'], tone: () => this.space?.tone(0, 5) ?? [1, 1, 1] } : undefined); } }
@@ -652,7 +654,7 @@ export class Stage {
   protected lodgeAll(laid: number, dt: number) {
     const onP = this.T >= 3;
     if (this.sleeve && this.inner && this.record && this.pressing) {
-      /* 挂在墙上的内袋收在里面，拿到手里才露出一点 */ const out = this.berth ? THREE.MathUtils.smoothstep(this.held, 0.7, 1) : 1, now: RitualInput = { T: Math.max(this.T, this.lip * out * (1 - this.gate) * Math.max(0, Math.cos(this.yaw))), flip: this.flip, gate: this.gate, yaw: this.yaw, pitch: this.pitchA, platter: this.deck.angle, R: dimsOf(this.pressing).far, r: dimsOf(this.plate!).far, seat: this.spec.top, aspect: this.cam.aspect, shift: [this.shift.x, this.shift.y], slot: slotZ(this.slot, this.bags.length), deep: this.pressing.packaging === 'box' ? this.sleeve.userData.depth as number : undefined, /* 厚盒子会碰到留声机后面的弯管 */ behind: this.roomy && !(this.spec.id === 'horn' && this.pressing.packaging === 'box') }, q = putDown(now, ritualPose(now), laid), tuck = out * (1 - this.gate) * Math.max(0, Math.cos(this.yaw));
+      /* 挂在墙上的内袋收在里面，拿到手里才露出一点 */ const out = this.berth ? THREE.MathUtils.smoothstep(this.held, 0.7, 1) : 1, now: RitualInput = { T: Math.max(this.T, this.lip * out * (1 - this.gate) * Math.max(0, Math.cos(this.yaw))), flip: this.flip, gate: this.gate, yaw: this.yaw, pitch: this.pitchA, platter: this.deck.angle, R: dimsOf(this.pressing).far, r: dimsOf(this.plate!).far, seat: this.spec.top, aspect: this.cam.aspect, shift: [this.shift.x, this.shift.y], slot: slotZ(this.slot, this.bags.length), deep: this.pressing.packaging === 'box' ? this.sleeve.userData.depth as number : undefined, /* 厚盒子会碰到留声机后面的弯管 */ behind: this.roomy && !(this.spec.id === 'horn' && this.pressing.packaging === 'box') && /* 七寸的封套矮，在后面只露出一半：右边放得下就放右边 */ (this.cam.aspect < 1.5 || dimsOf(this.pressing).far > 1.1) }, q = putDown(now, ritualPose(now), laid), tuck = out * (1 - this.gate) * Math.max(0, Math.cos(this.yaw));
       for (const [o, k] of [[this.sleeve, q.sleeve], [this.inner, q.inner], [this.record, q.disc]] as const) { o.position.copy(k.p); o.quaternion.copy(k.q); }
       const J = dimsOf(this.pressing).far; this.bags.forEach((b, i) => { if (b === this.inner) { this.peek[i] = 0.18; return; } this.peek[i] += (matePeek(i, this.slot, this.T, tuck, this.bags.length) - this.peek[i]) * (this.calm ? 1 : 1 - Math.exp(-dt * 12)); const m = matePose(q.sleeve, this.peek[i], slotZ(i, this.bags.length), J - b.userData.r); b.position.copy(m.p); b.quaternion.copy(m.q); });
       if (onP) this.record.position.y = this.spec.top + (this.record.userData.half as number) + Math.abs(Math.sin(this.flip)) * dimsOf(this.plate!).far * 1.05;
