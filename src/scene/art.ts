@@ -145,15 +145,17 @@ export function drawGate(g: Ctx, size: number, a: Album, p: Pressing, left: bool
 /** 值噪声 fbm */
 function noise(seed: string) {
   const R = rng(seed), P = new Float32Array(4096).map(() => R());
-  const v = (x: number, y: number) => { const xi = Math.floor(x), yi = Math.floor(y), a = x - xi, b = y - yi, u = a * a * (3 - 2 * a), w = b * b * (3 - 2 * b), q = (i: number, j: number) => P[((i * 73 + j * 179) % 4096 + 4096) % 4096]; return (q(xi, yi) * (1 - u) + q(xi + 1, yi) * u) * (1 - w) + (q(xi, yi + 1) * (1 - u) + q(xi + 1, yi + 1) * u) * w; };
+  const v = (x: number, y: number) => { const xi = Math.floor(x), yi = Math.floor(y), a = x - xi, b = y - yi, u = a * a * (3 - 2 * a), w = b * b * (3 - 2 * b), k = xi * 73 + yi * 179; /* 格子上四个角：往右一格 +73，往下一格 +179 */ return (P[k & 4095] * (1 - u) + P[k + 73 & 4095] * u) * (1 - w) + (P[k + 179 & 4095] * (1 - u) + P[k + 252 & 4095] * u) * w; };
   return (x: number, y: number) => v(x, y) * 0.5 + v(x * 2.1 + 9, y * 2.1) * 0.27 + v(x * 4.3, y * 4.3 + 5) * 0.15 + v(x * 8.9, y * 8.9) * 0.08;
 }
 
+/** 逐点算花纹用多大的格子：封面后面露出来的那种小图不用一点对一点 */
+const grid = (S: number) => S <= 256 ? S : S <= 512 ? Math.max(256, Math.round(S * 0.8)) : Math.min(S, 640);
 /** 掺在胶里的云母粉：压片时胶从中间往外流，粉顺着流向排开，留下一缕缕亮纹 */
 const near = (l: number[][], r: number, g: number, b: number) => { let d = 1e9; for (const q of l) d = Math.min(d, Math.abs(q[0] - r) + Math.abs(q[1] - g) + Math.abs(q[2] - b)); return Math.min(1, Math.max(0, (130 - d) / 70)); };
 const streaks = (seed: string) => { const N = noise(seed + 'mica'); return (x: number, y: number) => { const r = Math.hypot(x, y), a = Math.atan2(y, x) + (N(x * 1.1 + 4, y * 1.1) - 0.5) * 1.7 + r * 0.5, u = Math.cos(a), v = Math.sin(a), f = N(u * 9 + r * 0.8, v * 9 - r * 0.6) * 0.5 + N(u * 34 + r * 1.6, v * 34 + 7 - r * 1.2) * 0.5, t = Math.min(1, Math.max(0, (f - 0.36) / 0.3)); return { wide: N(x * 1.6 + u * 0.4, y * 1.6 + 3), line: t * t * (3 - 2 * t) }; }; };
 function flow(g: Ctx, S: number, seed: string, sheen: NonNullable<VinylLook['sheen']>) {
-  const n = Math.min(S, 640), [c, q] = canvas(n); q.drawImage(g.canvas, 0, 0, n, n); const im = q.getImageData(0, 0, n, n), d = im.data, l = sheen.colors.map(rgb), f = streaks(seed), soft = sheen.kind === 'pearl' ? 0.7 : 1;
+  const n = grid(S), [c, q] = canvas(n); q.drawImage(g.canvas, 0, 0, n, n); const im = q.getImageData(0, 0, n, n), d = im.data, l = sheen.colors.map(rgb), f = streaks(seed), soft = sheen.kind === 'pearl' ? 0.7 : 1;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4, k = near(l, d[i], d[i + 1], d[i + 2]) * soft; if (!k) { d[i + 3] = 0; continue; } const s = f(x / n * 2 - 1, y / n * 2 - 1), m = 1 + k * (0.19 * (s.wide - 0.5) + 0.1 * (s.line - 0.5)), a = k * 12 * s.line; for (let j = 0; j < 3; j++) d[i + j] = d[i + j] * m + a * (0.55 + d[i + j] / 420); }
   q.putImageData(im, 0, 0); g.drawImage(c, 0, 0, S, S);
 }
@@ -170,11 +172,11 @@ export function drawVinyl(S: number, look: VinylLook, seed: string, a?: Album, c
   const clear = '#dfe6e4';
   const fill = (hex: string, al: number) => { const [r, gg, b] = rgb(hex); g.fillStyle = `rgba(${r},${gg},${b},${al})`; g.fillRect(0, 0, S, S); };
   const pixels = (f: (x: number, y: number, r: number, th: number) => [number[], number]) => {
-    const n = Math.min(S, 640), [t, q] = canvas(n), im = q.createImageData(n, n);
+    const n = grid(S), [t, q] = canvas(n), im = q.createImageData(n, n);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / n * 2 - 1, Y = y / n * 2 - 1, r = Math.hypot(X, Y); if (r > 1.02) continue; const [col, al] = f(X, Y, r, Math.atan2(Y, X)), i = (y * n + x) * 4; im.data[i] = col[0]; im.data[i + 1] = col[1]; im.data[i + 2] = col[2]; im.data[i + 3] = al * 255; }
     q.putImageData(im, 0, 0); g.drawImage(t, 0, 0, S, S);
   };
-  const mix = (p: number[], q: number[], k: number) => p.map((v, i) => v + (q[i] - v) * k), sm = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const mix = (p: number[], q: number[], k: number) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k], sm = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const A = rgb(c0), B = rgb(c1), D = rgb(c2), al = (hex: string) => hex === clear ? 0.18 : look.opacity;
   switch (look.style) {
     case 'black': fill('#0b0b0c', 1); break;
