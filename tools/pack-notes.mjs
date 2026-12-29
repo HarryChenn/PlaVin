@@ -1,5 +1,5 @@
 // 备注里写明、格式里没写的（折门封套、侧标、哪一面多少转、装在什么纸袋里、从里往外刻、胶色）收成几个字，补进切片的备注那一列。
-// 用法：先 go run tools/dump/*.go … 工作目录 remarks，再 node --max-old-space-size=8000 tools/pack-notes.mjs 工作目录/remarks.tsv 输出.tar，放到 data 分支，改 tools/find.json（"notes": true）；构建时 tools/get-find.mjs 合进切片
+// 用法：先 go run tools/dump/*.go … 工作目录 remarks，再 node --max-old-space-size=8000 tools/pack-notes.mjs 工作目录/remarks.tsv 输出.tar，放到 PlaVin-data 仓库 discogs-期号 分支的 vinyl/，改 tools/find.json（"notes": true）；构建时 tools/get-find.mjs 合进切片
 // 认法只有一套，在 src/catalog/remarks.ts 和 discogs.ts 的 tintOf，网页读这几个字用的也是它。每条写完都读回来对一遍，对不上的不要。
 import { spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

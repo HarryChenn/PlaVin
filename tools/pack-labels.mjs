@@ -1,5 +1,5 @@
 // 按厂牌（Blue Note、ECM）逛的索引，写到 public/find/l：厂牌 → 第几张。先跑 pack-find.mjs，它读打好的切片，不用工作目录。
-// 用法：node --max-old-space-size=8000 tools/pack-labels.mjs，再 tar --sort=name --mtime=@0 --owner=0 --group=0 -cf labels-期号.tar -C public/find/l .，放到 data 分支，改 tools/find.json
+// 用法：node --max-old-space-size=8000 tools/pack-labels.mjs，再 tar --sort=name --mtime=@0 --owner=0 --group=0 -cf labels-期号.tar -C public/find/l .，放到 PlaVin-data 仓库 discogs-期号 分支的 vinyl/，改 tools/find.json
 // 网站上限 1 GB，放不下全部：收有两个以上版本的，和只有一个版本但有不少人收藏的；一家最多留最热门的几百张，少于五张的厂牌不收。
 // 一个文件：几家；每家的名字、共有几张、存了几张、占几字节；然后是各家的张号（差值 × 16 + 热门程度）
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

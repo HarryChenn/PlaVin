@@ -1,5 +1,5 @@
 // 按风格（City Pop、Shoegaze）逛的索引，写到 public/find/y。先跑 pack-find.mjs，再从整份数据里取风格：go run tools/dump/*.go discogs_YYYYMMDD_releases.xml.gz 工作目录 styles
-// 用法：node --max-old-space-size=8000 tools/pack-styles.mjs 工作目录/styles.tsv，再 tar --sort=name --mtime=@0 --owner=0 --group=0 -cf styles-期号.tar -C public/find/y .，放到 data 分支，改 tools/find.json
+// 用法：node --max-old-space-size=8000 tools/pack-styles.mjs 工作目录/styles.tsv，再 tar --sort=name --mtime=@0 --owner=0 --group=0 -cf styles-期号.tar -C public/find/y .，放到 PlaVin-data 仓库 discogs-期号 分支的 vinyl/，改 tools/find.json
 // names.json：list 是 [风格, 共有几张]，多的在前；by 是每个流派底下最热门的几种（记它在 list 里排第几）。
 // <第几种>.z：共有几张、存了几张、各张的号（差值 × 16 + 热门程度）。a/<n>.z：一张专辑是什么风格：几张；各张编号的差值；各有几种；是哪几种。没什么人收藏的不收
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
