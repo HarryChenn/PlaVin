@@ -134,7 +134,7 @@ export class CdStage extends Stage {
     if (this.held < 1) return ''; this.aim(e); if (this.book && this.readGoal) { const h = this.ray.intersectObject(this.book.root, true)[0]; return !h ? 'shut' : this.book.root.worldToLocal(h.point.clone()).x > 0 ? 'fore' : 'aft'; } const T = this.T, inside = T >= 3 && this.deck.door < 0.4 && this.machine.door !== 'none', h = this.ray.intersectObjects([...this.rig.hits, this.hifi.knob, this.sleeve, inside ? undefined : this.record].filter((o): o is THREE.Group => !!o), true), hit = h.find(x => x.object.visible), id = (hit?.object.userData.hit as string) ?? '';
     if (this.laid > 0 && (id === 'sleeve' || id === 'disc')) return 'hold';
     // 键在烟灰玻璃后面看得见，点得着就算点着了；手一靠近，玻璃自己滑开
-    if (id === 'door' && this.machine.door === 'glass' && this.deck.door < 0.6 && T >= 3) { const k = h.map(x => x.object.userData.hit as string).find(n => n in this.machine.keys); if (k) return k; }
+    if (id === 'door' && this.machine.door === 'glass' && this.deck.door < 0.6 && T >= 3) { const k = h.map(x => x.object.userData.hit as string).find(n => n in this.machine.keys) || this.nearKey(e); if (k) return k; }
     // 碟的正中是孔，点那里也算碟
     if (T >= 3 && !inside && id !== 'door' && !(id in this.machine.keys) && this.overHub()) return 'lift'; if (T > 0.6 && T < 2.9 && this.record && this.overHub()) return 'disc';
     if (T < 0.05) { if (id === 'disc') return 'leaf'; if (id === 'sleeve') return Math.abs(this.yaw) < 0.35 && this.sleeve!.worldToLocal(hit!.point.clone()).x > 0.05 ? 'leaf' : 'sleeve'; }
