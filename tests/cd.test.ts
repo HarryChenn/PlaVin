@@ -11,7 +11,7 @@ describe('CD 的规格', () => {
   it('盒子', () => {
     expect(specOf('1||Album').cd).toEqual({ kind: 'cd', case: 'jewel' }); expect(specOf('1||Album').assumed).toEqual(['包装']);
     expect(specOf('1|Digipak|Album').cd.case).toBe('digipak'); expect(specOf('1|Gatefold Cardboard Sleeve|Album').cd).toMatchObject({ case: 'card', fold: true });
-    expect(specOf('1|Mini-LP Sleeve, SHM-CD|Album,Reissue').cd).toMatchObject({ case: 'mini', tech: ['SHM-CD'] }); expect(specOf('1||Mini,Single').cd).toMatchObject({ case: 'snap', small: true }); expect(specOf('1||Mini,Single', '', 1989, 'UK').cd).toMatchObject({ case: 'jewel', small: true });
+    expect(specOf('1|Mini-LP Sleeve, SHM-CD|Album,Reissue').cd).toMatchObject({ case: 'mini', tech: ['SHM-CD'] }); expect(specOf('1||Mini,Single').cd).toMatchObject({ case: 'snap', small: true }); expect(specOf('1|Paper Sleeve|Album').cd.case).toBe('mini'); expect(specOf('1|Paper Sleeve|Single,Promo', '', 1998, 'UK').cd.case).toBe('paper'); expect(specOf('1||Mini,Single', '', 1989, 'UK').cd).toMatchObject({ case: 'jewel', small: true });
     expect(specOf('1||Maxi-Single').cd.case).toBe('slim'); expect(specOf('3||Compilation').cd.case).toBe('fat'); expect(specOf('6||Compilation;+1|Box Set||').cd.case).toBe('box');
     expect(specOf('1||Album', 'standard jewel case,clear tray,16-page booklet')).toMatchObject({ cd: { case: 'jewel', tray: 'clear', pages: 16 }, assumed: [] });
   });
