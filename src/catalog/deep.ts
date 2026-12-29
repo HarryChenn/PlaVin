@@ -20,6 +20,8 @@ function once<T>(k: string, f: () => Promise<T>): Promise<T> {
 const file = async (n: string, home = FIND) => { const r = await own(home + n); if (r.status === 404 || r.headers.get('content-type')?.startsWith('text/html')) return; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
 /** 碎片都是 gzip 过的：网站上限 1 GB，不压放不下 */
 const open = async (n: string) => { const r = await file(n + '.z'); return r?.body ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) : undefined; };
+/** 一片版本和曲目：黑胶的是 gzip，CD 的多数是自家压的，看第一个字节（tools/press.mjs） */
+const slab = async (n: number) => { if (!CD) return (await open(`a/${n}`))?.text(); const r = await file(`a/${n}.z`); if (!r) return; const b = new Uint8Array(await r.arrayBuffer()); return b[0] === 0x50 ? (await import('../cd/press')).unpress(b) : new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); };
 const bin = (n: string) => once(n, async () => { const r = await open(n); return r && new Uint8Array(await r.arrayBuffer()); });
 export const deepMeta = (at = '') => once(at + 'meta', async () => { const r = await file(at + 'meta.json'); return r && await r.json() as Meta; });
 const rows = (m: Meta, n: number, at = '') => once(at + 'r' + n, async () => { let who = ''; return ((await (await open(`${at}r/${n}`))?.text()) ?? '').split('\n').map(l => { const [id, title, a, y, bits, mb, kind] = l.split('\t'); who = a || who; const e = toEntry([+id || 0, title, who, +y || 0, parseInt(bits, 36), mb] as Row); if (id[0] === 'r') { e.a.id = id; e.a.link = `https://www.discogs.com/release/${id.slice(1)}`; } if (kind === 's' || kind === 'e') e.a.kind = kind; return e; }); });
@@ -254,7 +256,7 @@ export async function deepAlbum(id: string): Promise<Pressed | undefined> {
 async function part(id: string) {
   const m = await deepMeta(), k = keyOf(id); if (!m?.albums || !Number.isFinite(k)) return; const n = Math.floor(k / 2) % m.albums;
   // 按列存的，写法见 tools/dump/pack.go
-  const c = await once('a' + n, async () => { const t = await (await open(`a/${n}`))?.text(); return t?.split('\x02').map(x => x.split('\n')); }), at = c?.[0].indexOf(id) ?? -1; if (!c || at < 0) return;
+  const c = await once('a' + n, async () => { const t = await slab(n); return t?.split('\x02').map(x => x.split('\n')); }), at = c?.[0].indexOf(/* CD 的片里只写除以片数的商 */ CD ? (id[0] === 'r' ? 'r' : '') + Math.floor(k / 2 / m.albums) : id) ?? -1; if (!c || at < 0) return;
   return { c, at, sum: (l: string[], n: number) => { let s = 0; for (let i = 0; i < n; i++) s += +l[i]; return s; } };
 }
 /** 切片里的第 k 个版本，带上它那份曲目 */

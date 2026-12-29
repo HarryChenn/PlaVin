@@ -7,7 +7,9 @@ export const play = (master, f = () => true) => { const a = PICKS.find(x => x.id
 const wav = (() => { const sr = 11025, n = sr * 30, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(7000 * (Math.sin(i / sr * 1382) + Math.sin(i / sr * 1741))), 44 + i * 2); return b; })();
 /** 默认的钟点：上午 10:30，截图和取色才稳定；要看别的时间设 HOUR */
 const hour = +(process.env.HOUR ?? 10.5);
-export async function fakeApple(ctx) {
+/** door：像头一次来的人那样，先出来“黑胶还是 CD”那一页；平常的测试当作早就选了黑胶 */
+export async function fakeApple(ctx, { door } = {}) {
+  if (!door) await ctx.addInitScript(() => { try { if (!localStorage.getItem('plavin-medium')) localStorage.setItem('plavin-medium', 'lp'); } catch { /* 空白页没有存储 */ } });
   await ctx.clock.setFixedTime(new Date(2026, 5, 1, Math.floor(hour), Math.round(hour % 1 * 60)));
   const headers = { 'access-control-allow-origin': '*' };
   await ctx.route('https://itunes.apple.com/**', r => {
@@ -32,14 +34,20 @@ export async function fakeApple(ctx) {
   });
   await fakeData(ctx, headers);
 }
+/** 有整套扫描图的那一版：Daft Punk《Discovery》 */
+export const SCANNED = 136430;
 /** 顶替 MusicBrainz、封面库和 Discogs：任何专辑都有同样三个版本；Discogs 没带 token 就返回 401，和真的一样 */
 async function fakeData(ctx, headers) {
   const credit = [{ name: 'Test Artist' }], group = id => ({ id, title: 'Test Album', 'first-release-date': '1971-05-01', 'artist-credit': credit }), track = (n, t) => ({ id: n, number: n, title: t, length: 200000 });
-  await ctx.route('https://coverartarchive.org/**', r => { const id = new URL(r.request().url()).pathname.split('/')[2], h = parseInt(id.slice(0, 4), 16) % 360; return r.fulfill({ contentType: 'image/svg+xml', headers, body: `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500"><rect width="500" height="500" fill="hsl(${h} 45% 45%)"/><circle cx="250" cy="250" r="140" fill="hsl(${(h + 40) % 360} 60% 78%)"/></svg>` }); });
+  // 登记了整套扫描图的一张 CD（scans 那段冒烟用）：封底带两边的书脊，盘面四周留着白，歌词本先一张单页、再两张对开
+  const CDID = 'cd5ca000-0000-4000-8000-000000000001', svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`, word = (x, y, t, s = 90) => `<text x="${x}" y="${y}" font-size="${s}" font-family="sans-serif" font-weight="700" fill="#fff" text-anchor="middle">${t}</text>`;
+  const SCANS = { back: ['Back', svg(1200, 940, `<rect width="1200" height="940" fill="#1f4e8c"/><rect width="52" height="940" fill="#e33"/><rect x="1148" width="52" height="940" fill="#e33"/>${word(600, 500, 'REAL BACK')}`)], disc: ['Medium', svg(1000, 1000, `<rect width="1000" height="1000" fill="#fdfdfb"/><circle cx="510" cy="492" r="440" fill="#137a4b"/><circle cx="510" cy="492" r="56" fill="#fdfdfb"/>${word(510, 260, 'REAL DISC')}`)], tray: ['Tray', svg(1180, 920, `<rect width="1180" height="920" fill="#c9882b"/>${word(590, 480, 'TRAY')}`)], ...Object.fromEntries([['p1', 1, '#6b3fa0'], ['p2', 2, '#a03f5c'], ['p3', 2, '#3f8fa0']].map(([n, k, c]) => [n, ['Booklet', svg(1000 * k, 1000, `<rect width="${1000 * k}" height="1000" fill="${c}"/>${k > 1 ? word(500, 520, n + ' L') + word(1500, 520, n + ' R') : word(500, 520, n)}`)]])) };
+  await ctx.route('https://coverartarchive.org/**', r => { const parts = new URL(r.request().url()).pathname.split('/'); if (parts[2] === CDID) { if (!parts[3]) return r.fulfill({ headers, json: { images: Object.entries(SCANS).map(([n, [t]]) => ({ types: [t], comment: '', approved: true, thumbnails: { 500: `http://coverartarchive.org/release/${CDID}/${n}-500`, 1200: `http://coverartarchive.org/release/${CDID}/${n}-1200` } })) } }); return r.fulfill({ contentType: 'image/svg+xml', headers, body: SCANS[parts[3].split('-')[0]][1] }); }
+    const id = parts[2], h = parseInt(id.slice(0, 4), 16) % 360; return r.fulfill({ contentType: 'image/svg+xml', headers, body: `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500"><rect width="500" height="500" fill="hsl(${h} 45% 45%)"/><circle cx="250" cy="250" r="140" fill="hsl(${(h + 40) % 360} 60% 78%)"/></svg>` }); });
   await ctx.route('https://musicbrainz.org/ws/2/**', r => {
     const u = new URL(r.request().url()), rg = u.searchParams.get('release-group'), q = u.searchParams.get('query'), one = /release\/([\w-]+)$/.exec(u.pathname)?.[1];
     // 找封底时问的：只有 Discogs 上 901 那一版登记着，写明了有封底
-    if (/url-rels/.test(u.searchParams.get('inc') ?? '')) return r.fulfill({ headers, json: { 'release-count': 1, releases: [{ id: 'bacc0000-0000-4000-8000-000000000901', title: 'Test Album', date: '1981', country: 'US', 'label-info': [], media: [{ format: '12" Vinyl' }], 'cover-art-archive': { front: true, back: true }, relations: [{ url: { resource: 'https://www.discogs.com/release/901' } }] }] } });
+    if (/url-rels/.test(u.searchParams.get('inc') ?? '')) return r.fulfill({ headers, json: { 'release-count': 1, releases: [{ id: 'bacc0000-0000-4000-8000-000000000901', title: 'Test Album', date: '1981', country: 'US', 'label-info': [], media: [{ format: '12" Vinyl' }], 'cover-art-archive': { front: true, back: true }, relations: [{ url: { resource: 'https://www.discogs.com/release/901' } }] }, { id: CDID, title: 'Test CD', date: '2001', country: 'XE', 'label-info': [], media: [{ format: 'CD' }], 'cover-art-archive': { artwork: true, front: true, back: true, count: 6 }, relations: [{ url: { resource: 'https://www.discogs.com/release/' + SCANNED } }] }] } });
     // 一位有别名的歌手：两张专辑，一张出过黑胶，一张只登记了 CD
     if (u.pathname.endsWith('/artist')) return r.fulfill({ headers, json: { artists: /ceshi|测试/i.test(q) ? [{ id: 'who-1', name: '測試歌手', 'sort-name': 'Ceshi, Geshou', country: 'JP', aliases: [{ name: 'Geshou Ceshi' }] }] : [] } });
     if (u.searchParams.get('artist') === 'who-1') return r.fulfill({ headers, json: { 'release-group-count': 3, 'release-groups': [['abcd0000-0000-4000-8000-00000000000a', '黑膠專輯', 'Album', '1996'], ['abcd0000-0000-4000-8000-0000000000cd', '只有 CD', 'Album', '1999'], ['abcd0000-0000-4000-8000-00000000000b', '數位單曲', 'Single', '2020']].map(([id, title, t, d]) => ({ id, title, 'primary-type': t, 'secondary-types': [], 'first-release-date': d, 'artist-credit': [{ name: '測試歌手' }] })) } });
