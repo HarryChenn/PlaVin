@@ -16,10 +16,11 @@ export function canvas(w: number, h = w): [HTMLCanvasElement, Ctx] { const c = d
 export const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 export const lum = (hex: string) => { const [r, g, b] = rgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
 const disc = (g: Ctx, x: number, y: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-/** 画的封面上那张 CD：两道对着的反光，中间一圈透明的、一个大孔 */
-function compact(g: Ctx, x: number, y: number, r: number, f: string, paper: string) {
-  disc(g, x, y, r, f); g.save(); g.fillStyle = '#fff'; for (const [at, wide, a] of [[-0.9, 0.34, 0.2], [-0.9, 0.16, 0.26]]) for (const o of [0, Math.PI]) { g.globalAlpha = a; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, at + o - wide, at + o + wide); g.fill(); } g.restore();
-  disc(g, x, y, r * 0.37, paper); g.save(); g.globalAlpha = 0.45; disc(g, x, y, r * 0.35, f); g.restore(); disc(g, x, y, r * 0.125, paper);
+/** 画的封面上那张 CD：银色盘面，两道对着的彩虹反光，中间一圈透明的、一个大孔 */
+function compact(g: Ctx, x: number, y: number, r: number, paper: string) {
+  const c = g.createConicGradient(-0.75, x, y), hue = [['#c3c7cc', 0], ['#cfd3d8', 0.05], ['#f3d3dd', 0.075], ['#f8ecc4', 0.095], ['#ccefd6', 0.115], ['#c6dff6', 0.135], ['#dccff3', 0.155], ['#d3d6db', 0.185], ['#b4b9bf', 0.3], ['#c3c7cc', 0.5]] as const; for (const o of [0, 0.5]) for (const [k, at] of hue) c.addColorStop(o + at, k);
+  disc(g, x, y, r, '#a9aeb4'); g.fillStyle = c; g.beginPath(); g.arc(x, y, r * 0.985, 0, 7); g.fill(); g.lineWidth = r * 0.012; g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(x, y, r * 0.955, 0, 7); g.stroke();
+  disc(g, x, y, r * 0.38, paper); g.save(); g.globalAlpha = 0.5; disc(g, x, y, r * 0.37, '#d9dde1'); g.globalAlpha = 0.5; g.strokeStyle = '#8f959c'; g.lineWidth = r * 0.012; for (const k of [0.37, 0.29]) { g.beginPath(); g.arc(x, y, r * k, 0, 7); g.stroke(); } g.restore(); disc(g, x, y, r * 0.125, paper);
 }
 export function fit(g: Ctx, text: string, max: number, size: number, weight = 700, stretch = 100) {
   let s = size; do { g.font = `${weight} ${s}px ${FONT}`; (g as unknown as { fontStretch: string }).fontStretch = stretch < 90 ? 'condensed' : stretch > 110 ? 'expanded' : 'normal'; s *= 0.94; } while (g.measureText(text).width > max && s > 8);
@@ -82,7 +83,7 @@ export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist
   g.save(); g.scale(size / 1000, size / 1000); g.beginPath(); g.rect(0, 0, 1000, 1000); g.clip(); g.fillStyle = p0; g.fillRect(0, 0, 1000, 1000);
   if (a.plain) { g.strokeStyle = p1; g.lineWidth = 6; g.strokeRect(46, 46, 908, 908); g.strokeRect(62, 62, 876, 876); if (!inside) { // 两面各一首的，歌名分两行
     const name = printed(a.title), two = name.split(' / '), pair = two.length === 2 && name.length > 24; g.textAlign = 'center'; g.fillStyle = p2; if (pair) two.forEach((t, i) => { fit(g, t, 780, 50, 800); g.fillText(t, 500, 146 + i * 60); }); else { g.fillText(brief(g, printed(a.title), 760, 84, 800), 500, 200); } g.fillStyle = p1; g.fillText(brief(g, printedBy(a.artist), 760, 44, 500), 500, 262); g.textAlign = 'left'; } }
-  else if (!inside) { const q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : ink; if (CD) compact(g, 690, 690, 250, q, p0); else { disc(g, 690, 690, 250, q); disc(g, 690, 690, 86, p2); disc(g, 690, 690, 10, p0); } pair(166, 112); }
+  else if (!inside) { const q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : ink; if (CD) compact(g, 690, 690, 250, p0); else { disc(g, 690, 690, 250, q); disc(g, 690, 690, 86, p2); disc(g, 690, 690, 10, p0); } pair(166, 112); }
   // 纸张颗粒
   g.globalAlpha = 0.05; for (let i = 0; i < 2600; i++) { g.fillStyle = i % 2 ? '#fff' : '#000'; g.fillRect(R() * 1000, R() * 1000, 2.2, 2.2); }
   g.restore();
@@ -90,7 +91,7 @@ export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist
 
 /** 圆头像里没有封面图时：画一张小唱片，不留被圆边切断的字。配色照名字挑，几位并排不全是一个颜色 */
 export function drawFace(g: Ctx, size: number, a: Pick<Album, 'artist'>) {
-  const pal = PALETTES[a.artist.length % PALETTES.length], [p0, p1, p2] = pal, q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : inkOn(p0, pal); g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = q; g.fillRect(0, 0, 1000, 1000); if (CD) { compact(g, 500, 500, 340, p0, q); g.restore(); return; }
+  const pal = PALETTES[a.artist.length % PALETTES.length], [p0, p1, p2] = pal, q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : inkOn(p0, pal); g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = q; g.fillRect(0, 0, 1000, 1000); if (CD) { compact(g, 500, 500, 340, q); g.restore(); return; }
   g.strokeStyle = p0; g.lineWidth = 3; g.globalAlpha = 0.16; for (let r = 230; r < 480; r += 34) { g.beginPath(); g.arc(500, 500, r, 0, 7); g.stroke(); } g.globalAlpha = 1; disc(g, 500, 500, 176, p2); disc(g, 500, 500, 22, p0); g.restore();
 }
 /** 封面上哪一块最有看头：缩成 24×24 再比明暗起伏，细小的字缩没了，不会专挑有字的地方 */

@@ -10,9 +10,10 @@ import { drawCover, drawDiscIcon, drawFace, drawDiscPair, kraftSheet, loadArtFon
 import { L, M, tr } from '../i18n';
 import { CD } from '../medium';
 import { drawCaseIcon, drawCdIcon } from '../cd/icon';
+import { slender } from '../cd/strip';
 import { queueCover, spareCover, wants } from '../catalog';
 import { discogsToken, dress } from '../catalog/discogs';
-import { note, patience } from '../pics';
+import { note, patience, pic } from '../pics';
 import { pending, quickCover } from '../catalog/quick';
 import { dropArt } from '../catalog/arts';
 import { quadOf } from '../catalog/faces';
@@ -63,7 +64,7 @@ function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
 export const DiscIcon = (x: { p: Pressing; a: Album; size?: number; pair?: boolean }) => !CD ? <WaxIcon {...x} /> : x.pair ? <CaseIcon p={x.p} a={x.a} /> : <CdIcon {...x} />;
 function CaseIcon({ p, a }: { p: Pressing; a: Album }) {
   const ref = useRef<HTMLCanvasElement>(null), [face, setFace] = useState<HTMLImageElement>(); useEffect(() => { const f = (x: Album) => { if (x === a) setFace(faces.get(a)); }; f(a); waiting.add(f); return () => { waiting.delete(f); }; }, [a]);
-  useEffect(() => { const c = ref.current!, w = 264, h = 180; c.width = w; c.height = h; c.getContext('2d')!.drawImage(drawCaseIcon(w, h, p.cd, face, !!p.obi && /\bobi\b/i.test(p.notes ?? '')), 0, 0); }, [p, face]); return <span className="pack"><canvas ref={ref} /></span>;
+  useEffect(() => { const c = ref.current!, w = 264, h = 180; c.width = w; c.height = h; let on = true; const draw = (i?: HTMLImageElement) => { const g = c.getContext('2d')!; g.clearRect(0, 0, w, h); g.drawImage(drawCaseIcon(w, h, p.cd, i, !!p.obi && /\bobi\b/i.test(p.notes ?? '')), 0, 0); }; draw(face); /* 要读像素才认得出留白 */ if (face && p.cd?.case === 'snap') void pic(face.currentSrc).then(i => { if (i && on) draw(i); }); return () => { on = false; }; }, [p, face]); return <span className="pack"><canvas ref={ref} /></span>;
 }
 function CdIcon({ p, size = 56 }: { p: Pressing; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), { gold, small } = p.cd ?? {}; useEffect(() => { const c = ref.current!, s = size * 2; c.width = c.height = s; c.getContext('2d')!.drawImage(drawCdIcon(s, p.cd), 0, 0); }, [gold, size]); const w = small ? size * 0.72 : size; return <span className="disc-icon" style={{ width: size, height: size }}><canvas ref={ref} style={{ width: w, height: w }} /></span>;
@@ -104,10 +105,12 @@ export function errText(e: unknown) {
 }
 export function IconBtn({ label, on, children, ...x }: { label: string; on?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) { return <button className="ic" aria-label={label} title={label} aria-pressed={on} {...x}>{children}</button>; }
 
+/** 短冊的封面夹在方图正中、两边留白的：只露中间那一条 */
+const narrow = (e: React.SyntheticEvent) => { const i = e.target as HTMLImageElement; if (i.tagName !== 'IMG') return; const u = i.currentSrc; delete i.dataset.strip; void pic(u).then(x => { if (x && i.currentSrc === u && slender(x)) i.dataset.strip = ''; }); };
 /** 封套里露出半张唱片；胶色跟着版本走 */
 export function Sleeve({ a, p, out = 0, size = 480, seek }: { a: Album; p?: Pressing; out?: number; size?: number; seek?: boolean | 'slow' }) {
   // CD 装在塑料盒里：左边一条带齿的合页，封面嵌在盒盖里；纸做的包装就是一张封面
-  if (CD) { const kind = p?.cd?.case ?? 'jewel', box = /^(jewel|slim|fat)$/.test(kind); return <div className={`sleeve cdcase k-${kind}${box ? ' plastic' : ''}`} style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<div className="shell"><Cover a={a} size={size} url={p?.coverUrl} seek={seek} p={p} /></div></div>; }
+  if (CD) { const kind = p?.cd?.case ?? 'jewel', box = /^(jewel|slim|fat)$/.test(kind); return <div className={`sleeve cdcase k-${kind}${box ? ' plastic' : ''}`} style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<div className="shell" onLoadCapture={kind === 'snap' ? narrow : undefined}><Cover a={a} size={size} url={p?.coverUrl} seek={seek} p={p} /></div></div>; }
   return <div className="sleeve" style={{ '--out': out } as React.CSSProperties}>{p && <DiscIcon p={p} a={a} size={size / 2} />}<Cover a={a} size={size} url={a.source === 'archive' ? p?.sides[0]?.label : p?.coverUrl} seek={seek} p={p} /></div>;
 }
 /** Discogs 的 token 是可选的：不填也能找、能放，填了版本更全、有胶色 */
