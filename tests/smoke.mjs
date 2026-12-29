@@ -86,6 +86,10 @@ const PARTS = {
   for (const [kind, small, name, ok] of [['fat', false, '三四张的塑料盒厚一倍多，里面两层碟托', u => u.depth > 0.2], ['slim', false, '单曲的薄盒只有一半厚', u => u.depth < 0.06], ['snap', true, '八厘米单曲是窄长的一张对折纸壳', u => u.h > 1.6 && u.w < 0.9], ['book', false, '精装书式的左边带着书页', u => !!u.book && u.shell === 'digi'], ['paper', false, '纸袋正面是圆窗，不贴封面', u => !u.front && u.shell === 'slip']]) {
     await st(([kind, small]) => { const s = window.stage, p = s.pressing; return s.load(s.album, { ...p, coverUrl: kind === 'paper' ? undefined : p.coverUrl, cd: { ...p.cd, case: kind, small }, sides: p.sides.slice(0, 4) }); }, [kind, small]); await until(() => window.stage.held === 1); await settle(); ck(await st(f => new Function('u', 'return (' + f + ')(u)')(window.stage.sleeve.userData), String(ok)), name); await st(() => window.stage.goto(1)); await fast('打开', () => window.stage.T === 1); await shot('case-' + kind); ck(await S(() => { const s = window.stage, V = s.cam.position.constructor, r = s.record.getWorldPosition(new V()), b = s.sleeve.worldToLocal(r); return (s.sleeve.userData.shell === 'slip' || Math.abs(b.x) < s.sleeve.userData.w / 2) && Math.abs(b.y) < s.sleeve.userData.h / 2 && Math.abs(b.z) < s.sleeve.userData.depth / 2; }), '碟在盒子里'); await st(() => window.stage.goto(2)); await fast('碟拿出来', () => window.stage.T === 2);
   }
+  // 日版的侧标：纸封套的一直套着，翻盖的一打开就摘掉，合上又在
+  for (const [kind, name, on] of [['mini', '纸封套的侧标套着，抽碟也不用摘', true], ['digipak', '折页纸盒一打开，侧标就摘掉', false]]) {
+    await st(kind => { const s = window.stage, p = s.pressing; return s.load(s.album, { ...p, obi: true, shots: undefined, cd: { ...p.cd, case: kind, small: false } }); }, kind); await until(() => window.stage.held === 1); await settle(); const obi = () => S(() => window.stage.sleeve.userData.obi?.visible); const shut = await obi(); await st(() => window.stage.goto(1)); await fast('打开', () => window.stage.T === 1); ck(shut === true && await obi() === on, name); await shot('obi-' + kind);
+  }
  },
  async pages() {
   // 版本多的专辑：按编号、国家、胶色找，回车选中第一个
