@@ -1,4 +1,5 @@
 import { CD, R } from '../medium';
+import { machineOf } from '../cd/names';
 import { CdStage } from '../cd/stage';
 import { trackNo } from '../cd/words';
 import { knownBack } from '../catalog/back';
@@ -9,7 +10,7 @@ import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Armchair, ChevronLeft, ExternalLink, Heart, Images, Library, Lightbulb, Link2, ListMusic, MonitorPlay, Music, Play, Plus, RotateCw, Search, SkipForward, Square, SwitchCamera, Unlink, Volume2, X } from 'lucide-react';
 import { getAlbum, getPressing, leadOf, queueCover, type Source } from '../catalog';
-import { fold } from '../catalog/all';
+import { fold, loadAll, state as all } from '../catalog/all';
 import { type Found, searchAll, ready, sift } from '../catalog/seek';
 import { plainAsk } from '../catalog/plain';
 import type { Album, Pressing, Track } from '../catalog/types';
@@ -51,7 +52,7 @@ const spinText = (r: number) => L(`${rpmText(r)} 转`, `${rpmText(r)} rpm`);
 
 /** 还没进唱机页就先把模型取下来 */
 function Haul({ done }: { done: boolean }) { const [part, set] = useState(0); useEffect(() => { if (done) return set(1); const t = setInterval(() => set(carried()), 150); return () => clearInterval(t); }, [done]); return <Moving done={done} part={part} />; }
-const fetched = new Set<string>(), peek = (r: RoomSpec) => { if (fetched.has(r.id)) return; fetched.add(r.id); return fetchModels(r.deck, r.id, roomTiles(r)); };
+const fetched = new Set<string>(), peek = (r: RoomSpec) => { if (fetched.has(r.id)) return; fetched.add(r.id); return CD ? fetchModels('', r.id, roomTiles(r), 'cd-' + machineOf(r.deck).id) : fetchModels(r.deck, r.id, roomTiles(r)); };
 export const warm = () => peek(savedRoom());
 
 export default function Player({ src, id, pid }: { src: Source; id: string; pid: string }) {
@@ -164,7 +165,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
         <IconBtn label={L('曲目', 'Tracks')} on={panel === 'tracks'} onClick={() => toggle('tracks')}><ListMusic /></IconBtn>
       </div></header>
     {err && <div className="sheet" role="alert"><p>{err}</p>{st && <button onClick={() => setAgain(n => n + 1)}><RotateCw />{L('再试一次', 'Try again')}</button>}</div>}
-    {panel === 'views' && st && ready && <aside ref={box} className="panel views" aria-label={L('视角', 'View')}><ul>{VIEWS.map(([v, zh, en]) => <li key={v}><button aria-pressed={view === v} onClick={() => { st.setView(v); setPanel(''); }}><Glimpse st={st} v={v} />{L(zh, en)}</button></li>)}</ul></aside>}
+    {panel === 'views' && st && ready && <aside ref={box} className="panel views" aria-label={L('视角', 'View')}><ul>{VIEWS.map(([v, zh, en]) => <li key={v}><button aria-pressed={view === v} onClick={() => { st.setView(v); setPanel(''); }}><Glimpse st={st} v={v} />{CD && v === 'needle' ? s?.table.id === 'muji' ? L('碟面', 'Disc') : L('显示屏', 'Display') : L(zh, en)}</button></li>)}</ul></aside>}
     {panel === 'faces' && (faced || tagged || within) && a && p && s && <Faces gate={within} tag={tagged ? s.sideIndex : undefined} boxRef={box} a={p.title ? { ...a, title: p.title } : a} p={p} rear={s.rear} turn={r => st!.showFace(r)} mended={() => { if (faced) st!.reface(); st!.relabel(); addRecent(a, p); renew(a, p); setKept(n => n + 1); }} trimmed={() => st!.recut()} close={() => setPanel('')} />}
     {panel === 'crate' && <aside ref={box} className={typing ? 'panel tall' : 'panel'} aria-label={M('换唱片', 'Records', '换 CD', 'CDs')}>
       <div className="head"><h2>{L('换一张', 'Pick another')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
@@ -172,7 +173,7 @@ export default function Player({ src, id, pid }: { src: Source; id: string; pid:
     </aside>}
     {panel === 'table' && p && s && <aside ref={box} className="panel" aria-label={L('场景', 'Scene')}>
       <div className="head"><h2>{L('场景', 'Scene')}</h2><IconBtn label={L('关闭', 'Close')} onClick={() => setPanel('')}><X /></IconBtn></div>
-      <ul className="decks" ref={reveal}>{ROOMS.map(r => <li key={r.id}><button aria-pressed={s.room.id === r.id} aria-busy={s.arranging && s.room.id === r.id} onPointerEnter={() => void (r.id !== s.room.id && peek(r))} onClick={() => void st!.setRoom(r.id)}><img src={THUMB[`./rooms/${r.id}.webp`]} alt="" width="320" height="220" /><span>{tr(r.name)}<small>{roomSays(r)}</small></span></button></li>)}</ul>
+      <ul className="decks" ref={reveal}>{ROOMS.map(r => <li key={r.id}><button aria-pressed={s.room.id === r.id} aria-busy={s.arranging && s.room.id === r.id} onPointerEnter={() => void (r.id !== s.room.id && peek(r))} onClick={() => void st!.setRoom(r.id)}><img src={THUMB[`./rooms/${CD ? 'cd-' : ''}${r.id}.webp`]} alt="" width="320" height="220" /><span>{tr(r.name)}<small>{roomSays(r)}</small></span></button></li>)}</ul>
       <p className="aside">{p.rpm === 78 && !turntable(s.room.deck).speeds.includes(78) && L('这台唱机没有 78 转，老唱片改用 Victor V 留声机放。', 'This turntable has no 78 rpm, so old records play on a Victor V gramophone. ')}{M('唱机照实物仿建，型号和商标归各自的所有者，与本站无关。', 'Modeled on the real turntables. Names and trademarks belong to their owners, who have no connection with this site.', 'CD 机照实物仿建，型号和商标归各自的所有者，与本站无关。', 'Modeled on the real CD players. Names and trademarks belong to their owners, who have no connection with this site.')}</p>
     </aside>}
     {panel === 'tracks' && p && s && <aside ref={box} className="panel list" aria-label={L('曲目', 'Tracks')}>
@@ -238,7 +239,7 @@ async function seekCover(x: ShelfItem): Promise<string | undefined> {
 /** 柜子里的唱片：收藏的、最近放过的，再加上精选；打字就在全部唱片里找，点哪张就换哪张 */
 function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱机上这张 */ a?: Album; label?: string; go: () => void; /** 在打字、在看搜索结果：手机上面板要占满，不被键盘挡住 */ seeking: (on: boolean) => void }) {
   const [pk, setPk] = useState<Album[]>([]), [q, setQ] = useState(''), [got, setGot] = useState<Found>(), [busy, setBusy] = useState(''), [bad, setBad] = useState(''), [like, setLike] = useState<Row[]>([]), [focus, setFocus] = useState(false), field = useRef<HTMLInputElement>(null), alive = useRef(true), text = plainAsk(q), typing = focus || !!q;
-  useEffect(() => { let on = true; void picks().then(l => { if (on) setPk(l); void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); alive.current = true; const t = setTimeout(ready, 200); return () => { on = alive.current = false; clearTimeout(t); }; }, []);
+  useEffect(() => { let on = true; void (CD ? loadAll().then(() => all.list.slice(0, 60).map(e => e.a)) : picks()).then(l => { if (on) setPk(l); if (!CD) void loadCovers(l).then(() => { if (on) setPk([...l]); }); }); alive.current = true; const t = setTimeout(ready, 200); return () => { on = alive.current = false; clearTimeout(t); }; }, []);
   useEffect(() => { let on = true; if (cur) rowsFor(cur, label).then(r => { if (on) setLike(r); }, () => {}); return () => { on = false; }; }, [cur?.id, label]);
   useEffect(() => { seeking(typing); return () => seeking(false); }, [typing]);
   useKeyboard();
@@ -246,7 +247,7 @@ function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱�
   const [held] = useState(() => [...readShelf('saved'), ...readShelf('recent')]), { mine, rest } = useMemo(() => {
     const seen = new Set([text ? '' : now.replace(/^picks\//, 'discogs/')]), once = (k: string) => !seen.has(k) && !!seen.add(k), mark = (a: { artist: string; title: string }) => fold(`${tongues(a.artist)[0]} ${tongues(a.title)[0]}`);
     const mine = sift(held, text).filter(x => once(`${homeOf(x.src)}/${x.id}`)).slice(0, text ? 24 : undefined).map(x => ({ a: albumOf(x), pid: x.pid, url: x.pressing.coverUrl })); if (text) return { mine, rest: [] };
-    const same = new Set(mine.map(m => mark(m.a))); if (cur) same.add(mark(cur)); return { mine, rest: pk.filter(a => once(`discogs/${a.id}`) && !same.has(mark(a))).map(a => ({ a, pid: a.star ?? a.pressings[0].id, url: undefined })) };
+    const same = new Set(mine.map(m => mark(m.a))); if (cur) same.add(mark(cur)); return { mine, rest: pk.filter(a => once(`discogs/${a.id}`) && !same.has(mark(a))).map(a => ({ a, pid: a.star ?? a.pressings[0]?.id ?? '', url: undefined })) };
   }, [held, text, now, pk, cur?.id]), had = new Set(mine.map(x => x.a.id)), hit = got && text ? got : undefined, songs = hit?.songs ?? [], list = hit?.list.filter(a => !had.has(a.id)).slice(0, 60) ?? [];
   const racks = [...mine, ...rest], [shown, end] = useMore(racks.length, 40);
   // 搜到的还不知道有哪些版本：先取资料，用最早的（精选用指定的）那一版。从歌曲点进来的，放上去就落到那首
@@ -260,10 +261,10 @@ function Crate({ now, a: cur, label = '', go, seeking }: { now: string; /** 唱�
   const no = new Map(hit?.of === text ? hit.nos.map(x => [x.e.a.id, x]) : []), open = (a: Album, song?: string) => ({ href: `${R}/album/${a.source}/${encodeURIComponent(a.id)}`, 'aria-busy': busy === a.id + (song ?? ''), onClick: (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (!busy) void take(a, song, song ? undefined : no.get(a.id)?.p.id); } });
   return <><form className="seek" role="search" onSubmit={e => { e.preventDefault(); field.current?.blur(); }}><Search /><input ref={field} type="search" enterKeyHint="search" value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} placeholder={L('唱片、艺人、歌名、编号或条码', 'Album, artist, song or barcode')} aria-label={L('搜索唱片、艺人、歌曲或唱片编号', 'Search albums, artists, songs or catalog numbers')} />{q ? <IconBtn label={L('清空', 'Clear')} onClick={() => { setQ(''); field.current?.focus(); }}><X /></IconBtn> : <ScanBtn onFound={setQ} />}</form>
     {!text && like.map(r => <section className="like" key={rowLink(r)}><h3>{rowName(r)}<a href={rowLink(r)}>{L('全部', 'See all')}</a></h3><Strip n={r.list.length}>{r.list.map(({ a }) => <li key={a.id}><a {...open(a)}><Cover a={a} size={240} seek="slow" /><strong>{titleOf(a)}</strong><span>{r.by ? a.year : artistOf(a.artist)}</span></a></li>)}</Strip></section>)}
-    {!text && <h3>{mine.length ? M('收藏、最近放过的和精选', 'Saved, recent and picks', '收藏和最近放过的', 'Saved and recent') : L('精选', 'Picks')}<a href={`${R}/`}>{M('全部唱片', 'All records', '全部 CD', 'All CDs')}</a></h3>}
+    {!text && <h3>{mine.length ? M('收藏、最近放过的和精选', 'Saved, recent and picks', '收藏、最近放过的和热门的', 'Saved, recent and popular') : M('精选', 'Picks', '热门', 'Popular')}<a href={`${R}/`}>{M('全部唱片', 'All records', '全部 CD', 'All CDs')}</a></h3>}
     {bad && <p className="bad" role="alert">{bad}</p>}
     {text && <p role="status">{saidOf(text, hit, !list.length && !songs.length && !mine.length)}</p>}
-    <ul className="crates">{racks.slice(0, shown).map(({ a, pid, url }) => <li key={a.source + a.id}><a href={`${R}/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(pid)}`} onClick={go}><Cover a={a} size={240} url={url} seek="slow" /><strong>{titleOf(a)}</strong><span>{artistOf(a.artist)}</span></a></li>)}
+    <ul className="crates">{racks.slice(0, shown).map(({ a, pid, url }) => <li key={a.source + a.id}><a {...pid ? { href: `${R}/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(pid)}`, onClick: go } : open(a)}><Cover a={a} size={240} url={url} seek="slow" /><strong>{titleOf(a)}</strong><span>{artistOf(a.artist)}</span></a></li>)}
       {songs.map(x => <li key={'s' + x.a.id + x.title}><a {...open(x.a, x.title)}><Cover a={x.a} size={240} seek="slow" /><strong><Music />{songOf(x.title)}</strong><span>{artistOf(x.artist)} · {titleOf(x.a)}</span></a></li>)}
       {list.map(a => <li key={a.source + a.id}><a {...open(a)}><Cover a={a} size={240} seek="slow" /><strong>{titleOf(a)}</strong><span>{artistOf(a.artist)}{no.has(a.id) && ` · ${no.get(a.id)!.no}`}</span></a></li>)}</ul><div ref={end} /></>;
 }
@@ -290,6 +291,7 @@ function Overlay({ st, p, onShelf }: { st: Stage; p: Pressing; onShelf: () => vo
     const disc = (i: number) => [p.sides[i * 2], p.sides[i * 2 + 1]].filter(Boolean).map(x => x.name).join('/');
     const pads: Record<string, string> = { off: L('停止，收回唱臂', 'Stop and return the arm'), cueup: L('抬起唱臂', 'Lift the arm'), cuedown: L('放下唱臂', 'Lower the arm'), cuein: L('往里移，按住一直走', 'Move in, hold to keep going'), cueout: L('往外移，按住一直走', 'Move out, hold to keep going') };
     const cds: Record<string, string> = { open: L('开仓 / 关仓', 'Open / close'), play: L('播放', 'Play'), pause: L('暂停', 'Pause'), stop: L('停止', 'Stop'), prev: L('上一首', 'Previous track'), next: L('下一首', 'Next track'), door: L('仓门，按一下或者拖', 'Tray: tap or drag'), lift: L('把碟拿出来', 'Take the disc out'), deck: L('放进 CD 机', 'Put it in the player'), store: L('收回盒子', 'Put it back in the case'), leaf: L('翻开盒子', 'Open the case'), shelf: L('换一张 CD', 'Pick another CD') };
+    if (CD && st.state().table.id === 'muji') cds.play = L('拉绳：拉一下放，再拉一下停', 'Cord: pull to play, pull again to stop');
     const names = (h: string) => (CD ? cds[h] : undefined) ?? pads[h] ?? (h === 'start' ? st.state().table.at.off ? L('开始，自己落针', 'Start, drops the needle itself') : L('启动 / 停止', 'Start / stop') : h.startsWith('rpm') ? spinText(+h.slice(3)) : h === 'cue' ? L('抬臂杆', 'Cue lever') : h === 'vol' ? L('音量，拖动旋转', 'Volume, drag to turn') : h === 'arm' ? L('唱臂', 'Tonearm') : h === 'power' ? L('电源', 'Power') : h === 'deck' ? L('放上唱盘', 'Place on the platter') : h === 'store' ? L('收回封套', 'Put the record away') : h === 'hold' ? L('拿起来', 'Pick it up') : h.startsWith('mate') ? L(`拿 ${disc(+h.slice(4))} 这张`, `Take the disc with ${disc(+h.slice(4))}`) : h === 'platter' ? L('用手拨唱盘', 'Spin the platter by hand') : h === 'lamp' ? L('开关灯', 'Lights') : h === 'shelf' ? M('换一张唱片', 'Pick another record', '换一张 CD', 'Pick another CD') : h.startsWith('wall') ? wallName(st, h) : '');
     st.onHover = (h, x, y) => { const e = tip.current; if (!e) return; const n = h && names(h); e.classList.toggle('show', !!n); if (n) { e.textContent = n; e.style.transform = `translate(${x}px,${y}px) translate(-50%,1.6rem)`; } };
     st.onShelf = onShelf;

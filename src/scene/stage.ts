@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CD } from '../medium';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Album, Pressing, Rpm, Track } from '../catalog/types';
 import { buildGroove, dimsOf, dropFor, radiusFor, type GrooveMap, type NeedleSpot } from '../audio/groove';
@@ -354,7 +355,7 @@ export class Stage {
     if (here && this.T >= 3 && this.Tgoal === 3 && this.deck.groove && !this.deck.atRest) { this.stopAuto(); this.cueTrack(track); return; }
     if (!this.fits) { const load = this.loadId; this.sayFit(); await this.fit(); if (this.dead || load !== this.loadId || !this.fits) return; }
     const { ok, until } = this.script(), disc = side >> 1, was = this.view; this.brisk = this.shown || quick; const name = this.pressing!.sides[side]?.name ?? '';
-    if (this.T > 2.5 && !here) { this.setView('auto'); this.say(disc === this.discIndex ? L(`翻到 ${name} 面`, `Flipping to side ${name}`) : L(`换到 ${name} 面那张`, `Changing to the disc with side ${name}`)); }
+    if (this.T > 2.5 && !here) { this.setView('auto'); this.say(CD ? L(`换第 ${name} 张`, `Changing to disc ${name}`) : disc === this.discIndex ? L(`翻到 ${name} 面`, `Flipping to side ${name}`) : L(`换到 ${name} 面那张`, `Changing to the disc with side ${name}`)); }
     if (disc !== this.discIndex && !await this.exchange(disc, until)) return;
     for (const t of [1, 2, 3]) {
       if (t === 3 && this.side !== side) { if (!await this.still(until)) return; this.flipDisc(); if (!await until(() => this.flip === this.flipGoal)) return; await wait(150); if (!ok()) return; }
@@ -561,6 +562,7 @@ export class Stage {
   /** 键盘上下键：旋钮跟着转，旁边写着数；镜头没对着，就写在提示里 */
   nudge(d: number) { this.setVolume(Math.round((this.audio.volume + d) * 20) / 20); const [x, y] = this.spotOf('vol'), seen = x > 40 && y > 90 && x < this.el.clientWidth - 40 && y < this.el.clientHeight - 10; if (seen) { this.turned = performance.now(); /* 马上写出来，不等下一帧 */ this.onFrame?.(); } else this.say(L(`音量 ${Math.round(this.audio.volume * 100)}`, `Volume ${Math.round(this.audio.volume * 100)}`)); }
   turned = -1e4;
+  /** 镜头对焦在哪里 */ protected sharp() { return this.rig.stylus.getWorldPosition(this.tip); }
   protected focus = new Focus(); protected lens = true; protected tip = new THREE.Vector3();
   protected keen = new Sharp(); protected calm = matchMedia('(prefers-reduced-motion: reduce)').matches; protected debug = /debug(?!=live)/.test(location.search);
   /** 画多细由它看着办（scene/sharp.ts）；降到最低还不够就停阴影 */
@@ -588,7 +590,7 @@ export class Stage {
     this.hifi.update(this.audio.meter(), this.audio.volume, dt); this.reflect(); this.stain.follow(this.record, this.light, THREE.MathUtils.smoothstep(this.T, 1, 1.4)); this.paint(); this.onFrame?.();
   };
   protected paint() {
-    this.shade(); if (this.looks.length) this.look(); this.r.render(this.scene, this.cam); if (this.lens) this.focus.apply(this.r, this.scene, this.cam, this.view === 'free' ? this.ctl.target : this.rig.stylus.getWorldPosition(this.tip)); const { x: w, y: h } = this.span; this.panes.follow(this.cam, w, h, d => this.lens ? this.focus.haze(d) * h * 0.6 : 0);
+    this.shade(); if (this.looks.length) this.look(); this.r.render(this.scene, this.cam); if (this.lens) this.focus.apply(this.r, this.scene, this.cam, this.view === 'free' ? this.ctl.target : this.sharp()); const { x: w, y: h } = this.span; this.panes.follow(this.cam, w, h, d => this.lens ? this.focus.haze(d) * h * 0.6 : 0);
   }
   /** 走过真实的一小段时间：以正在放的声音为准，唱针跟着它 */
   protected run(dt: number) { this.audio.live = true; this.warp(dt); this.audio.live = false; this.audio.align(this.deck); }

@@ -3,7 +3,7 @@ import { clear } from './clear';
 import type { Album, Pressing, Side, Track } from '../catalog/types';
 import { songOf, titleOf, artistOf } from '../catalog/named';
 import { canvasTex } from '../scene/record';
-import { FONT, brief, canvas, type Ctx, drawCover, fit, lum, paletteOf, trim } from '../scene/art';
+import { FONT, canvas, type Ctx, drawCover, fit, lum, paletteOf, trim } from '../scene/art';
 import { deep, hottest, vivid } from '../scene/paper';
 import { rng } from '../rng';
 import { pierce, type Side as Face } from '../scene/pane';
@@ -91,4 +91,3 @@ export function buildDisc(a: Album, p: Pressing, k: number, cover?: CanvasImageS
 }
 /** 盒子里歌词本、封底要用的：一共多长 */
 export const totalOf = (l: Track[]) => l.reduce((n, t) => n + t.duration, 0), sidesOf = (p: Pressing): Side[] => p.sides.filter((_, i) => i % 2 === 0);
-export { brief };

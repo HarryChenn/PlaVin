@@ -1,4 +1,4 @@
-import { R } from '../medium';
+import { CD, R } from '../medium';
 import { artistOf, titleOf } from '../catalog/named';
 import { useEffect, useRef, useState } from 'react';
 import { type Entry, fold, keep } from '../catalog/all';
@@ -15,7 +15,7 @@ const SHOW = 6, WIDE = 4000;
 export interface Row { by?: string; label?: string; style?: string; list: Entry[] }
 const kept = new Map<string, Row[]>();
 /** 这一排叫什么、全部在哪一页 */
-export const rowName = ({ by, label: l, style: s }: Row) => s ? L(`更多${/^[a-z]/i.test(styleName(s)) ? ' ' : ''}${styleName(s)}`, `More ${s}`) : by ? L(`${artistOf(by)}${/[\u3040-\u9fff]$/.test(artistOf(by)) ? '' : ' '}的其他唱片`, `More by ${artistOf(by)}`) : L(`${l} 的其他唱片`, `More on ${l}`);
+export const rowName = ({ by, label: l, style: s }: Row) => s ? L(`更多${/^[a-z]/i.test(styleName(s)) ? ' ' : ''}${styleName(s)}`, `More ${s}`) : by ? L(`${artistOf(by)}${/[\u3040-\u9fff]$/.test(artistOf(by)) ? '' : ' '}的其他${CD ? ' CD' : '唱片'}`, `More by ${artistOf(by)}`) : L(`${l} 的其他${CD ? ' CD' : '唱片'}`, `More on ${l}`);
 export const rowLink = ({ by, label: l, style: s }: Row) => s ? `${R}/style/${encodeURIComponent(s)}` : by ? `${R}/by/${encodeURIComponent(by)}` : `${R}/label/${encodeURIComponent(l!)}`;
 /** 听着这张，还可以听哪些：这位艺人的，不够就这家厂牌的、这种风格的 */
 export async function rowsFor(a: Album, label: string): Promise<Row[]> {

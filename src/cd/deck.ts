@@ -25,7 +25,8 @@ export class CdDeck extends Deck {
   toc = 0;
   /** 放到整张的第几秒 */
   get elapsed() { const g = this.groove, s = this.spot; if (!g) return 0; let n = 0; for (const b of g.bands) { if (b.track === s.track) return n + s.time; if (b.r1 < this.armR) return n; n += b.play; } return n; }
-  private get aim() { return this.motor && !this.hand ? spinAt(headR(this.elapsed)) : 0; }
+  /** 读目录时也在转：目录在最里圈 */ reading = false;
+  private get aim() { return this.motor && !this.hand ? spinAt(headR(this.elapsed)) : this.reading ? spinAt(0.25) : 0; }
   get playing() { return this.rpm > 150 && this.motor; }
   touch() {} push() {}
   step(dt: number) {
