@@ -40,7 +40,7 @@ export class Panes {
     const on = () => { if (this.all.get(key) !== p || p.ok) return; p.ok = true; p.own = p.skin(); wear(p, p.own); this.worn(p.mesh); }; img.onload = on; if (!same) { img.alt = ''; img.draggable = false; box.style.display = 'none'; img.src = h.url; box.append(img, wash); this.el.append(box); } else if (img.complete && img.naturalWidth) on();
   }
   /** 裁过的照片，只露出圈起来的那一块 */
-  private cut(p: Pane) { const q = quadOf(p.url); p.quad = p.half === undefined ? q : halfOf(q ?? WHOLE, p.half); const s = p.img.style; s.objectFit = p.quad ? 'fill' : ''; s.transformOrigin = '0 0'; s.transform = p.quad ? warpCss(p.quad, N) : ''; }
+  private cut(p: Pane) { const q = p.round ? undefined : quadOf(p.url); p.quad = p.half === undefined ? q : halfOf(q ?? WHOLE, p.half); const s = p.img.style; s.objectFit = p.quad ? 'fill' : ''; s.transformOrigin = '0 0'; s.transform = p.quad ? warpCss(p.quad, N) : ''; }
   /** 刚重新裁过 */
   recut() { for (const p of this.all.values()) this.cut(p); }
   /** 只留这些 */
