@@ -14,7 +14,7 @@ import { SHAPE } from '../catalog/shape';
 import { countryName } from '../catalog/country';
 import { detail, hueText, lookText, makerText } from '../catalog/terms';
 import { calledOf } from '../catalog/nick';
-import { pickOut, wordsIn } from '../catalog/presses';
+import { pickOut, tagsOf, wordsIn } from '../catalog/presses';
 import { styleName } from '../catalog/styles';
 import { isSaved, toggleSaved } from '../catalog/shelf';
 import { getLang, L, tr, useLang } from '../i18n';
@@ -95,8 +95,9 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
   const maker = useRef(place.label); useEffect(() => { place.label = ''; }, []);
   const choose = (p: string) => { setSel(p); settle(`#/album/${src}/${encodeURIComponent(id)}/${encodeURIComponent(p)}`); };
   useEffect(() => { const l = fold(maker.current); if (busy || !a || !l) return; maker.current = ''; const p = !sel && byYear(a.pressings).find(p => fold(p.label).includes(l)); if (p) choose(p.id); }, [a, busy]);
-  const rows = useMemo(() => { const l = byYear(a?.pressings ?? []).filter(p => !land || p.country === land); return ask.trim() ? pickOut(l, ask, p => wordsIn({ year: p.year, lands: [p.country, countryName(p.country)], code: p.barcode, rest: [p.catno, p.label, hueText(p), p.look.text, p.notes, ...detail(p)] })) : l; }, [a, land, tick, ask, getLang()]);
-  const picked = a?.pressings.find(p => p.id === sel) ?? rows.find(p => p.id === a?.star) ?? rows[0], want = !busy && picked && !picked.sides.length ? picked.id : '';
+  const pool = useMemo(() => byYear(a?.pressings ?? []).filter(p => !land || p.country === land), [a, land, tick]), rows = useMemo(() => ask.trim() ? pickOut(pool, ask, p => wordsIn({ tags: tagsOf(p), year: p.year, lands: [p.country, countryName(p.country)], code: p.barcode, rest: [p.catno, p.label, hueText(p), p.look.text, p.notes, ...detail(p)] })) : pool, [pool, ask, getLang()]);
+  // 打字只筛下面的列表，上面选中的那一版不跟着换，点了才换
+  const picked = a?.pressings.find(p => p.id === sel) ?? pool.find(p => p.id === a?.star) ?? pool[0], want = !busy && picked && !picked.sides.length ? picked.id : '';
   // 哪几首有整首的视频，和版本资料存在一起
   const [find, setFind] = useState<{ id: string; f: Find; spot?: Spot }>(); useEffect(() => { let on = true; Promise.all([src === 'discogs' || src === 'picks' ? deepVideos(id).catch(() => undefined) : undefined, place.song ? deepSpot(id, place.song) : undefined]).then(([f, spot]) => { if (on) setFind({ id, f: withLinks(`${src}/${id}`, f), spot }); }, () => {}); return () => { on = false; }; }, [src, id]); const vids = find?.id === id ? find.f : undefined, spot = find?.id === id ? find.spot : undefined;
   const { grid, spec } = useSteady(), songs = useRef<Pressing | undefined>(undefined); if (picked?.sides.length) songs.current = picked; else if (songs.current && !a?.pressings.includes(songs.current)) songs.current = undefined;
