@@ -56,9 +56,16 @@ function Art({ a, size = 480, url, seek, p, round }: CoverProps) {
     const e = img.current; if (!e || !src || src === got || slow) return; let t = 0; const o = new IntersectionObserver(l => { clearTimeout(t); if (l.some(x => x.isIntersecting)) t = window.setTimeout(() => { if (e.complete) return; note(src, false); setLate(l => [...l, src]); void loadArtFont(a.title + a.artist).then(() => { const c = document.createElement('canvas'); void paint(c, Math.min(size, 480), a, p, round); setStand(c.toDataURL('image/jpeg', 0.85)); }); }, patience(src)); });
     o.observe(e); return () => { clearTimeout(t); o.disconnect(); };
   }, [src, got, slow, a, size]);
-  useEffect(() => { const c = ref.current; if (!c) return; const go = () => void paint(c, size, a, p, round); go(); void loadArtFont(a.title + a.artist + (p?.label ?? '')).then(go); }, [a, size, src, p]);
+  useEffect(() => { const c = ref.current; if (!c) return; let off = soon(c, () => void paint(c, size, a, p, round)), on = true; void loadArtFont(a.title + a.artist + (p?.label ?? '')).then(() => { if (on) off = soon(c, () => void paint(c, size, a, p, round)); }); return () => { on = false; off(); }; }, [a, size, src, p]);
   if (hold) return <div className="cover" role="img" aria-label={alt} />; const quad = src && !round && quadOf(src); if (quad) return <Cut src={src} quad={quad} alt={alt} bad={() => setBad(l => [...l, src])} />;
   return src ? <img ref={img} className="cover" src={src} alt={alt} loading="lazy" style={slow && stand ? { background: `url(${stand}) center/cover`, color: 'transparent' } : undefined} onLoad={e => { note(src, true); setGot(src); if (!bag && !faces.has(a)) { faces.set(a, e.currentTarget); waiting.forEach(f => f(a)); } }} onError={() => { dropArt(src); setBad(l => [...l, src]); }} /> : <canvas ref={ref} className="cover" role="img" aria-label={alt} />;
+}
+/** 画的封面、小唱片图标：快滚到了才画，一帧画几张就让出来。首页一下露出几十张，一口气画完，慢的手机要卡一两秒 */
+const jobs = new Map<Element, () => void>(), near = new Set<Element>(); let eye: IntersectionObserver | undefined, busy = 0;
+const work = () => { busy = 0; const end = performance.now() + 8; for (const e of near) { const f = jobs.get(e); near.delete(e); jobs.delete(e); eye?.unobserve(e); f?.(); if (performance.now() > end) break; } if (near.size) busy = requestAnimationFrame(work); };
+function soon(e: Element, f: () => void) {
+  eye ??= new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting && jobs.has(x.target)) near.add(x.target); else near.delete(x.target); if (near.size && !busy) busy = requestAnimationFrame(work); }, { rootMargin: '300px' });
+  jobs.set(e, f); eye.unobserve(e); eye.observe(e); return () => { jobs.delete(e); near.delete(e); eye!.unobserve(e); };
 }
 /** 版本的小图：黑胶按胶色画，CD 画读取面，版本格子上（pair）画盒子 */
 export const DiscIcon = (x: { p: Pressing; a: Album; size?: number; pair?: boolean }) => !CD ? <WaxIcon {...x} /> : x.pair ? <CaseIcon p={x.p} a={x.a} /> : <CdIcon {...x} />;
@@ -67,12 +74,12 @@ function CaseIcon({ p, a }: { p: Pressing; a: Album }) {
   useEffect(() => { const c = ref.current!, w = 264, h = 180; c.width = w; c.height = h; let on = true; const draw = (i?: HTMLImageElement) => { const g = c.getContext('2d')!; g.clearRect(0, 0, w, h); g.drawImage(drawCaseIcon(w, h, p.cd, i, !!p.obi && /\bobi\b/i.test(p.notes ?? '')), 0, 0); }; draw(face); /* 要读像素才认得出留白 */ if (face && p.cd?.case === 'snap') void pic(face.currentSrc).then(i => { if (i && on) draw(i); }); return () => { on = false; }; }, [p, face]); return <span className="pack"><canvas ref={ref} /></span>;
 }
 function CdIcon({ p, size = 56 }: { p: Pressing; size?: number }) {
-  const ref = useRef<HTMLCanvasElement>(null), { gold, small } = p.cd ?? {}; useEffect(() => { const c = ref.current!, s = size * 2; c.width = c.height = s; c.getContext('2d')!.drawImage(drawCdIcon(s, p.cd), 0, 0); }, [gold, size]); const w = small ? size * 0.72 : size; return <span className="disc-icon" style={{ width: size, height: size }}><canvas ref={ref} style={{ width: w, height: w }} /></span>;
+  const ref = useRef<HTMLCanvasElement>(null), { gold, small } = p.cd ?? {}; useEffect(() => { const c = ref.current!, s = size * 2; return soon(c, () => { c.width = c.height = s; c.getContext('2d')!.drawImage(drawCdIcon(s, p.cd), 0, 0); }); }, [gold, size]); const w = small ? size * 0.72 : size; return <span className="disc-icon" style={{ width: size, height: size }}><canvas ref={ref} style={{ width: w, height: w }} /></span>;
 }
 function WaxIcon({ p, a, size = 56, pair }: { p: Pressing; a: Album; size?: number; pair?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), look = p.look, pic = [look, ...p.looks ?? []].some(l => l.style === 'picture'), [face, setFace] = useState<HTMLImageElement>();
   useEffect(() => { if (!pic) return; const f = (x: Album) => { if (x === a) setFace(faces.get(a)); }; f(a); waiting.add(f); return () => { waiting.delete(f); }; }, [a, pic]);
-  useEffect(() => { const c = ref.current!, s = size * 2; c.width = c.height = s; c.getContext('2d')!.drawImage((pair ? drawDiscPair : drawDiscIcon)(s, p, a, pic ? face : undefined), 0, 0); }, [p, look, a, size, pair, pic, face]);
+  useEffect(() => { const c = ref.current!, s = size * 2; return soon(c, () => { c.width = c.height = s; c.getContext('2d')!.drawImage((pair ? drawDiscPair : drawDiscIcon)(s, p, a, pic ? face : undefined), 0, 0); }); }, [p, look, a, size, pair, pic, face]);
   const w = dimsOf(p).far / DIMS[12].radius, k = w < 0.57 ? 0.64 - (0.57 - w) * 0.6 : Math.max(0.64, w); return <span className={p.shape ? 'disc-icon cut' : 'disc-icon'} style={{ width: size, height: size }}><canvas ref={ref} style={{ width: size * k, height: size * k }} /></span>;
 }
 const STYLE: Record<VinylStyle, [string, string]> = { black: ['黑胶', 'Black'], solid: ['纯色', 'Solid'], translucent: ['半透明', 'Translucent'], clear: ['透明', 'Clear'], marble: ['大理石纹', 'Marble'], splatter: ['泼溅', 'Splatter'], swirl: ['漩涡', 'Swirl'], half: ['双拼', 'Split'], tri: ['三色', 'Tri-color'], colorInColor: ['套色', 'Color in color'], smoke: ['烟雾', 'Smoke'], picture: ['画胶', 'Picture disc'], glow: ['夜光', 'Glow'], galaxy: ['星云', 'Galaxy'], merge: ['交融', 'Merge'], pinwheel: ['风车', 'Pinwheel'], burst: ['放射', 'Burst'], quad: ['四拼', 'Quad'], sides: ['两面异色', 'A-side/B-side'] };

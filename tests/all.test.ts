@@ -1,3 +1,4 @@
+import { toOld } from '../src/catalog/old';
 import { describe, expect, it, vi } from 'vitest';
 import { adopt, find, fold, genreName, GENRES, toEntry, uuid, type Row } from '../src/catalog/all';
 import top from '../public/catalog/top.json';
@@ -40,4 +41,9 @@ describe('全部唱片的目录', () => {
   it('没有黑胶资料的按普通黑胶显示，短的当单曲', () => { const t = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i), title: String(i), duration: 200 })); expect([standard(t(10), '1996').size, standard(t(2), '').size]).toEqual([12, 7]); });
   it('按时长分面，顺序不变，面数是偶数', () => { const t = (n: number, d: number) => Array.from({ length: n }, (_, i) => ({ id: String(i), title: String(i), duration: d })); const f = (l: ReturnType<typeof t>) => splitSides(l).map(s => s.tracks.map(x => x.id).join('')); expect(f(t(10, 240))).toEqual(['01234', '56789']); expect(f(t(4, 900))).toEqual(['0', '1', '2', '3']); expect(f(t(1, 200))).toEqual(['0', '']); });
   it('精选里的专辑多数也在目录里', () => { const ids = new Set(rows.map(r => String(r[0]))); expect((picks as { id: string }[]).filter(p => ids.has(p.id)).length).toBeGreaterThan(20); });
+});
+it('纯英文走快路，和一步步去音调、合繁简算出来的一样；老唱片只认一次规格，每张还是自己的年份和厂牌', () => {
+  for (const s of ["Guns N' Roses", 'AC/DC', ' The  B-52s (Remix) [Mono] ', '!!!', '', "Don't Stop 'Til You Get Enough", 'R.E.M. #1 & 2', 'a_b`c~d', '10" 78 RPM']) expect(fold(s + ' é')).toBe(`${fold(s)} e`.trim());
+  const row = (size: 10 | 12, year: number, label: string) => toOld([year, 'a', 'b', 'A', 'B', 'X', '', label, '814-A', year, size, 3]).pressings[0], a = row(10, 1921, 'Victrola'), b = row(10, 1912, 'Columbia'), c = row(12, 1915, 'Edison');
+  expect([a.year, a.label, a.catno, a.size, a.look.text]).toEqual(['1921', 'Victrola', '814', a.size, a.look.text]); expect([b.year, b.label]).toEqual(['1912', 'Columbia']); expect(b.look).not.toBe(a.look); expect(c.size).not.toBe(a.size); expect(c.spin).toBe(80);
 });
