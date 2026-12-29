@@ -6,7 +6,7 @@ import { halfOf, warpCss } from './warp';
  * Discogs 的图不让跨站读像素，贴不进 3D。画面上该是封面的那一块挖空，图垫在画布后面，照同样的透视摆好，从洞里露出来。
  * 洞的不透明度是那一处的明暗：影子、灯光照样落在封面上。
  */
-export interface Hole { /** 这一面的网格；位置、朝向、大小都照它 */ mesh: THREE.Mesh; /** 网格有好几种材质时，是第几种 */ part?: number; /** 边长，和这一面在网格自己坐标里的中心、前后 */ w: number; at?: THREE.Matrix4; url: string; /** 越大越靠前 */ level?: number; /** 圆的：标芯 */ round?: boolean; /** 正中开着圆孔，半径占边长几成：里面露出来的是后面的唱片 */ gap?: number; /** 折页的照片一张管两面：这一面是左半还是右半 */ half?: 0 | 1; /** 会挡在它前面的几面：在哪一面的背后，就垫到那一面底下 */ behind?: string[]; /** 挖空以后用的材质 */ skin: () => THREE.Material; /** 照在上面的光是什么颜色，最亮的一路是 1 */ tone?: () => [number, number, number] }
+export interface Hole { /** 这一面的网格；位置、朝向、大小都照它 */ mesh: THREE.Mesh; /** 网格有好几种材质时，是第几种 */ part?: number; /** 边长，和这一面在网格自己坐标里的中心、前后 */ w: number; at?: THREE.Matrix4; url: string; /** 越大越靠前 */ level?: number; /** 圆的：标芯 */ round?: boolean; /** 正中开着圆孔，半径占边长几成：里面露出来的是后面的唱片 */ gap?: number; /** 不是正方形的面（CD 盒的封底）：整张照片铺满；照片宽过这个比例，说明两边带着折起来的书脊，裁掉 */ spine?: number; /** 折页的照片一张管两面：这一面是左半还是右半 */ half?: 0 | 1; /** 会挡在它前面的几面：在哪一面的背后，就垫到那一面底下 */ behind?: string[]; /** 挖空以后用的材质 */ skin: () => THREE.Material; /** 照在上面的光是什么颜色，最亮的一路是 1 */ tone?: () => [number, number, number] }
 /** 封套的一面 */
 export type Side = Omit<Hole, 'url'>;
 interface Pane extends Hole { box: HTMLElement; wash: HTMLElement; img: HTMLImageElement; ok: boolean; /** 裁过的，封套的四个角在照片上的哪里 */ quad?: number[]; was: THREE.Material; own?: THREE.Material }
@@ -37,10 +37,10 @@ export class Panes {
     const old = this.all.get(key); if (old) { if (h && old.mesh === h.mesh && old.url === h.url) return; this.all.delete(key); if (old.own) { if (worn(old) === old.own) wear(old, old.was); old.own.dispose(); if (h) old.was.dispose(); } } if (!h) { old?.box.remove(); return; }
     // 图上面盖一层灯光的颜色，正片叠底
     const same = old?.url === h.url, make = <K extends 'div' | 'i' | 'img'>(k: K) => document.createElement(k), box = same ? old.box : make('div'), img = same ? old.img : make('img'), wash = same ? old.wash : make('i'), p: Pane = { ...h, box, img, wash, ok: false, was: worn(h) }; this.cut(p); if (old && !same) old.box.remove(); this.all.set(key, p); box.style.zIndex = String(h.level ?? 0); box.style.borderRadius = h.round ? '50%' : ''; box.style.maskImage = h.gap ? `radial-gradient(circle at center,#0000 ${h.gap * N / OVER}px,#000 ${h.gap * N / OVER + 1}px)` : '';
-    const on = () => { if (this.all.get(key) !== p || p.ok) return; p.ok = true; p.own = p.skin(); wear(p, p.own); this.worn(p.mesh); }; img.onload = on; if (!same) { img.alt = ''; img.draggable = false; box.style.display = 'none'; img.src = h.url; box.append(img, wash); this.el.append(box); } else if (img.complete && img.naturalWidth) on();
+    const on = () => { if (this.all.get(key) !== p || p.ok) return; p.ok = true; if (p.spine) this.cut(p); p.own = p.skin(); wear(p, p.own); this.worn(p.mesh); }; img.onload = on; if (!same) { img.alt = ''; img.draggable = false; box.style.display = 'none'; img.src = h.url; box.append(img, wash); this.el.append(box); } else if (img.complete && img.naturalWidth) on();
   }
   /** 裁过的照片，只露出圈起来的那一块 */
-  private cut(p: Pane) { const q = quadOf(p.url); p.quad = p.half === undefined ? q : halfOf(q ?? WHOLE, p.half); const s = p.img.style; s.objectFit = p.quad ? 'fill' : ''; s.transformOrigin = '0 0'; s.transform = p.quad ? warpCss(p.quad, N) : ''; }
+  private cut(p: Pane) { const { naturalWidth: W, naturalHeight: H } = p.img, x = p.spine && W / H > p.spine + 0.06 ? (1 - p.spine * H / W) / 2 : 0, q = quadOf(p.url) ?? (p.spine ? [x, 0, 1 - x, 0, 1 - x, 1, x, 1] : undefined); p.quad = p.half === undefined ? q : halfOf(q ?? WHOLE, p.half); const s = p.img.style; s.objectFit = p.quad ? 'fill' : ''; s.transformOrigin = '0 0'; s.transform = p.quad ? warpCss(p.quad, N) : ''; }
   /** 刚重新裁过 */
   recut() { for (const p of this.all.values()) this.cut(p); }
   /** 只留这些 */

@@ -1,5 +1,7 @@
 import type { Album, Pressing } from './types';
 import { own } from '../again';
+import { CD, FIND } from '../medium';
+import { cdFromDump } from '../cd/parse';
 import { type Entry, fold, isBy, peekRow, toEntry, type Row } from './all';
 import { fromDump } from './discogs';
 import { makersOf, nicked, spelt } from './nick';
@@ -15,7 +17,7 @@ function once<T>(k: string, f: () => Promise<T>): Promise<T> {
   let p = kept.get(k) as Promise<T> | undefined; if (p) { kept.delete(k); kept.set(k, p); return p; } kept.set(k, p = f()); p.catch(() => { if (kept.get(k) === p) kept.delete(k); });
   const like = /^a\d/.test(k), all = [...kept.keys()].filter(x => /^a\d/.test(x) === like); if (all.length > ROOM(k)) kept.delete(all.find(x => !/meta$|^styles$/.test(x))!); return p;
 }
-const file = async (n: string) => { const r = await own('find/' + n); if (r.status === 404 || r.headers.get('content-type')?.startsWith('text/html')) return; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
+const file = async (n: string) => { const r = await own(FIND + n); if (r.status === 404 || r.headers.get('content-type')?.startsWith('text/html')) return; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
 /** 碎片都是 gzip 过的：网站上限 1 GB，不压放不下 */
 const open = async (n: string) => { const r = await file(n + '.z'); return r?.body ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) : undefined; };
 const bin = (n: string) => once(n, async () => { const r = await open(n); return r && new Uint8Array(await r.arrayBuffer()); });
@@ -250,4 +252,4 @@ async function part(id: string) {
   return { c, at, sum: (l: string[], n: number) => { let s = 0; for (let i = 0; i < n; i++) s += +l[i]; return s; } };
 }
 /** 切片里的第 k 个版本，带上它那份曲目 */
-function version({ c, at, sum }: NonNullable<Awaited<ReturnType<typeof part>>>, k: number): Pressing { const n = sum(c[2], at) + +c[9][k], s = sum(c[11], n); return fromDump(c.slice(3, 11).map(x => x[k]), Array.from({ length: +c[11][n] }, (_, j) => c.slice(12, 16).map(x => x[s + j]))); }
+function version({ c, at, sum }: NonNullable<Awaited<ReturnType<typeof part>>>, k: number): Pressing { const n = sum(c[2], at) + +c[9][k], s = sum(c[11], n); return (CD ? cdFromDump : fromDump)(c.slice(3, 11).map(x => x[k]), Array.from({ length: +c[11][n] }, (_, j) => c.slice(12, 16).map(x => x[s + j]))); }

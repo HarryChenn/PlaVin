@@ -1,6 +1,8 @@
 import type { Album, Pressing, Side } from './types';
 import { picks } from './picks';
 import { fillMusicBrainz, findMusicBrainz, loadMusicBrainz, searchMusicBrainz } from './musicbrainz';
+import { CD } from '../medium';
+import { cdFromDump } from '../cd/parse';
 import { askedPic, discogsToken, dress, fillDiscogs, fitSides, fromDump, loadDiscogs, picFor, picsBy, respin, searchDiscogs } from './discogs';
 import { likeOthers, unsaid } from './speed';
 import { loadIds } from './quick';
@@ -101,9 +103,9 @@ export function leadRow(rows: string[][]): { star: string } | undefined {
   return m[1] ? { star: m[0] } : undefined;
 }
 /** Discogs 整份数据里的版本和曲目，不用登录 */
-async function fromList(row: Album): Promise<Album | undefined> { const d = await deepAlbum(row.id); if (d?.rows.length) return { ...row, ...(!row.star && leadRow(d.rows) || {}), pressings: alike(d.rows.map(v => { const p = fromDump(v, d.lists[+v[6]]); for (const s of p.sides) for (const t of s.tracks) if (t.by === row.artist) delete t.by; return p; })) }; }
+async function fromList(row: Album): Promise<Album | undefined> { const d = await deepAlbum(row.id); if (d?.rows.length) return { ...row, ...(!row.star && leadRow(d.rows) || {}), pressings: alike(d.rows.map(v => { const p = (CD ? cdFromDump : fromDump)(v, d.lists[+v[6]]); for (const s of p.sides) for (const t of s.tracks) if (t.by === row.artist) delete t.by; return p; })) }; }
 /** 没写转速的，同一张专辑别的版本写了就照它们的 */
-const alike = (l: Pressing[]) => l.map(p => { const r = unsaid(p) && likeOthers(p, l); return r && r !== p.rpm ? respin(p, r) : p; });
+const alike = (l: Pressing[]) => CD ? l : l.map(p => { const r = unsaid(p) && likeOthers(p, l); return r && r !== p.rpm ? respin(p, r) : p; });
 const discsOf = (p: Pressing) => Number(/^(\d+) ?×/.exec(p.notes ?? '')?.[1] ?? 1), code = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const lent = new Map<string, Promise<Album | undefined>>();
 /** 同一张专辑只问一次；没问到（网络不通、对方忙）的给 null，下次再问 */

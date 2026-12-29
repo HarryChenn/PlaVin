@@ -83,7 +83,7 @@ export class DeckAudio {
   /** 纸和纸、纸和胶的摩擦；speed 是滑动速度，bright 越大越脆 */
   slide(speed: number, bright: number) { if (!this.ctx) return; const t = this.ctx.currentTime; this.rub.gain.setTargetAtTime(Math.min(0.16, speed * 0.085), t, 0.035); if (speed > 0.02) this.rubTone.frequency.setTargetAtTime(700 + bright * 2600 + speed * 500, t, 0.05); }
   /** 一下短促的碰触：布、毡、金属 */
-  private tap(gain: number, freq: number, len: number, at = 0) { const c = this.ctx; if (!c) return; const t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0005, t + len); s.connect(f).connect(g).connect(this.foley); s.start(t, Math.random()); s.stop(t + len); }
+  protected tap(gain: number, freq: number, len: number, at = 0) { const c = this.ctx; if (!c) return; const t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0005, t + len); s.connect(f).connect(g).connect(this.foley); s.start(t, Math.random()); s.stop(t + len); }
   /** 唱片落到垫子上：中孔先碰主轴，再闷闷一下 */
   seat() { this.tap(0.1, 3200, 0.03); this.tap(0.5, 190, 0.13, 0.05); this.tap(0.06, 900, 0.09, 0.05); }
   /** 封套从一排唱片里抽出来 */

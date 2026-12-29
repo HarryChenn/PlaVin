@@ -5,6 +5,8 @@ export const mediumOf = (h: string): Medium => /^#\/?cd(?:\/|$)/.test(h) ? 'cd' 
 /** 上次选的是哪边，没选过是空的 */
 export const chosen = { get: (): Medium | '' => { try { const v = localStorage.getItem(KEY); return v === 'cd' || v === 'lp' ? v : ''; } catch { return ''; } }, set: (v: Medium) => { try { localStorage.setItem(KEY, v); } catch { /* 禁用存储：下次再选 */ } } };
 export const CD = mediumOf(hash) === 'cd';
+/** 大份资料在哪里：黑胶的跟着网站走，CD 的由 PlaVin-data 仓库自己的 Pages 发布，同一个域名底下 */
+export const HOME = CD ? '/PlaVin-data/' : '', FIND = CD ? HOME : 'find/';
 /** 站里每个地址的开头 */
 export const R = CD ? '#/cd' : '#';
 /** 地址切开的各段，不带 cd 那一段 */

@@ -1,5 +1,7 @@
 import { adopt, type Entry, fold, keep, state } from './all';
 import { type Coded, deepAlbum, deepRow, findBars, findCodes, findDeep } from './deep';
+import { CD } from '../medium';
+import { cdFromDump } from '../cd/parse';
 import { discogsToken, fromDump, listBarcode, searchDiscogs } from './discogs';
 import { listed } from './musicbrainz';
 import { picks } from './picks';
@@ -26,7 +28,7 @@ async function byPicks(code: string): Promise<Coded[]> {
 }
 async function viaDiscogs(code: string): Promise<Scanned> {
   const l = (await Promise.all((await listBarcode(code)).map(async ({ album, id }): Promise<Coded[]> => {
-    const a = await deepRow(album), d = a && await deepAlbum(album), v = d?.rows.find(r => r[0] === id); return v ? [{ e: { a: a!, bits: 0, key: '' }, no: v[4], p: fromDump(v, d!.lists[+v[6]]) }] : [];
+    const a = await deepRow(album), d = a && await deepAlbum(album), v = d?.rows.find(r => r[0] === id); return v ? [{ e: { a: a!, bits: 0, key: '' }, no: v[4], p: (CD ? cdFromDump : fromDump)(v, d!.lists[+v[6]]) }] : [];
   }).map(p => p.catch(() => [])))).flat(), ids = new Set<string>();
   return l.length ? { l: l.filter(x => !ids.has(x.e.a.id) && ids.add(x.e.a.id)), more: [] } : { l: [], more: await searchDiscogs(code) };
 }
