@@ -62,7 +62,7 @@ export function Finder({ close, home }: { close: () => void; /** 是从首页点
     }}>
     <div className="card">
       <form role="search" onSubmit={e => { e.preventDefault(); go(); }}><span className="glass"><Search /></span><IconBtn type="button" label={L('关闭', 'Close')} onClick={shut}><ArrowLeft /></IconBtn>
-        <input ref={field} type="search" enterKeyHint="search" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} placeholder={innerWidth < 640 ? L('唱片、艺人或歌名', 'Album, artist or song') : L('唱片、艺人、歌名、编号或条码', 'Album, artist, song or barcode')} aria-label={L('搜索唱片、艺人、歌曲、唱片编号或条码', 'Search albums, artists, songs, catalog numbers or barcodes')} />
+        <input ref={field} type="search" enterKeyHint="search" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} placeholder={innerWidth < 640 ? L('唱片、艺人或歌名', 'Album, artist, song') : L('唱片、艺人、歌名、编号或条码', 'Album, artist, song or barcode')} aria-label={L('搜索唱片、艺人、歌曲、唱片编号或条码', 'Search albums, artists, songs, catalog numbers or barcodes')} />
         {q ? <IconBtn type="button" label={L('清空', 'Clear')} onClick={() => { setQ(''); field.current?.focus(); }}><X /></IconBtn> : <ScanBtn onFound={setQ} />}</form>
       {!text ? anyAsked() && <div className="found past"><Asked ask={x => { setQ(x); field.current?.focus(); }} /></div> : <div className="found">
         <p role="status">{said}</p>
