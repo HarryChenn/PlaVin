@@ -23,7 +23,7 @@ export function roomSpots(r: RoomSpec): THREE.Object3D[] {
 const v3 = () => ({ value: new THREE.Vector3() });
 /** 整面墙、从地板到天花板的一整条，顶端可能就在镜头那个平面上：投影出去远得没边，中间的深度和颜色就算不准，会透过桌子显出来，或者黑掉一块。长过 max 的边对半切，短的不动；一条边怎么切只看它自己多长，两边的三角形对得上，不会裂开 */
 export function dice(m: THREE.Mesh, max: number): THREE.BufferGeometry {
-  const g = m.geometry, at = Object.entries(g.attributes), pos = g.attributes.position, ix = g.index, n = ix ? ix.count : pos.count, P: THREE.Vector3[] = [], tris: number[] = []; m.updateWorldMatrix(true, false);
+  const g = m.geometry, at = Object.entries(g.attributes), pos = g.attributes.position, ix = g.index, n = ix ? ix.count : pos.count, P: THREE.Vector3[] = [], tris: number[] = []; m.updateWorldMatrix(true, false); /* 模型文件写着外框多大：整件都没 max 长的不用一条条边量 */ const ball = g.boundingSphere; if (ball && ball.radius * 2 * m.matrixWorld.getMaxScaleOnAxis() <= max) return g;
   for (let i = 0; i < pos.count; i++) P.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
   const id = (j: number) => ix ? ix.getX(j) : j, gap = (a: number, b: number) => P[a].distanceTo(P[b]); let long = false; for (let i = 0; i < n && !long; i += 3) long = Math.max(gap(id(i), id(i + 1)), gap(id(i + 1), id(i + 2)), gap(id(i + 2), id(i))) > max; if (!long) return g;
   const out = at.map(([, a]) => { const v: number[] = []; for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) v.push(a.getComponent(i, k)); return v; }), mids = new Map<string, number>();

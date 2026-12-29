@@ -19,5 +19,7 @@ test('相邻的三角形共用切出来的点，不裂开', () => {
 });
 test('细长条切得不碎；本来就小的原样不动', () => {
   const s = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 26)); s.updateMatrixWorld(true); expect(tris(dice(s, 8)).length).toBeLessThan(24);
-  const b = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2)); expect(dice(b, 8)).toBe(b.geometry);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2)); expect(dice(b, 8)).toBe(b.geometry); b.geometry.computeBoundingSphere(); expect(dice(b, 8)).toBe(b.geometry);
+  // 外框是模型自己的尺寸，放大了的也算得出该切
+  const w = wall(); w.geometry.computeBoundingSphere(); expect(tris(dice(w, 8)).length).toBeGreaterThan(2);
 });
