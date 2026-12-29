@@ -7,13 +7,15 @@ import { HALF } from './record';
  * 前两步一样：前 PULL 这一段是往右抽，跟着手走；剩下的一段自己走完，把空的那个放到墙边，手里的回到中间。
  */
 export interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
-export interface RitualInput { T: number; flip: number; gate: number; yaw: number; pitch: number; platter: number; /** 主轴到唱片最远处的边 */ R: number; /** 盘面离桌面多高 */ seat: number; aspect: number; /** 手拿着唱片偏离原位多少（世界单位），越接近唱盘越不起作用 */ shift?: [number, number]; /** 套装里这张内袋在封套里的前后位置 */ slot?: number; /** 这张碟的半径，比封套里最大的小时才给（LP 附带的 7 寸） */ r?: number; /** 盒装有多厚：立在墙边时往前让出地方，站得直一些 */ deep?: number }
+export interface RitualInput { T: number; flip: number; gate: number; yaw: number; pitch: number; platter: number; /** 主轴到唱片最远处的边 */ R: number; /** 盘面离桌面多高 */ seat: number; aspect: number; /** 手拿着唱片偏离原位多少（世界单位），越接近唱盘越不起作用 */ shift?: [number, number]; /** 套装里这张内袋在封套里的前后位置 */ slot?: number; /** 这张碟的半径，比封套里最大的小时才给（LP 附带的 7 寸） */ r?: number; /** 盒装有多厚：立在墙边时往前让出地方，站得直一些 */ deep?: number; /** 竖屏：唱机旁边装不下，封套靠在唱机正后面的墙上，不切掉半张 */ behind?: boolean }
 export interface RitualPose { sleeve: Pose; inner: Pose; disc: Pose; gate: number }
 
 const X = new THREE.Vector3(1, 0, 0), Yv = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const clamp = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); }, seg = (x: number, a: number, b: number) => ease((x - a) / (b - a));
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), rot = (ax: THREE.Vector3, a: number) => new THREE.Quaternion().setFromAxisAngle(ax, a);
 const blend = (a: Pose, b: Pose, k: number): Pose => ({ p: a.p.clone().lerp(b.p, k), q: a.q.clone().slerp(b.q, k) });
+/** 放到墙边去。放在唱机后面的，先抬高、越过唱臂，过去了再落下 */
+const park = (a: Pose, b: Pose, k: number, hop: number, over = false): Pose => { if (!over) { const r = blend(a, b, k); r.p.y += Math.sin(k * Math.PI) * hop; return r; } const r = blend(a, b, seg(k, 0.06, 0.82)), top = Math.max(a.p.y, b.p.y + 2.2); r.p.y = THREE.MathUtils.lerp(a.p.y + (top - a.p.y) * seg(k, 0, 0.36), b.p.y, seg(k, 0.62, 1)); return r; };
 
 /** 一步里“抽”占的比例，和抽出的距离 */
 export const PULL = 0.55, reach = (R: number) => R * 1.12;
@@ -22,6 +24,8 @@ export const unease = (y: number) => 0.5 - Math.sin(Math.asin(1 - 2 * clamp(y)) 
 export const HELD = V(0, 2.55, 2.6);
 const TILT = -0.12;
 export const WALL_Z = -3.4;
+/** 封套、内袋靠墙时在哪里：平常在唱机右边；竖屏在唱机正后面，一起居中 */
+export const homes = (behind?: boolean): [number, number] => behind ? [0.17, 0.87] : [4.35, 5.05];
 
 export function ritualPose(i: RitualInput): RitualPose {
   const { T, R } = i, r = i.r ?? R, k = R - r, near = (1.508 - R) * 2.6, C = HELD.clone().add(V(0, 0, near)), off = reach(R);
@@ -31,13 +35,13 @@ export function ritualPose(i: RitualInput): RitualPose {
 
   // 转着看的时候往手边拿近一些，转到后面去的那条边才不会碰到唱机
   const sHeld: Pose = { p: C.clone().add(V(-off * a + R * 0.98 * i.gate * (1 - a), 0, Math.abs(Math.sin(i.yaw)) * R * 0.5)), q: face.clone().multiply(look) };
-  const sleeve = blend(sHeld, stand(4.35, 0.12, R, g), away); sleeve.p.y += Math.sin(away * Math.PI) * 0.9;
+  const [hs, hi] = homes(i.behind), sleeve = park(sHeld, stand(hs, 0.12, R, g), away, 0.9, i.behind);
 
   // 内袋随封套一起转动，抽出后才独立
   const slide = V(2 * off * a + k * (1 - a), -k * (1 - a), i.slot ?? 0).applyQuaternion(sHeld.q), iHeld: Pose = { p: sHeld.p.clone().add(slide), q: sHeld.q.clone() };
   const iMid: Pose = { p: C.clone().add(V(-off * b, 0, 0)), q: face.clone() };
   const inHand = T <= PULL ? iHeld : blend(iHeld, iMid, away);
-  const inner = blend(inHand, stand(5.05, -0.02, r), c); inner.p.y += Math.sin(c * Math.PI) * 0.4;
+  const inner = park(inHand, stand(hi, -0.02, r), c, 0.4, i.behind);
 
   // 唱片
   const spin = Math.atan2(Math.sin(i.platter), Math.cos(i.platter));
@@ -60,7 +64,7 @@ export function ritualPose(i: RitualInput): RitualPose {
 export function putDown(i: RitualInput, q: RitualPose, k: number): RitualPose {
   if (k <= 0) return q; const end = ritualPose({ ...i, T: 3, gate: 0, yaw: 0, pitch: 0, shift: undefined }), e = ease(k), back = q.sleeve.q.clone().invert(), home = end.sleeve;
   const within: Pose = { p: q.inner.p.clone().sub(q.sleeve.p).applyQuaternion(back).applyQuaternion(home.q).add(home.p), q: home.q.clone().multiply(back).multiply(q.inner.q) }, inner = blend(within, end.inner, seg(i.T, 0.1, 0.9));
-  const disc: Pose = { p: inner.p, q: inner.q.clone().multiply(rot(X, Math.PI / 2)).multiply(rot(Z, i.flip)) }, go = (a: Pose, b: Pose) => { const r = blend(a, b, e); r.p.y += Math.sin(e * Math.PI) * 0.9 * Math.min(1, a.p.distanceTo(b.p) / 4); return r; };
+  const disc: Pose = { p: inner.p, q: inner.q.clone().multiply(rot(X, Math.PI / 2)).multiply(rot(Z, i.flip)) }, go = (a: Pose, b: Pose) => park(a, b, e, 0.9 * Math.min(1, a.p.distanceTo(b.p) / 4), i.behind);
   return { ...q, sleeve: go(q.sleeve, home), inner: go(q.inner, inner), disc: go(q.disc, disc) };
 }
 

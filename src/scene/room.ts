@@ -21,6 +21,17 @@ export function roomSpots(r: RoomSpec): THREE.Object3D[] {
   return [add('lamp', new THREE.SphereGeometry(r.lantern, 16, 12), 4.4, 14.4, 6.8), add('lamp', new THREE.CylinderGeometry(1.8, 2, 3.4, 16), 14.6, 6.7, 22.6), ...r.id === 'walnut' ? [add('lamp', new THREE.SphereGeometry(0.8, 16, 12), -4.75, 1.8, -2.15)] : [], ...r.shelf.map(([x, w, y, z]) => add('shelf', new THREE.PlaneGeometry(w, 3.3), x, y, z))];
 }
 const v3 = () => ({ value: new THREE.Vector3() });
+/** 整面墙、从地板到天花板的一整条，顶端可能就在镜头那个平面上：投影出去远得没边，中间的深度和颜色就算不准，会透过桌子显出来，或者黑掉一块。长过 max 的边对半切，短的不动；一条边怎么切只看它自己多长，两边的三角形对得上，不会裂开 */
+export function dice(m: THREE.Mesh, max: number): THREE.BufferGeometry {
+  const g = m.geometry, at = Object.entries(g.attributes), pos = g.attributes.position, ix = g.index, n = ix ? ix.count : pos.count, P: THREE.Vector3[] = [], tris: number[] = []; m.updateWorldMatrix(true, false);
+  for (let i = 0; i < pos.count; i++) P.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+  const id = (j: number) => ix ? ix.getX(j) : j, gap = (a: number, b: number) => P[a].distanceTo(P[b]); let long = false; for (let i = 0; i < n && !long; i += 3) long = Math.max(gap(id(i), id(i + 1)), gap(id(i + 1), id(i + 2)), gap(id(i + 2), id(i))) > max; if (!long) return g;
+  const out = at.map(([, a]) => { const v: number[] = []; for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) v.push(a.getComponent(i, k)); return v; }), mids = new Map<string, number>();
+  const mid = (a: number, b: number) => { const key = a < b ? `${a} ${b}` : `${b} ${a}`; let h = mids.get(key); if (h === undefined) { h = P.length; mids.set(key, h); P.push(P[a].clone().lerp(P[b], 0.5)); at.forEach(([, t], i) => { for (let k = 0, z = t.itemSize; k < z; k++) out[i].push((out[i][a * z + k] + out[i][b * z + k]) / 2); }); } return h; };
+  const cut = (a: number, b: number, c: number): void => { const ab = gap(a, b), bc = gap(b, c), ca = gap(c, a), far = Math.max(ab, bc, ca); if (far <= max) { tris.push(a, b, c); return; } if (far > ab) return far === bc ? cut(b, c, a) : cut(c, a, b); const h = mid(a, b); cut(a, h, c); cut(h, b, c); };
+  for (let i = 0; i < n; i += 3) cut(id(i), id(i + 1), id(i + 2));
+  const d = new THREE.BufferGeometry(); at.forEach(([k, a], i) => d.setAttribute(k, new THREE.Float32BufferAttribute(out[i], a.itemSize))); d.setIndex(tris); g.dispose(); return d;
+}
 export type Look = { map?: string; color?: string; rough?: number; metal?: number; /** 木纹、织物深的地方更粗糙 */ grain?: number; bump?: number; double?: boolean; /** 小东西：在光照图上只占一点点，读模糊的那几级会混进隔壁的颜色 */ small?: boolean };
 const LOOKS: Record<string, Look> = {
   wall: { color: '#eae6dd', rough: 0.95 }, slat: { map: 'oak', rough: 0.6 }, trim: { color: '#f3f1eb', rough: 0.42 }, ceil: { color: '#f4f2ed', rough: 1 }, floor: { map: 'floor', rough: 0.5, grain: 0.7 }, oak: { map: 'oak', rough: 0.46, grain: 0.6 }, inside: { map: 'oak', color: '#cdbfae', rough: 0.7 }, dark: { color: '#1b1c1e', rough: 0.42 }, spine: { map: 'spines', rough: 0.6 },
@@ -80,7 +91,7 @@ export async function loadRoom(stain: Stain, spec: RoomSpec): Promise<Room> {
     wallUv = (x, y) => { const i = (x - a.v.x) / (b.v.x - a.v.x), j = (y - a.v.y) / (c.v.y - a.v.y); return [a.u + (b.u - a.u) * i + (c.u - a.u) * j, a.w + (b.w - a.w) * i + (c.w - a.w) * j]; };
   });
   root.traverse(o => {
-    const m = o as THREE.Mesh; if (!m.isMesh) return; const id = (m.material as THREE.Material).name, near = id.endsWith('-n'), base = id.replace(/-n$/, ''), k = LOOKS[base] && { ...LOOKS[base], ...spec.looks[base] }; if (!k && !mats[id]) throw new Error('没有这种材质：' + id);
+    const m = o as THREE.Mesh; if (!m.isMesh) return; const id = (m.material as THREE.Material).name, near = id.endsWith('-n'), base = id.replace(/-n$/, ''), k = LOOKS[base] && { ...LOOKS[base], ...spec.looks[base] }; if (!k && !mats[id]) throw new Error('没有这种材质：' + id); m.geometry = dice(m, 8);
     const n = new THREE.Mesh(m.geometry, k ? cheap[base] ??= soft(base, k) : mats[id]); m.updateWorldMatrix(true, false); n.matrixAutoUpdate = false; n.matrix.copy(m.matrixWorld); mirror.add(n);
     m.material = mats[id] ??= make(id, k, near); m.receiveShadow = !!k; m.castShadow = near && base !== 'wall' && base !== 'band' && base !== 'slat' && base !== 'spine'; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.room = true;
   });

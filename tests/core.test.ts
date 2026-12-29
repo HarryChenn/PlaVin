@@ -130,6 +130,11 @@ describe('仪式时间轴', () => {
   it('要看唱机时先把手里的放到一边：封套靠墙，唱片装在内袋里，中间不留东西', () => {
     for (const T of [0, 1, 2]) { const i = { T, flip: 0, gate: 0, yaw: 0, pitch: 0, platter: 1, R: 1.508, seat: 1.3, aspect: 0.6 }, q = ritualPose(i), end = at(3); expect(putDown(i, q, 0)).toBe(q); const p = putDown(i, q, 1); expect(p.sleeve.p.distanceTo(end.sleeve.p)).toBeLessThan(1e-6); expect(p.disc.p.distanceTo(p.inner.p)).toBeLessThan(1e-6); expect(p.inner.p.distanceTo(T ? end.inner.p : end.sleeve.p)).toBeLessThan(0.05); for (const o of [p.sleeve, p.inner, p.disc]) expect(o.p.z).toBeLessThan(-2); }
   });
+  it('竖屏：封套和内袋停在唱机正后面，过去的路上不碰唱臂', () => {
+    const go = (T: number) => ritualPose({ T, flip: 0, gate: 0, yaw: 0, pitch: 0, platter: 1, R: 1.508, seat: 1.3, aspect: 0.5, behind: true }), end = go(3); let last = go(0);
+    for (const o of [end.sleeve, end.inner]) { expect(Math.abs(o.p.x - 0.5)).toBeLessThan(0.6); expect(o.p.z).toBeLessThan(-2.6); }
+    for (let T = 0.01; T <= 3; T += 0.01) { const q = go(T); for (const k of ['sleeve', 'inner'] as const) { expect(q[k].p.distanceTo(last[k].p)).toBeLessThan(0.45); if (q[k].p.z < 1.6 && q[k].p.z > -2) expect(q[k].p.y - 1.55).toBeGreaterThan(1.9); } last = q; }
+  });
   it('拿着唱片时跟着手偏，放到盘上就不偏了', () => { const s = (T: number) => ritualPose({ T, flip: 0, gate: 0, yaw: 0, pitch: 0, platter: 1, R: 1.508, seat: 1.3, aspect: 1.6, shift: [0.8, 0.3] }).disc.p; expect(s(2).x - at(2).disc.p.x).toBeCloseTo(0.8); expect(s(2).y - at(2).disc.p.y).toBeCloseTo(0.3); expect(s(1 + PULL).x).toBeCloseTo(at(1 + PULL).disc.p.x); expect(s(3).x).toBeCloseTo(0); });
   it('抽内袋时唱片一直在袋里', () => { for (const T of [0, 0.4, 0.9]) expect(at(T).disc.p.distanceTo(at(T).inner.p)).toBeLessThan(1e-6); });
 });
