@@ -14,7 +14,7 @@ import { CdDeck, cdGroove } from './deck';
 import { buildDisc, cdR } from './disc';
 import { cropDisc, type Scans } from './scans';
 import { Booklet, lay, PAGE, type Paint } from './booklet';
-import { drawCover, drawGate } from '../scene/art';
+import { drawCover, drawGate, drawPlate } from '../scene/art';
 import { buildPlayer, playerOf, type PlayerRig, type PlayerSpec } from './players';
 import type { Readout } from './screens';
 import { cdPose, HAND, type CdInput, lifted, LIFT, REST, REST_TILT, REST_TURN, setDown, type Spot } from './ritual';
@@ -56,8 +56,8 @@ export class CdStage extends Stage {
   private painters(mine: { img: HTMLImageElement; wide: boolean }[] = []): Paint[] {
     const a = this.album!, p = this.pressing!, c = this.cover, blank: Paint = (g, s) => { g.fillStyle = '#f3f1ea'; g.fillRect(0, 0, s, s); }, cut = (img: HTMLImageElement, half: -1 | 0 | 1): Paint => (g, s) => { const W = img.naturalWidth, H = img.naturalHeight, w = half ? W / 2 : W; g.drawImage(img, half > 0 ? W / 2 : 0, 0, w, H, 0, 0, s, s); };
     const front: Paint = (g, s) => { if (c) g.drawImage(c, 0, 0, s, s); else drawCover(g, s, a); }, last: Paint = (g, s) => drawGate(g, s, a, p, true, c), real = lay(mine.map(x => ({ img: x.img, wide: x.wide }))).map(x => x.img ? cut(x.img, x.half) : blank);
-    // 没有扫描图：照资料画一个对开，左边是封面放大的一角，右边是曲目和版权
-    return [front, ...real.length ? real : [((g, s) => { if (c) { const i = c as HTMLImageElement, w = i.naturalWidth || i.width; g.drawImage(c, w * 0.18, w * 0.12, w * 0.5, w * 0.5, 0, 0, s, s); } else drawCover(g, s, a, true); }) as Paint, ((g, s) => drawGate(g, s, a, p, false, c)) as Paint], last];
+    // 没有扫描图：照资料画一个对开，左边是一整幅封面，四周留白，右边是曲目和版权
+    return [front, ...real.length ? real : [((g, s) => drawPlate(g, s, a, c)) as Paint, ((g, s) => drawGate(g, s, a, p, false, c)) as Paint], last];
   }
   private openBook() {
     if (!this.bookish || this.readGoal) return; this.stopAuto(); this.readGoal = 1; this.leaning = this.halfway = 1; this.book?.dispose(); const b = this.book = new Booklet(this.painters()), p = this.pressing!, urls = this.inside?.p === p ? this.inside.urls.slice(0, 48) : []; this.scene.add(b.root); b.goal = 1; this.emit(); const got: { img: HTMLImageElement; wide: boolean }[] = [];
@@ -79,9 +79,9 @@ export class CdStage extends Stage {
   private hang() {
     const b = this.book, u = this.sleeve?.userData, own = u?.book as THREE.Object3D | undefined; if (!b || !own) return; own.visible = this.read <= 0; b.root.visible = this.read > 0; if (this.read <= 0) return; const k = sm(this.read, 0, 1), c = this.cam, lid = u!.lid as THREE.Object3D; lid.updateWorldMatrix(true, false);
     const from = new THREE.Vector3(), q0 = new THREE.Quaternion(), one = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0); lid.matrixWorld.decompose(from, q0, one); from.set(...u!.spine as [number, number, number]).applyMatrix4(lid.matrixWorld);
-    const t = Math.tan(c.fov * Math.PI / 360) / c.zoom, tall = Math.max(0.3, 1 - 2 * Math.abs(this.pad.y) / this.span.y), slim = this.slim, need = Math.max(PAGE / 2 * 1.16 / (t * tall), (PAGE * (1 - slim * 0.5)) * 1.09 / (t * c.aspect)), fwd = c.getWorldDirection(new THREE.Vector3()), up = Y.clone().applyQuaternion(c.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(c.quaternion);
+    const t = Math.tan(c.fov * Math.PI / 360) / c.zoom, { x: W, y: H } = this.span, tall = Math.max(0.3, 1 - 2 * Math.abs(this.pad.y) / H), slim = this.slim, /* 矮屏上书页顶到上沿：左右让开返回键和右上角那排图标（像素） */ low = (1 - sm(H, 620, 760)) * (1 - slim), [l, e] = [72 * low, Math.max(0, 204 * low - 2 * this.pad.x)], wide = Math.max(0.3, 1 - (2 * Math.abs(this.pad.x) + l + e) / W), need = Math.max(PAGE / 2 * 1.16 / (t * tall), (PAGE * (1 - slim * 0.5)) * (1.09 - 0.07 * low) / (t * c.aspect * wide)), fwd = c.getWorldDirection(new THREE.Vector3()), right = new THREE.Vector3(1, 0, 0).applyQuaternion(c.quaternion);
     // 合着的时候只有半边：整本挪到正中
-    const shut = b.at < 1 ? -(1 - b.at) : b.at > b.count - 1 ? b.at - b.count + 1 : 0, x = shut * PAGE / 2 * (1 - slim) - this.halfway * PAGE / 2 * slim, to = c.position.clone().addScaledVector(fwd, need).addScaledVector(right, x - 2 * this.pad.x / this.span.x * need * t * c.aspect).addScaledVector(up, 2 * this.pad.y / this.span.y * need * t);
+    const shut = b.at < 1 ? -(1 - b.at) : b.at > b.count - 1 ? b.at - b.count + 1 : 0, x = shut * PAGE / 2 * (1 - slim) - this.halfway * PAGE / 2 * slim, /* 面板挡住的那一边，镜头已经整个挪开了，这里不用再挪 */ to = c.position.clone().addScaledVector(fwd, need).addScaledVector(right, x + (l - e) / H * need * t);
     const half = new THREE.Quaternion().setFromAxisAngle(Y, Math.PI), spin = new THREE.Quaternion().setFromAxisAngle(Y, -Math.PI * (1 - k)), face = q0.multiply(half).slerp(c.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.05)), k);
     b.root.position.lerpVectors(from, to, k); b.root.quaternion.copy(face.multiply(spin)); b.pose();
   }

@@ -46,7 +46,13 @@ export function paletteFrom(d: ArrayLike<number>): string[] {
   while (out.length < 4) { let best = all[0], top = -1; for (const x of all) { const s = Math.sqrt(x.n) * (0.35 + (Math.max(...x.c) - Math.min(...x.c)) / 255) * Math.min(1, Math.min(...out.map(o => far(o, x.c))) / 130) ** 2; if (s > top) { top = s; best = x; } } out.push(best.c); }
   return out.map(c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''));
 }
-export const inkOn = (bg: string, pal: string[]) => { const x = [...pal].sort((a, b) => Math.abs(lum(b) - lum(bg)) - Math.abs(lum(a) - lum(bg)))[0]; return Math.abs(lum(x) - lum(bg)) > 0.42 ? x : lum(bg) > 0.5 ? '#161616' : '#f5f1e6'; };
+/** 两种颜色放在一起看不看得清（1 到 21，正文要 4.5） */
+export const ratio = (a: string, b: string) => { const y = (c: string) => { const [r, g, b] = rgb(c).map(v => { const k = v / 255; return k <= 0.04045 ? k / 12.92 : ((k + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, [p, q] = [y(a), y(b)]; return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05); };
+/** 印在 bg 上的字用什么颜色：主色里和它差得最远的；还看不清就把这个颜色往深、往浅里调，调到看得清。场景里的光会冲淡一些，所以比 4.5 再高一点 */
+export const inkOn = (bg: string, pal: string[]) => {
+  const x = [...pal].sort((a, b) => ratio(b, bg) - ratio(a, bg))[0] ?? bg, ends = ['#161616', '#f5f1e6'].sort((a, b) => ratio(b, bg) - ratio(a, bg)), near = ends.find(e => lum(e) > lum(bg) === lum(x) > lum(bg)), end = near && ratio(near, bg) >= 4.5 ? near : ends[0];
+  if (ratio(x, bg) < 1.5) return end; /* 主色都和底色差不多，没有颜色可留 */ const A = rgb(x), B = rgb(end); for (let k = 0; k < 1; k += 0.125) { const m = k ? '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('') : x; if (ratio(m, bg) >= 5.5) return m; } return end;
+};
 
 let sheet = false;
 /** 网页里老唱片纸套用的牛皮纸，全站一张，挂在 --kraft 上 */
@@ -101,8 +107,8 @@ function lively(cover: CanvasImageSource, w: number, h: number): [number, number
   return best;
 }
 /** 封面的一块放大，压成两种颜色，像印在封底上的配图。zoom 是放大几倍 */
-function duotone(cover: CanvasImageSource, zoom: number, dark: string, light: string, w = 1, h = 1) {
-  const big = Math.max(w, h) * zoom, [x, y] = lively(cover, w / big, h / big), W = 480, H = Math.round(W * h / w), [c, g] = canvas(W, H), iw = (cover as HTMLImageElement).naturalWidth || (cover as HTMLCanvasElement).width, k = iw / zoom / Math.max(w, h); g.drawImage(cover, (iw - k * w) * x, (iw - k * h) * y, k * w, k * h, 0, 0, W, H);
+function duotone(cover: CanvasImageSource, zoom: number, dark: string, light: string, w = 1, h = 1, W = 480) {
+  const big = Math.max(w, h) * zoom, [x, y] = lively(cover, w / big, h / big), H = Math.round(W * h / w), [c, g] = canvas(W, H), iw = (cover as HTMLImageElement).naturalWidth || (cover as HTMLCanvasElement).width, k = iw / zoom / Math.max(w, h); g.drawImage(cover, (iw - k * w) * x, (iw - k * h) * y, k * w, k * h, 0, 0, W, H);
   try { const d = g.getImageData(0, 0, W, H), a = rgb(dark), b = rgb(light), p = d.data; let lo = 255, hi = 0; const L = new Float32Array(W * H); for (let i = 0; i < L.length; i++) { const v = L[i] = 0.3 * p[i * 4] + 0.59 * p[i * 4 + 1] + 0.11 * p[i * 4 + 2]; if (v < lo) lo = v; if (v > hi) hi = v; } const m = Math.max(40, hi - lo); for (let i = 0; i < L.length; i++) { const t = (L[i] - lo) / m; for (const q of [0, 1, 2]) p[i * 4 + q] = a[q] + (b[q] - a[q]) * t; } g.putImageData(d, 0, 0); } catch { return null; }
   return c;
 }
@@ -134,10 +140,15 @@ export function drawBack(g: Ctx, size: number, a: Album, p: Pressing, cover?: Ca
   } else { g.fillStyle = ink; g.fillText(brief(g, printed(a.title), W, 64, 800), 60, 110); g.fillText(brief(g, printedBy(a.artist), W, 34, 500), 60, 156); g.fillRect(60, 186, W, 3); sidesList(g, p, 60, 246, W, 590, p.sides.length > 6 ? 3 : 2, ink); foot(); }
   g.restore();
 }
+/** 歌词本里的一页图：整幅封面居中，四周留白，底色和对面那页曲目一样 */
+export function drawPlate(g: Ctx, size: number, a: Album, cover?: CanvasImageSource) {
+  const pal = paletteOf(a), u = size * 0.62, x = (size - u) / 2; g.fillStyle = pal[0]; g.fillRect(0, 0, size, size); if (!cover) return drawCover(g, size, a, true);
+  g.drawImage(cover, x, x, u, u); /* 封面的底色和纸一样时，也看得出图到哪里为止 */ g.strokeStyle = inkOn(pal[0], pal); g.globalAlpha = 0.16; g.lineWidth = Math.max(1, size / 900); g.strokeRect(x, x, u, u); g.globalAlpha = 1;
+}
 /** 折页打开后的里面：左页铺配图，右页曲目 */
 export function drawGate(g: Ctx, size: number, a: Album, p: Pressing, left: boolean, cover?: CanvasImageSource) {
   const pal = paletteOf(a), [d, l] = pairOf(pal), bg = pal[0], ink = inkOn(bg, pal); g.save(); g.scale(size / 1000, size / 1000); g.fillStyle = bg; g.fillRect(0, 0, 1000, 1000);
-  if (left) { const c = cover && duotone(cover, 1.3, d, l); if (c) g.drawImage(c, 0, 0, 1000, 1000); else { const R = rng(a.title); g.fillStyle = pal[1]; for (let i = 0; i < 5; i++) { g.globalAlpha = 0.18; g.beginPath(); g.arc(500, 500, 460 - i * 88 + R() * 20, 0, 7); g.fill(); } g.globalAlpha = 1; } }
+  if (left) { const c = cover && /* 整幅，不放大：裁到一半，封面上的字会断开 */ duotone(cover, 1, d, l, 1, 1, 800); if (c) g.drawImage(c, 0, 0, 1000, 1000); else { const R = rng(a.title); g.fillStyle = pal[1]; for (let i = 0; i < 5; i++) { g.globalAlpha = 0.18; g.beginPath(); g.arc(500, 500, 460 - i * 88 + R() * 20, 0, 7); g.fill(); } g.globalAlpha = 1; } }
   else { g.fillStyle = ink; g.fillText(brief(g, printed(a.title), 880, 52, 800), 60, 108); g.fillText(brief(g, printedBy(a.artist), 880, 28, 500), 60, 150); g.fillRect(60, 180, 880, 2); sidesList(g, p, 60, 240, 880, 640, 2, ink); g.fillStyle = ink; g.font = `500 18px ${FONT}`; g.fillText(imprint(p), 60, 940); }
   g.restore();
 }
