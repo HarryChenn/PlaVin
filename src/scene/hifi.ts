@@ -8,7 +8,7 @@ import { BACK, bundle, plug as wire, WIRE } from './wires';
 import type { RoomSpec } from './rooms';
 
 export interface Meter { l: number; r: number; kick: number }
-export interface Hifi { root: THREE.Group; /** 立着会挡视线的：两只音箱，有的桌面不放 */ tall: THREE.Object3D[]; ready: Promise<void>; /** 功放的音量旋钮 */ knob: THREE.Object3D; light(k: number): void; update(m: Meter, volume: number, dt: number): void }
+export interface Hifi { root: THREE.Group; /** 立着会挡视线的：两只音箱 */ tall: THREE.Object3D[]; ready: Promise<void>; /** 功放的音量旋钮 */ knob: THREE.Object3D; light(k: number): void; update(m: Meter, volume: number, dt: number): void }
 
 /** 三种外壳：胡桃木、白漆、黑。跟着房间走 */
 function looks(shell: 'walnut' | 'white' | 'black', tint?: string): Record<string, Look> {
@@ -23,10 +23,10 @@ function looks(shell: 'walnut' | 'white' | 'black', tint?: string): Record<strin
 
 /** 功放和一对书架箱。形体来自 `src/models/hifi.glb`（`tools/models/hifi.py`）。换唱机不动它 */
 export function buildHifi(room: RoomSpec): Hifi {
-  const { shell, speakers, tint } = room.hifi;
+  const { shell, tint } = room.hifi;
   const root = new THREE.Group(), MY = 0.52, place = (x: number, z: number, turn: number, w: number, d: number) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn; root.add(g); g.add(contactShadow(w, d, 0.5)); g.updateMatrixWorld(true); return g; };
   // 都摆正：音箱在桌子两头、离唱机一样远；功放往里收一点，默认机位里旋钮不会躲到左下角的播放键后面
-  const boxes = speakers ? [place(-7.1, -1.85, 0, 2.7, 2.9), place(7.8, -1.85, 0, 2.7, 2.9)] : [], amp = place(-3.95, -0.35, 0, 3.8, 3.1), cones = boxes.map(b => { const c = new THREE.Group(); b.add(c); return c; });
+  const boxes = [place(-7.1, -1.85, 0, 2.7, 2.9), place(7.8, -1.85, 0, 2.7, 2.9)], amp = place(-3.95, -0.35, 0, 3.8, 3.1), cones = boxes.map(b => { const c = new THREE.Group(); b.add(c); return c; });
   // 表头：暖光刻度盘和指针，按左右声道的响度走；前面盖一片玻璃
   const vu = dialFace(), dials: { p: THREE.Group; v: number }[] = [], mw = 0.68, mh = 0.43, F = 1.0935;
   for (const x of [-1.025, -0.315]) {
@@ -53,7 +53,7 @@ export function buildHifi(room: RoomSpec): Hifi {
     for (const o of [...scene.children]) {
       const n = o.name.replace('~', ''); if (n === 'amp') { mats.dress(o, '', ao); amp.add(o); }
       else if (n === 'knob') { metal = metal.concat(mats.dress(o, 'vol', ao)); o.position.sub(knob.position); o.traverse(x => { x.userData.hit = 'vol'; }); knob.add(o); }
-      else if (speakers) { mats.dress(o, '', ao); boxes.forEach((b, i) => { const c = i ? o.clone() : o; (n === 'cone' ? cones[i] : b).add(c); }); }
+      else { mats.dress(o, '', ao); boxes.forEach((b, i) => { const c = i ? o.clone() : o; (n === 'cone' ? cones[i] : b).add(c); }); }
     }
   });
   return {
