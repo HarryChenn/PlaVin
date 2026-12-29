@@ -21,7 +21,7 @@ You work directly on the record and the turntable:
 - Drag the cover, inner sleeve or record and it follows your hand. Tap the record to flip it.
 - Press the keys on the turntable to start it or change speed, drag the tonearm to drop the needle, and drag the amplifier knob to set the volume.
 - Records you save with the heart go up on the wall behind the turntable. Tap one and it comes off the wall to play, then goes back to its spot. You can also open the record shelf and search.
-- Pick a camera angle from live thumbnails: auto, eye level, top, needle or the whole room. Or drag the scene to look around; on a phone, pinch to zoom and move two fingers to pan, even on the record. If you are still holding the record, it leans against the wall so it does not block the view.
+- Pick a camera angle from live thumbnails: auto, eye level, top, needle, amplifier and speakers, or the whole room (for CDs: display, disc, case, amplifier and speakers, or room). Or drag the scene to look around; on a phone, pinch to zoom and move two fingers to pan, even on the record. If you are still holding the record, it leans against the wall so it does not block the view.
 - To sit back and watch, press play at the bottom left. It goes from the sleeve to the needle drop by itself, then flips sides and changes discs in a set.
 
 ## Playing CDs
