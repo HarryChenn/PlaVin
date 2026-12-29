@@ -45,7 +45,7 @@ def staves(h, w, seed, cols, widths, archs, rings, pores=1.0, gap=.72, bend=1.0,
         b = board(y1 - y0, w, seed + 40 * (i + 1), *cols, rings=rings * widths[i], arch=archs[i], pores=pores, bend=bend, core=core); b = np.roll(b, int(R.random() * w), 1); b = b * (.95 + .10 * R.random()) * (1 + (R.random() - .5) * np.array([.02, 0, -.05])); b[0] *= gap; b[-1] *= (1 + gap) / 2; a[y0:y1] = b
     return a
 
-which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'tiger', 'cloth', 'wool', 'felt', 'rug', 'leaf', 'art', 'halves', 'plaster', 'concrete', 'brush', 'brick', 'tatami', 'terrazzo', 'hammer', 'enso']
+which = sys.argv[2:] or ['spines', 'outside', 'oak', 'floor', 'walnut', 'tiger', 'cloth', 'wool', 'felt', 'rug', 'leaf', 'art', 'halves', 'plaster', 'concrete', 'brush', 'brick', 'tatami', 'terrazzo', 'hammer', 'enso', 'sea', 'garden']
 if 'oak' in which: save('oak', staves(1024, 2048, 11, ('#dccbb0', '#cbb594', '#957757'), [13, 17, 12], [0, .26, 0], 1.5, pores=.62, gap=.86), 88)
 if 'walnut' in which: save('walnut', staves(1024, 2048, 47, ('#8d6246', '#5f3d29', '#2a1912'), [1], [.085], 50, pores=.8, gap=1, bend=.3, core=.03), 88)
 if 'tiger' in which:
@@ -207,3 +207,37 @@ if 'outside' in which:
     # 眼睛对着唱机，窗外略虚
     soft = lambda z, s: gaussian_filter(z, (s, s, 0)[:z.ndim], mode=('nearest', 'wrap', 'nearest')[:z.ndim]); day = small(soft(a, 2.6 * K), H); on = small(soft(L, 2.2 * K), H // 2)
     save('outside', np.vstack([day, np.repeat(on[..., None], 3, 2)]), 84)
+# 另外两种窗外，排法和 outside 一样：上面三分之二白天、下面三分之一夜里的亮光，第 330 行是和眼睛一样高的地方，左右能接上
+if 'sea' in which:
+    W, H, hor = 1024, 512, 330; Y, X = np.mgrid[0:H, 0:W].astype(float); a = mix(np.broadcast_to(hexc('#7fb2d8'), (H, W, 3)), hexc('#dcebf0'), smooth(Y, 60, hor)); a = mix(a, hexc('#fbeede'), smooth(Y, hor - 70, hor) * .55)
+    cl = noise(H, W, 7, 60, 5) * .6 + noise(H, W, 3, 22, 6) * .35 + noise(H, W, 18, 130, 7) * .5; a = mix(a, hexc('#ffffff'), smooth(cl, .3, 2.3) * .7 * smooth(Y, 60, 150) * smooth(Y, hor - 6, hor - 60))
+    far = noise(1, W, .01, 40, 8)[0] * 5 + noise(1, W, .01, 11, 9)[0] * 1.6; isl = np.clip(far + 1.5 - np.abs((X[0] - 700 + W / 2) % W - W / 2) * .045 + 5, 0, None); a = mix(a, hexc('#9fb7c4'), smooth(Y, 0, 1) * (Y > hor - isl[None]) * (Y <= hor) * .8)   # 远处一座淡淡的岛
+    d = np.clip((Y - hor) / (H - hor), 0, 1); sea = mix(mix(np.broadcast_to(hexc('#5f9fbd'), a.shape), hexc('#2f86a3'), smooth(d, 0, .35)), hexc('#48aeb4'), smooth(d, .45, 1)); wav = np.zeros((H, W))
+    for y0, y1, sy, sx, sd in ((0, .08, .5, 5, 11), (.08, .25, .9, 10, 12), (.25, .55, 1.6, 18, 13), (.55, 1.01, 2.6, 30, 14)): m = smooth(d, y0 - .03, y0 + .03) * (1 - smooth(d, y1 - .03, y1 + .03)); wav += noise(H, W, sy, sx, sd) * m
+    sea = sea * (1 + .10 * wav[..., None]); glit = np.exp(-(((X - 330 + W / 2) % W - W / 2) / (46 + 190 * d)) ** 2); sea = mix(sea, hexc('#fff6e2'), smooth(wav, .7, 1.8) * (glit * .95 + .10)); foam = smooth(noise(H, W, 1.2, 26, 15) + noise(H, W, 4, 60, 16) * .5, 1.5, 2.4) * smooth(d, .3, .9); sea = mix(sea, hexc('#f4fbfa'), foam * .75)
+    a = np.where((Y > hor)[..., None], sea, a); a = gaussian_filter(a, (1.1, 1.5, 0), mode=('nearest', 'wrap', 'nearest'))
+    n = np.zeros((H // 2, W)); y2, x2 = np.mgrid[0:H // 2, 0:W].astype(float); h2 = hor / 2; w2 = noise(H // 2, W, .8, 9, 21); q = np.clip((y2 - h2) / (H / 2 - h2), 0, 1); n += smooth(w2, .5, 1.8) * np.exp(-(((x2 - 330 + W / 2) % W - W / 2) / (20 + 120 * q)) ** 2) * (y2 > h2) * .30 + .035 * (y2 <= h2) + .02
+    for x, b in ((560, .9), (612, .6), (700, .5), (712, .7), (735, .55), (120, .8)): n += b * np.exp(-(((x2 - x) / 1.3) ** 2 + ((y2 - h2 + 1.5) / 1.1) ** 2)); n += b * .3 * np.exp(-((x2 - x) / 1.6) ** 2) * smooth(y2, h2, h2 + 1) * np.exp(-(y2 - h2) / 14)
+    save('sea', np.vstack([a, np.repeat(np.clip(n, 0, 1)[..., None], 3, 2)]), 82)
+if 'garden' in which:
+    # 院子：一层层的竹子，越远越淡；底下是青苔和一盏石灯笼的光
+    W, H, hor = 1024, 512, 330; R = rs(91); Y, X = np.mgrid[0:H, 0:W].astype(float); a = mix(np.broadcast_to(hexc('#eef2dc'), (H, W, 3)), hexc('#bccf9d'), smooth(Y, 0, 420)); a = mix(a, hexc('#9db77e'), smooth(noise(H, W, 22, 26, 3), -.4, 1.8) * .7); L = np.zeros((H, W))
+    glow = np.exp(-((((X - 520 + W / 2) % W - W / 2) / 95) ** 2 + ((Y - 372) / 60) ** 2)) * .8 + np.exp(-((((X - 60 + W / 2) % W - W / 2) / 80) ** 2 + ((Y - 380) / 55) ** 2)) * .55; L += glow
+    for lay, (n, w0, w1, blur, c0, c1, fog) in enumerate(((58, 3, 5, 4.2, '#a3b38c', '#8a9d74', .62), (34, 5, 8, 2.8, '#8ea26b', '#687f4e', .34), (13, 9, 14, 1.9, '#83975a', '#475c36', .06))):
+        im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dr = ImageDraw.Draw(im); seg = 46 + lay * 16
+        for i in range(n):
+            x = (i + R.uniform(-.3, .3)) * W / n; w = R.uniform(w0, w1); lean = R.uniform(-.03, .03); k = R.uniform(.86, 1.12); off = R.uniform(0, seg)
+            for o in (-W, 0, W):
+                for j in range(int(w) + 1):   # 圆的竹竿：左边亮右边暗
+                    t = j / max(1, int(w)); c = hexc(c0) * (1 - t) + hexc(c1) * t; c = np.clip(c * k * (1 + .22 * math.exp(-((t - .28) / .16) ** 2)), 0, 1); xx = x + o + j - w / 2; dr.line([(xx - lean * 260, 0), (xx + lean * 250, H)], fill=(*(int(v * 255) for v in c), 255), width=1)
+                y = off
+                while y < H: xx = x + o + lean * (y - 260); dr.line([(xx - w / 2 - .8, y), (xx + w / 2 + .8, y)], fill=(*(int(v * 255) for v in np.clip(hexc('#c3cca4') * k, 0, 1)), 150), width=1); dr.line([(xx - w / 2, y + 2), (xx + w / 2, y + 2)], fill=(*(int(v * 200) for v in hexc(c1)), 190), width=1); y += seg * R.uniform(.92, 1.08)
+        # 竹叶：一簇簇细长的叶子往下垂
+        for i in range((620, 560, 330)[lay]):
+            x, y = R.uniform(0, W), R.uniform(-10, (330, 300, 230)[lay]) * R.uniform(.2, 1); L_ = R.uniform(9, 17) * (1 + lay * .55); a0 = math.pi / 2 + R.uniform(-.9, .9)
+            for q in range(5):
+                b = a0 + (q - 2) * .32; v = np.array([math.cos(b), math.sin(b)]); p = np.array([-v[1], v[0]]) * (1.0 + lay * .6); g = np.clip(hexc(('#b3c096', '#8ea368', '#5f7a41')[lay]) * R.uniform(.72, 1.3), 0, 1)
+                for o in (-W, 0, W): c = np.array([x + o, y]); dr.polygon([tuple(c), tuple(c + v * L_ * .4 + p), tuple(c + v * L_), tuple(c + v * L_ * .4 - p)], fill=(*(int(z * 255) for z in g), 240))
+        z = np.asarray(im, float) / 255; al = gaussian_filter(z[..., 3], blur, mode=('nearest', 'wrap')); rgb = gaussian_filter(z[..., :3] * z[..., 3:], (blur, blur, 0), mode=('nearest', 'wrap', 'nearest')) / np.maximum(al, 1e-4)[..., None]; rgb = rgb * (1 - fog) + hexc('#dbe6c4') * fog; a = a * (1 - al[..., None]) + rgb * al[..., None]; L *= 1 - al * (.35, .55, .8)[lay]
+    mo = smooth(Y + noise(1, W, .01, 34, 33) * 7, 388, 420); mc = mix(np.broadcast_to(hexc('#566b3c'), a.shape), hexc('#8a9b5c'), smooth(noise(H, W, 5, 14, 31) * .6 + noise(H, W, 1.6, 3, 32) * .4, -.6, 1.6)); a = mix(a, mc * (1.02 - .25 * smooth(Y, 400, 512))[..., None], mo); L = L * (1 - mo * .5)
+    sun = smooth(noise(H, W, 40, 60, 41), .2, 1.9) * smooth(Y, 420, 40); a = mix(a, hexc('#fbf9e4'), sun * .55); a = gaussian_filter(a, (1.5, 1.5, 0), mode=('nearest', 'wrap', 'nearest')); on = np.asarray(Image.fromarray((np.clip(L * .55, 0, 1) * 255).astype(np.uint8)).resize((W, H // 2), Image.LANCZOS), float) / 255; save('garden', np.vstack([a, np.repeat(on[..., None], 3, 2)]), 82)

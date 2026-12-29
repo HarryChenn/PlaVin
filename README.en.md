@@ -61,28 +61,30 @@ The keyboard works too:
 
 ![Eight saved records on the wall above a turntable, amplifier and speakers](docs/wall.jpg)
 
-**Scenes.** Seven scenes, each with its own turntable and CD player, modeled on real ones and worked by their own switches, knobs and tonearm. Daylight follows your local time, except in Late night, where it is always evening.
+**Scenes.** Seven places: a living room, a study, a gallery, a listening bar, a wine cellar, a tatami room and a house by the sea. Each has its own turntable, CD player, amplifier and speakers, all modeled on real ones, and you work the turntable and CD player with their own switches, knobs and tonearm. Daylight follows your local time, except in the bar, where it is always evening.
 
-| Oak | Walnut | White | Late night |
+| Living room | Study | Gallery | Listening bar |
 | :-: | :-: | :-: | :-: |
-| ![Oak](src/ui/rooms/oak.webp) | ![Walnut](src/ui/rooms/walnut.webp) | ![White](src/ui/rooms/white.webp) | ![Late night](src/ui/rooms/night.webp) |
+| ![Living room](src/ui/rooms/oak.webp) | ![Study](src/ui/rooms/walnut.webp) | ![Gallery](src/ui/rooms/white.webp) | ![Listening bar](src/ui/rooms/night.webp) |
 | Rega Planar 3 | Thorens TD 124 II with an SME 3009 arm | B&O Beogram 4000 | Technics SL-1210MK2 |
+| Rega Brio · DALI Oberon 1 | Quad 33 + 303 · Acoustic Research AR-3a | B&O Beomaster 1900 · BeoLab 8000 | McIntosh MA6900 · Yamaha NS-10M |
 
-| Brick loft | Tatami | Pastel |
+| Wine cellar | Tatami room | Seaside |
 | :-: | :-: | :-: |
-| ![Brick loft](src/ui/rooms/brick.webp) | ![Tatami](src/ui/rooms/tatami.webp) | ![Pastel](src/ui/rooms/pastel.webp) |
+| ![Wine cellar](src/ui/rooms/brick.webp) | ![Tatami room](src/ui/rooms/tatami.webp) | ![Seaside](src/ui/rooms/pastel.webp) |
 | Garrard 301 | Linn Sondek LP12 with an Ittok arm | Pro-Ject Debut EVO 2 |
+| Marantz 2270 · JBL L100 Classic | Luxman SQ-N150 · Rogers LS3/5A | Pro-Ject MaiA S3 · KEF LS50 Meta |
 
 For CDs, each scene has a CD player instead:
 
-| Oak | Walnut | White | Late night |
+| Living room | Study | Gallery | Listening bar |
 | :-: | :-: | :-: | :-: |
-| ![Oak, CD](src/ui/rooms/cd-oak.webp) | ![Walnut, CD](src/ui/rooms/cd-walnut.webp) | ![White, CD](src/ui/rooms/cd-white.webp) | ![Late night, CD](src/ui/rooms/cd-night.webp) |
+| ![Living room, CD](src/ui/rooms/cd-oak.webp) | ![Study, CD](src/ui/rooms/cd-walnut.webp) | ![Gallery, CD](src/ui/rooms/cd-white.webp) | ![Listening bar, CD](src/ui/rooms/cd-night.webp) |
 | Rega Apollo | Philips CD100 | B&O BeoSound 3000 | Technics SL-P1200 |
 
-| Brick loft | Tatami | Pastel |
+| Wine cellar | Tatami room | Seaside |
 | :-: | :-: | :-: |
-| ![Brick loft, CD](src/ui/rooms/cd-brick.webp) | ![Tatami, CD](src/ui/rooms/cd-tatami.webp) | ![Pastel, CD](src/ui/rooms/cd-pastel.webp) |
+| ![Wine cellar, CD](src/ui/rooms/cd-brick.webp) | ![Tatami room, CD](src/ui/rooms/cd-tatami.webp) | ![Seaside, CD](src/ui/rooms/cd-pastel.webp) |
 | Sony CDP-101 | MUJI wall-mounted CD player | Sony D-50 |
 
 The turntables work the way the real ones do. The Planar 3 has its switch under the front left corner and changes speed by moving the belt, which happens for you when you change records. The TD 124 starts when you turn its knob to a speed. The Beogram cues and drops its own arm when you press ON. The SL-1210 has START·STOP. The Garrard 301 has its switch on the left and its speed selector on the right. The LP12 and the Debut EVO 2 have a single switch, and the speed is set for you to match the record. The TD 124 and the Garrard 301 also play 78s; in the other scenes a Victor V gramophone takes over for those.
@@ -144,7 +146,7 @@ It is built with TypeScript, React, Three.js and Vite, with no backend and no da
 
 - Record data comes from the monthly Discogs data release (CC0) and [MusicBrainz](https://musicbrainz.org/).
 - Covers load from Apple, the [Cover Art Archive](https://coverartarchive.org/) and Discogs when you open a page. Previews come from Apple, and full songs play in YouTube's own player. The repository contains no recordings and no real covers.
-- The turntables were modeled from scratch to the published dimensions of the real ones. The first four and the gramophone were checked against photos, and so was the MUJI CD player. The last three turntables and the other six CD players were built from written descriptions only, so some details may be off. The wooden stand under the MUJI player is our own design. The model names only say which one each is based on. Rega, Thorens, SME, Bang & Olufsen, Technics, Garrard, Linn, Pro-Ject, Victor, Philips, Sony, MUJI and other trademarks belong to their owners, who have no connection with this project. Badges are set in open-source typefaces (Besley and Jost), without the makers' logo artwork. The audio equipment and rooms are original designs. The record in the pictures here is fictional.
+- The turntables were modeled from scratch to the published dimensions of the real ones. The first four and the gramophone were checked against photos, and so was the MUJI CD player. The last three turntables and the other six CD players were built from written descriptions only, so some details may be off. The wooden stand under the MUJI player is our own design. The model names only say which one each is based on. Rega, Thorens, SME, Bang & Olufsen, Technics, Garrard, Linn, Pro-Ject, Victor, Philips, Sony, MUJI, Acoustic Research, DALI, Quad, McIntosh, Yamaha, Marantz, JBL, Luxman, Rogers, KEF and other trademarks belong to their owners, who have no connection with this project. Badges are set in open-source typefaces (Besley and Jost), without the makers' logo artwork. The amplifiers and speakers were built from published dimensions and written descriptions, not photos, so faceplate details may be off. The rooms are original designs, the garden, sea and street outside the windows are painted by code, and the bottles carry no brand names. The record in the pictures here is fictional.
 - Licenses for the fonts, libraries and pinyin data are in [licenses.txt](https://harrychenn.github.io/PlaVin/licenses.txt) on the site.
 - This project is not affiliated with Discogs, MusicBrainz, Apple, YouTube or the Internet Archive.
 - The repository has no open-source license yet. If you want to use the code elsewhere, please open an issue and ask first.

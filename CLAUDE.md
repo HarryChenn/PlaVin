@@ -18,4 +18,14 @@
 - 这是模拟器，不加刷子、灰尘、针压、品相、调时间这类琐碎环节。
 - 用户 2026-12-25 要求：不要停，自己找要优化的地方循环着做；额度用完由“每 5 小时接着优化”这个定时任务叫醒。待办清单在 `docs/ROADMAP.md` 的“正在做”，做完就自己截图挑毛病、补新的。
 - 中文字体 `src/ui/sc.css`、`src/ui/sc-*.woff2` 由 `tools/font.py` 生成（`pip install fonttools brotli`），不手改；界面添了不少新字要重跑，`tests/font.test.ts` 会提醒。
-- 房间和唱机的模型用 Blender（`pip install bpy`）脚本生成：`tools/models/*.py` → `src/models/`，不手改产物。房间有七套（`src/scene/rooms.ts`，`THEME=` 选哪套），唱机是场景自带的（`deck`）：原木 Rega Planar 3、胡桃 Thorens TD 124 II + SME 3009、纯白 B&O Beogram 4000、深夜 Technics SL-1210MK2、红砖 Garrard 301、和室 Linn Sondek LP12、粉彩 Pro-Ject Debut EVO 2；放不了 78 转的场景换 Victor V 留声机。CD 机同样是场景自带的（`tools/models/players.py`）：原木 Rega Apollo、胡桃 Philips CD100、纯白 B&O BeoSound 3000、深夜 Technics SL-P1200、红砖 Sony CDP-101、和室无印良品壁挂式、粉彩 Sony D-50；只有无印良品那台对照过实物照片，其余六台只照文字资料。界面上只选场景，不提换唱机；造型和操作都对着实物来；烤好用 `sh tools/models/rooms.sh 目录 [房间…]` 搬进去。
+- 房间和唱机的模型用 Blender（`pip install bpy`）脚本生成：`tools/models/*.py` → `src/models/`，不手改产物。房间有七套（`src/scene/rooms.ts`，`THEME=` 选哪套），每套是一个不同的地方，不都是一张桌子（用户 2026-12-29 要求）：客厅 oak、书房 walnut、画廊 white（悬空的板）、酒吧 night（吧台、背光酒架）、酒窖 brick（厚木板架在橡木桶上）、和室 tatami（矮柜、圆窗）、海边 pastel（灰泥长台、拱窗）。台面永远在 0，地面跟着台子的高矮走（room.py 的 FLOOR；rooms.ts 的 desk、tall 是给镜头让路用的，挪了东西要跟着改）。
+- 唱机、CD 机、功放、音箱都是场景自带的，用真实型号（`deck`、`src/cd/names.ts`、`src/scene/gear.ts`），依次是：
+  - 客厅：Rega Planar 3、Rega Apollo、Rega Brio、DALI Oberon 1
+  - 书房：Thorens TD 124 II + SME 3009、Philips CD100、Quad 33 + 303、Acoustic Research AR-3a
+  - 画廊：B&O Beogram 4000、BeoSound 3000、Beomaster 1900、BeoLab 8000
+  - 酒吧：Technics SL-1210MK2、Technics SL-P1200、McIntosh MA6900、Yamaha NS-10M
+  - 酒窖：Garrard 301、Sony CDP-101、Marantz 2270、JBL L100 Classic
+  - 和室：Linn Sondek LP12、无印良品壁挂式、Luxman SQ-N150、Rogers LS3/5A
+  - 海边：Pro-Ject Debut EVO 2、Sony D-50、Pro-Ject MaiA S3、KEF LS50 Meta
+  - 放不了 78 转的场景换 Victor V 留声机。CD 机只有无印良品那台对照过实物照片，其余六台和全部功放、音箱只照文字资料
+- 界面上只选场景，不提换唱机、换音响；造型和操作都对着实物来。烤房间：`python tools/models/textures.py 贴图目录`，`THEME=套名 python tools/models/room.py 贴图目录 输出目录 2048 48`（一间约十三分钟，一次只烤一间；`PREVIEW=图片` 只渲染几个角度），`pack.mjs` 压好，再 `sh tools/models/rooms.sh 目录 [房间…]` 搬进去。功放音箱：`RES=1024 SPP=48 python tools/models/gear.py 字体.ttf 输出目录 套名`，压好放成 `src/models/hf-套名.glb/webp`。
