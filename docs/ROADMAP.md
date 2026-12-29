@@ -8,7 +8,7 @@
 
 **放在哪**（用户 2026-12-29 定）：新开一个公开仓库 PlaVin-data，黑胶、CD 和以后别的资料都归它管，按月换新。一个仓库只能发布一个网站、每个网站最多 1 GB，两份加起来约 2 GB，所以：两份资料包都存在 PlaVin-data；CD 的由它自己的 Pages 发布，网页直接读（同在 harrychenn.github.io 下，不用跨站许可）；黑胶的照旧在构建时取来放进 PlaVin 的网站，只是换成从新仓库取。搬好、线上核对过以后，PlaVin 的 `data` 分支才可以删（由用户删）。
 - [x] 用户建好 PlaVin-data（公开）；黑胶的资料包搬过去，校验和对上，`tools/find.json` 改指新仓库，已上线
-- [ ] CD 的资料包放上去，用户打开 PlaVin-data 的 Pages（Source 选 GitHub Actions），`publish.yml` 发布
+- [x] CD 的资料包放上去，`publish.yml` 发布到 PlaVin-data 自己的 Pages（用户 2026-12-29 打开）；抽 60 个线上文件和本机核对过的逐字节一致
 - [x] 提取、打包的脚本能同时出黑胶和 CD 两份；每月换新的步骤写在 `docs/DATA.md`（Discogs 不让 GitHub Actions 下载，要在会话里跑）
 
 **CD 的图更全**：MusicBrainz 和 Cover Art Archive 上，热门专辑的 CD 版大半有扫描图，常有封底、盘面、内页，还允许贴进 3D（黑胶用的 Discogs 照片不允许）。所以封底、盘面、歌词本都能用真的。
@@ -34,7 +34,7 @@
 - [x] 热门 CD 的目录和版本页（盒子、纸盒、纸套、日本纸套带侧标、8 厘米单曲、SACD、SHM-CD）
 - [x] 其余六台机器（`src/cd/players.ts`、`tools/models/players.py`）
 - [x] 翻歌词本；真的封底和盘面
-- [ ] 全部 363 万张能搜（资料放在 PlaVin-data）
+- [x] 全部 363 万张能搜（资料放在 PlaVin-data）
 - [x] 收藏、墙上分得清黑胶和 CD，各存各的
 - [x] 连着 Discogs、资料取不到时也按 CD 来（`src/cd/live.ts` 把几家的写法都换成整份数据那种格式，再走同一条路）
   - 连着 Discogs：版本和曲目还是用自己的资料，只向它要这一版的照片；资料里没有的（最近才登记的）整张问它，查的是 CD。贴链接、搬收藏、条码、自己的音频（1-01、CD2）同样按 CD 认
