@@ -729,12 +729,15 @@ export class Stage {
     const asp = this.cam.aspect, room = asp * Math.max(0.3, 1 - 2 * Math.abs(this.pad.x) / this.span.x), tall = 0.7 / Math.max(0.25, 1 - 2 * Math.abs(this.pad.y) / this.span.y), k = Math.min(1, Math.max(0, (this.T - 2.1) / 0.8)), wide = Math.min(3.7, Math.max(1, (asp < 1 ? 1.2 : 1.45) / asp, 1.2 / room, tall)), sm = THREE.MathUtils.smoothstep, 
       // 窄屏上往外抽时让出右边一点地方，抽好了再靠近，不然手里的东西太小。竖屏（up）装不下并排两件：不退后，镜头跟着抽出来的那件走
       up = (1 - sm(asp, 0.62, 0.95)), pair = Math.max(this.gate, (1 - 0.86 * up) * sm(this.T, 0, 0.5) * (1 - sm(this.T, 1.5, 2)) * (0.3 + 0.45 * sm(Math.abs(this.T - 1), 0, 0.35)));
-    // 功放、音箱一起看。竖屏装不下一整排，看左边一半
-    if (view === 'hifi') { const { min, max } = this.hifi.span, z = max.z; return this.gather([[min.x, min.y, z], [asp < 0.8 ? Math.max(2.2, min.x + 9.2) : max.x, Math.min(0, min.y + 2), z], [min.x, max.y, z]].map(q => new THREE.Vector3(...q as [number, number, number])), new THREE.Vector3(0, 0.16, 1), g, 0.96, lens); }
+    // 功放、音箱一起看。竖屏装不下一整排，从右前方斜着看左边那只和功放。最远退到 26，再远就穿出后墙了：还装不下就把镜头放广
+    if (view === 'hifi') {
+      const { min, max } = this.hifi.span, z = max.z, slant = asp < 0.8, l = (slant ? [[min.x, min.y, z], [min.x, max.y, z], [-2.2, 0, 1.6], [-2.2, 1.6, -1.6]] : [[min.x, min.y, z], [max.x, Math.min(0, min.y + 2), z], [min.x, max.y, z]]).map(q => new THREE.Vector3(...q as [number, number, number])), dir = slant ? new THREE.Vector3(0.85, 0.2, 1) : new THREE.Vector3(0, 0.16, 1); let k = lens;
+      for (let i = 0; i < 4; i++) { this.gather(l, dir, g, 0.96, k); if (g.p.z <= 26.1) break; k *= (26 - g.t.z) / (g.p.z - g.t.z); } return k;
+    }
     if (view === 'top') {
       // 上边让出按钮、下边让出曲名（开着面板时曲名在面板底下，不用让），唱机上的键不被压住。留声机的喇叭挡在正上方，改从喇叭底下斜着看
       const h = this.span.y, low = Math.max(10, 96 - 2 * this.pad.y), high = 60, far = Math.min(3.9, Math.max(wide, 0.76 * h / Math.max(100, h - 2 * this.pad.y - low - high))), up = (low - high) * 2.9 * far / h;
-      if (this.spec.id === 'horn') { g.t.set(0.3, 0.95, 0.2 + up); g.p.set(-1.7, 3.5, 4.5).multiplyScalar(far).add(g.t); } else { g.t.set(0.45, this.spec.top - 0.1, 0.02 + up); g.p.set(0.45, this.spec.top - 0.1 + 7.6 * far, 0.12 + up); }
+      if (this.spec.id === 'horn') { g.t.set(0.3, 0.95, 0.2 + up); g.p.set(-1.7, 3.5, 4.5).multiplyScalar(far).add(g.t); } else { g.t.set(0.45, this.spec.top - 0.1, 0.02 + up); /* 竖屏用广一点的镜头，人不用退到天花板上去 */ zoom = lens; g.p.set(0.45, this.spec.top - 0.1 + 7.6 * far * lens, 0.12 + up); }
     }
     else if (view === 'needle') { const p = this.rig.stylus.getWorldPosition(new THREE.Vector3()); g.t.copy(p).add(new THREE.Vector3(0, 0.03, 0)); g.p.copy(p).add(new THREE.Vector3(-0.9, 0.55, 1.75)); }
     // 平视：镜头降到和唱盘差不多高，看着唱片转、唱臂走。竖屏：唱机在中间偏下，上半截留给墙

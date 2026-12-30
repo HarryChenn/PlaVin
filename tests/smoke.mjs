@@ -658,6 +658,8 @@ const PARTS = {
  /** 后加的三套：俯视、手机竖屏都露得全 */
  async fit() {
   await open(DISC); await st(() => { const s = window.stage; s.T = s.Tgoal = 3; s.warp(3); }); await keys(ROOMS.slice(4)); await whole(ROOMS.slice(4));
+  // 每个视角的镜头都站在房间里：以前“音响”退到后墙外面，看见椅子和墙的背面；竖屏的俯视高过天花板
+  const bad = []; for (const id of ROOMS) { await st(id => window.stage.setRoom(id), id); await until(() => !window.stage.state().arranging); for (const [width, height] of [[390, 844], [900, 900], [1024, 768], [1280, 800]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(100); bad.push(...await st(id => { const s = window.stage, V = s.cam.position.constructor; s.resize(); return s.views.flatMap(v => { const g = { p: new V(), t: new V() }; s.stand(v, g); const { x, y, z } = g.p; return x < -15.6 || x > 18.3 || y > 18.6 || z > 30.4 ? [`${id} ${innerWidth}x${innerHeight} ${v} ${[x, y, z].map(Math.round)}`] : []; }); }, id)); } } ck(!bad.length, '七套场景，每个视角的镜头都在房间里 ' + bad.join('；'));
  },
  async day() {
   await page.setViewportSize({ width: 900, height: 520 }); await open(DISC); await st(() => { const s = window.stage; s.T = s.Tgoal = 3; s.warp(3); }); const hour = () => st(() => window.stage.state().hour), near = (a, b, d = 0.2) => Math.abs(a - b) < d;
