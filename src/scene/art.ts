@@ -107,13 +107,13 @@ function lively(cover: CanvasImageSource, w: number, h: number): [number, number
   return best;
 }
 /** 封面的一块放大，压成两种颜色，像印在封底上的配图。zoom 是放大几倍 */
-function duotone(cover: CanvasImageSource, zoom: number, dark: string, light: string, w = 1, h = 1, W = 480) {
+export function duotone(cover: CanvasImageSource, zoom: number, dark: string, light: string, w = 1, h = 1, W = 480) {
   const big = Math.max(w, h) * zoom, [x, y] = lively(cover, w / big, h / big), H = Math.round(W * h / w), [c, g] = canvas(W, H), iw = (cover as HTMLImageElement).naturalWidth || (cover as HTMLCanvasElement).width, k = iw / zoom / Math.max(w, h); g.drawImage(cover, (iw - k * w) * x, (iw - k * h) * y, k * w, k * h, 0, 0, W, H);
   try { const d = g.getImageData(0, 0, W, H), a = rgb(dark), b = rgb(light), p = d.data; let lo = 255, hi = 0; const L = new Float32Array(W * H); for (let i = 0; i < L.length; i++) { const v = L[i] = 0.3 * p[i * 4] + 0.59 * p[i * 4 + 1] + 0.11 * p[i * 4 + 2]; if (v < lo) lo = v; if (v > hi) hi = v; } const m = Math.max(40, hi - lo); for (let i = 0; i < L.length; i++) { const t = (L[i] - lo) / m; for (const q of [0, 1, 2]) p[i * 4 + q] = a[q] + (b[q] - a[q]) * t; } g.putImageData(d, 0, 0); } catch { return null; }
   return c;
 }
 /** 两种拉得开的颜色，给配图用 */
-const pairOf = (pal: string[]) => { const l = [...pal].sort((a, b) => lum(a) - lum(b)), a = l[0], b = l[l.length - 1]; return lum(b) - lum(a) > 0.25 ? [a, b] : [a, '#e9e2d2']; };
+export const pairOf = (pal: string[]) => { const l = [...pal].sort((a, b) => lum(a) - lum(b)), a = l[0], b = l[l.length - 1]; return lum(b) - lum(a) > 0.25 ? [a, b] : [a, '#e9e2d2']; };
 /** 一面印几行：换了一段先印那段的名字（第几交响曲、套装里的哪张），再是曲目 */
 export const linesOf = (ts: Track[]): { head?: string; t: Track; i: number }[] => ts.flatMap((t, i) => t.head && t.head !== ts[i - 1]?.head ? [{ head: t.head, t, i }, { t, i }] : [{ t, i }]);
 /** 一面一段，排成几栏；返回最低处 */

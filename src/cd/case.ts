@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import type { Album, Pressing } from '../catalog/types';
 import { printed, printedBy } from '../catalog/named';
 import { obiOf } from '../catalog/remarks';
-import { rng } from '../rng';
-import { brief, canvas, drawCover, drawGate, fit, FONT, inkOn, linesOf, lum, paletteOf, trim, type Ctx } from '../scene/art';
+import { brief, canvas, drawCover, drawGate, FONT, inkOn, lum, paletteOf, trim, type Ctx } from '../scene/art';
 import { obiCanvas } from '../scene/extras';
 import { model } from '../scene/models';
 import { pierce, type Side } from '../scene/pane';
 import { canvasTex } from '../scene/record';
 import { clear } from './clear';
 import { CD_T } from './disc';
+import { drawInlay } from './inlay';
 import { drawTall, slender } from './strip';
 
 /** 平常的塑料盒 142 × 125 × 10.4 毫米；碟心比盒子正中偏右 5.2 毫米。都是一半的长度 */
@@ -39,19 +39,6 @@ function drawSpine(a: Album, p: Pressing, W: number, H: number, bg: string): HTM
   const [c, g] = canvas(W, H); g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = spineInk(bg); g.textBaseline = 'middle'; const z = Math.min(H * 0.52, W * 0.045); g.font = `500 ${z * 0.8}px ${FONT}`; g.textAlign = 'right'; const no = trim(g, p.catno, W * 0.24); g.fillText(no, W * 0.97, H * 0.53); const room = W * 0.9 - g.measureText(no).width; g.textAlign = 'left';
   g.font = `600 ${z}px ${FONT}`; const who = trim(g, printedBy(a.artist), room * 0.5); g.fillText(who, W * 0.03, H * 0.53); const x = W * 0.03 + g.measureText(who).width + z; g.font = `800 ${z}px ${FONT}`; g.fillText(trim(g, printed(a.title), room - x + W * 0.03), x, H * 0.53); return c;
 }
-/** 条码：照编号固定地画，只是样子 */
-function bars(g: Ctx, p: Pressing, x: number, y: number, w: number) { if (!p.barcode) return; const h = w * 0.5, R = rng(p.barcode); g.fillStyle = '#fff'; g.fillRect(x, y, w, h); g.fillStyle = '#111'; let q = x + w * 0.07; while (q < x + w * 0.92) { const k = 1.4 + R() * 3.6; g.fillRect(q, y + h * 0.1, k, h * 0.66); q += k + 1.4 + R() * 3.6; } g.font = `500 ${h * 0.14}px ${FONT}`; g.textAlign = 'center'; g.fillText(p.barcode, x + w / 2, y + h * 0.94); }
-/** 封底：没有照片时照资料画。CD 的封底是一整列编了号的曲目，编号从头数到尾；多张的分开写 DISC 1、DISC 2。坐标 1380×1180 */
-export function drawInlay(g: Ctx, W: number, H: number, a: Album, p: Pressing, cover?: CanvasImageSource) {
-  const pal = paletteOf(a), R = rng(p.id + 'inlay'), art = !!cover && R() < 0.5, discs = p.sides.filter((_, i) => i % 2 === 0), many = discs.length > 1; g.save(); g.scale(W / 1380, H / 1180);
-  const bg = pal[R() < 0.6 ? 0 : 1], ink = art ? '#f7f4ec' : inkOn(bg, pal); g.fillStyle = bg; g.fillRect(0, 0, 1380, 1180); if (art) { g.save(); g.filter = 'blur(26px)'; g.drawImage(cover!, -90, -190, 1560, 1560); g.restore(); g.fillStyle = 'rgba(12,12,14,.5)'; g.fillRect(0, 0, 1380, 1180); }
-  g.fillStyle = ink; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(brief(g, printed(a.title), 1240, 62, 800), 70, 116); g.fillText(brief(g, printedBy(a.artist), 1240, 34, 500), 70, 166);
-  const all = discs.map((s, i) => ({ i, l: linesOf(s.tracks) })), total = all.reduce((n, d) => n + d.l.length + (many ? 1.6 : 0), 0), cols = total > 44 ? 3 : total > 17 ? 2 : 1, per = Math.ceil(total / cols), lh = Math.min(46, 760 / Math.max(per, 8)), z = Math.min(27, lh * 0.7), cw = (1240 - 50 * (cols - 1)) / cols, x0 = cols === 1 && R() < 0.4 ? 250 : 70; let col = 0, y = 250;
-  const step = (n = 1) => { y += lh * n; if (y > 250 + lh * per + 2 && col < cols - 1) { col++; y = 250; } };
-  for (const { i, l } of all) { if (many) { g.font = `800 ${z * 0.86}px ${FONT}`; g.fillText(`DISC ${i + 1}`, x0 + col * (cw + 50), y); step(1.15); } let n = 0; for (const { head, t } of l) { const X = x0 + col * (cw + 50); if (head) { g.font = `700 ${z}px ${FONT}`; g.fillText(trim(g, head, cw), X, y); step(); continue; } n++; g.font = `500 ${z}px ${FONT}`; const time = t.duration && !t.assumed ? `${Math.floor(t.duration / 60)}:${String(Math.round(t.duration) % 60).padStart(2, '0')}` : '', w = Math.min(cw, 880); g.fillText(String(n), X, y); g.textAlign = 'right'; g.fillText(time, X + w, y); g.textAlign = 'left'; g.fillText(trim(g, printed(t.title, true), w - z * 2 - (time ? g.measureText(time).width + 20 : 0)), X + z * 1.7, y); step(); } }
-  g.fillStyle = ink; const law = [p.label.split(', ').slice(0, 2).join(' / '), p.catno, p.year, p.country].filter(Boolean).join('   '); fit(g, law, p.barcode ? 960 : 1240, 21, 600); g.fillText(law, 70, 1116); bars(g, p, 1110, 1012, 210); g.restore();
-}
-
 /** 平放着做的零件立起来：封面朝 +z，上沿朝 +y */
 const UP = new THREE.Matrix4().makeRotationX(Math.PI / 2);
 const paper = (map: THREE.Texture, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ map, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.25, specularIntensity: 0.7, ...o });

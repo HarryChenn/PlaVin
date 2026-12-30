@@ -6,7 +6,7 @@ import { L, M } from '../i18n';
 import { CD } from '../medium';
 import { canvas, drawBack, drawGate } from '../scene/art';
 import { drawBagged } from '../scene/house';
-import { drawInlay } from '../cd/case';
+import { drawInlay } from '../cd/inlay';
 import { halfOf } from '../scene/warp';
 import { IconBtn } from './bits';
 
