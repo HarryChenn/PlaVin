@@ -43,6 +43,25 @@ function dataSkin(gold: boolean, end: number) {
   };
   m.customProgramCacheKey = () => 'cd-data'; return m;
 }
+/** 盘面的银色：铝膜上盖一层清漆，正反两面的细纹都是一圈圈的，灯在上面拉成从圆心散开的亮带，碟一歪就跟着转，带一点点彩 */
+function foilSkin(gold: boolean) {
+  const m = new THREE.MeshPhysicalMaterial({ color: gold ? '#dcab48' : '#c9cbce', metalness: 1, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.12 });
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 cdT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n cdT = normalMatrix * vec3(-position.z, 0., position.x);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 cdT;${GRATING}
+      vec3 cdFan(vec3 L, vec3 V, vec3 N, vec3 T) { float a = dot(normalize(L + V), T); return (vec3(exp(-a * a * 26.) + .2 * exp(-a * a * 4.)) + .16 * cdRay(L, V, N, T, 0.)) * smoothstep(-.1, .5, dot(N, L)); }`)
+      .replace('#include <opaque_fragment>', `
+        { vec3 V = normalize(vViewPosition), N = normalize(vNormal), T = normalize(cdT), glow = vec3(0.);
+        #if NUM_DIR_LIGHTS > 0
+          for (int i = 0; i < NUM_DIR_LIGHTS; i++) glow += cdFan(directionalLights[i].direction, V, N, T) * directionalLights[i].color * .1;
+        #endif
+        vec3 up = normalize((viewMatrix * vec4(-.55, .62, .56, 0.)).xyz), side = normalize((viewMatrix * vec4(.8, .45, .4, 0.)).xyz);
+        glow += (cdFan(up, V, N, T) + .6 * cdFan(side, V, N, T)) * irradiance * .22;
+        outgoingLight += glow * diffuseColor.rgb; }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'cd-foil'; return m;
+}
 /** 平的一圈，y 朝上；贴图坐标按整张碟的正方形铺 */
 function ring(r0: number, r1: number, y: number, up: boolean, R: number, seg = 128) {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = []; for (let i = 0; i <= seg; i++) for (const r of [r0, r1]) { const a = i / seg * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; pos.push(x, y, z); nor.push(0, up ? 1 : -1, 0); uv.push(x / R / 2 + 0.5, 0.5 - z / R / 2); }
@@ -81,7 +100,7 @@ export interface DiscKit { group: THREE.Group; top: THREE.Mesh }
 /** 一张 CD，盘面朝 +y，圆心在原点 */
 export function buildDisc(a: Album, p: Pressing, k: number, cover?: CanvasImageSource, photo?: HTMLCanvasElement): THREE.Group {
   const root = new THREE.Group(), R = cdR(p), H = CD_T / 2, gold = !!p.cd?.gold, put = (geo: THREE.BufferGeometry, m: THREE.Material, y = 0) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.castShadow = o.receiveShadow = true; root.add(o); return o; };
-  /* 碟边侧对着镜头，深度算不准，会从纸套、封面上漏出一圈亮点：往后让一让 */ const hub = clear(0.24, { color: '#b9c5ca', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), foil = new THREE.MeshPhysicalMaterial({ color: gold ? '#dcab48' : '#c9cbce', metalness: 1, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.12 });
+  /* 碟边侧对着镜头，深度算不准，会从纸套、封面上漏出一圈亮点：往后让一让 */ const hub = clear(0.24, { color: '#b9c5ca', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), foil = foilSkin(gold);
   // 上面：铝膜（里圈一窄条能看见），再印一层
   put(ring(0.222, R - 0.012, H, true, R), foil); const print = photo ? canvasTex(photo) : canvasTex(drawDisc(a, p, k, cover)), ink = new THREE.MeshPhysicalMaterial({ map: print, transparent: true, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.18, specularIntensity: 0.7 }), top = put(ring(0.222, R - 0.012, H + 0.0006, true, R), ink); top.castShadow = false; top.renderOrder = 1;
   // 下面：数据面
