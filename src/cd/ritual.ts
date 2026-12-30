@@ -4,12 +4,12 @@ import type { Shell } from './case';
 
 /**
  * 放 CD 的时间轴 T ∈ [0,3]，位姿都是 T 的纯函数。
- * 0 盒子合着拿在手里 → 1 打开（盖子连着歌词本翻到左边，碟在右边） → 2 碟拿在手里，盒子合上放到桌上 → 3 碟放进机器
+ * 0 盒子合着拿在手里 → 1 打开（盖子连着歌词本翻到左边，碟在右边） → 2 碟拿在手里，盒子合上放到桌上，机器整台看得见 → 3 碟放进机器
  */
 export interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
 export interface CdInput {
   T: number; flip: number; yaw: number; pitch: number; shell: Shell; /** 盒子一半的宽、高 */ w: number; h: number; /** 碟在盒子里的位置 */ seat: THREE.Matrix4; /** 碟的半径 */ r: number;
-  /** 仓门开着时碟该放在哪里 */ bed: Pose; /** 碟在机器里仰起多少：0 平放，π/2 立着、盘面朝人 */ lean?: number; /** 盒子放在桌上哪儿：左右、前后、转多少 */ rest?: Spot; /** 手拿着碟偏离原位多少 */ shift: [number, number]; /** 套装盒里的纸套要抬多高才出得了盒子 */ raise?: number;
+  /** 仓门开着时碟该放在哪里 */ bed: Pose; /** 碟在机器里仰起多少：0 平放，π/2 立着、盘面朝人 */ lean?: number; /** 盒子放在桌上哪儿：左右、前后、转多少 */ rest?: Spot; /** 碟从盒子里拿出来以后停在哪儿、往后仰多少：看得见整台机器，又不挡着它的碟位 */ hold?: { p: THREE.Vector3; tilt: number }; /** 手拿着碟偏离原位多少 */ shift: [number, number]; /** 套装盒里的纸套要抬多高才出得了盒子 */ raise?: number;
 }
 /** 盒子放在桌上哪儿：左右、前后、转多少 */
 export type Spot = [x: number, z: number, turn: number];
@@ -22,6 +22,8 @@ export const HAND = V(0.35, 2.5, 3.1), REST = V(3.32, 0.1, 0.95), REST_TILT = 0.
 /** 第二步里“拿出来”占的比例；碟要离开原位多远才算拿出来了 */
 export const LIFT = 0.55, FREE = 0.55;
 const TILT = -0.1;
+/** 第三步里碟送到碟位跟前占的比例；离碟位多远处摆正 */
+export const NEAR = 0.76, POISE = 0.42;
 /** 盖子最多翻开这么多：差一点到平 */
 export const WIDE = Math.PI * 0.965;
 /** 盖子转角：盖子的外沿在画面上匀速地走，手拖着才跟得住 */
@@ -37,10 +39,10 @@ export function cdPose(i: CdInput): CdPose {
   const rest = restPose(i.h, i.rest), box = blend(held, rest, away); box.p.y += Math.sin(away * Math.PI) * 0.55; const lid = slip ? 0 : lidAt(open) * (1 - away);
   // 碟：在盒子里跟着盒子；拿起来先离开卡扣往前，再到手中间
   const m = new THREE.Matrix4().compose(held.p, held.q, V(1, 1, 1)).multiply(i.seat), inBox: Pose = { p: V(0, 0, 0), q: new THREE.Quaternion() }; m.decompose(inBox.p, inBox.q, V(0, 0, 0)); if (slip) inBox.p.add(V(i.r * 1.1 * a, 0, 0).applyQuaternion(held.q)); /* 套装盒：纸套抬出来，碟从上口露一截 */ if (boxed) inBox.p.add(V(0, i.r * 0.5 * rise, rise * (i.raise ?? 0)).applyQuaternion(held.q));
-  const [sx, sy] = i.shift, up: Pose = { p: inBox.p.clone().add(boxed ? V(0, i.r * 1.4 * out, 0.3 * seg(out, 0.7, 1)).applyQuaternion(held.q) : V(slip ? i.r * 1.1 * out : 0, 0, 0.3 * out)), q: inBox.q }, hand: Pose = { p: HAND.clone().add(V(0, 0, 0.3)), q: rot(X, Math.PI / 2 + TILT).multiply(rot(Z, i.flip)) }, inHand = T <= 1 ? inBox : blend(up, hand, away);
+  const [sx, sy] = i.shift, up: Pose = { p: inBox.p.clone().add(boxed ? V(0, i.r * 1.4 * out, 0.3 * seg(out, 0.7, 1)).applyQuaternion(held.q) : V(slip ? i.r * 1.1 * out : 0, 0, 0.3 * out)), q: inBox.q }, tilt = i.hold?.tilt ?? TILT, hand: Pose = { p: i.hold?.p.clone() ?? HAND.clone().add(V(0, 0, 0.3)), q: rot(X, Math.PI / 2 + tilt).multiply(rot(Z, i.flip)) }, inHand = T <= 1 ? inBox : blend(up, hand, away);
   if (T > 1) { inHand.p.x += sx * (T < 2 ? 1 : 0); inHand.p.y += sy * (T < 2 ? 1 : 0); } if (T <= 2) return { box, disc: inHand, lid, wallet };
-  // 放进机器：先送到仓门口上方，摆平，再落下去
-  const travel = seg(d, 0, 0.76), drop = seg(d, 0.72, 1), lean = i.lean ?? 0, over = i.bed.p.clone().add(V(0, Math.cos(lean), Math.sin(lean)).multiplyScalar(0.42)), p = hand.p.clone().lerp(over, travel).add(V(0, Math.sin(travel * Math.PI) * 0.16, 0)).lerp(i.bed.p, drop), q = rot(X, lean + (Math.PI / 2 + TILT - lean) * (1 - seg(d, 0.05, 0.74))).multiply(rot(Z, i.flip)).slerp(i.bed.q, seg(d, 0.8, 1)), free = (1 - travel) ** 1.5;
+  // 放进机器：先送到碟位跟前（平放的在上方，立着的在正前面），摆正，再落下去、推上去。手指底下的偏移一直跟到碟位跟前
+  const travel = seg(d, 0, NEAR), drop = seg(d, 0.72, 1), lean = i.lean ?? 0, over = i.bed.p.clone().add(V(0, Math.cos(lean), Math.sin(lean)).multiplyScalar(POISE)), p = hand.p.clone().lerp(over, travel).add(V(0, Math.sin(travel * Math.PI) * 0.16, 0)).lerp(i.bed.p, drop), q = rot(X, lean + (Math.PI / 2 + tilt - lean) * (1 - seg(d, 0.05, 0.74))).multiply(rot(Z, i.flip)).slerp(i.bed.q, seg(d, 0.8, 1)), free = 1 - drop;
   p.x += sx * free; p.y += sy * free; return { box, disc: { p, q }, lid, wallet };
 }
 /** 先看机器时，手里的先放下：碟装回盒子，盒子合上立在架子上。k 是放下了几成 */
