@@ -7,11 +7,12 @@ const PICKS = await picks();
 describe('胶色解析', () => {
   const cases: [string | undefined, string, number][] = [
     [undefined, 'black', 1], ['180 Gram', 'black', 1], ['Red', 'solid', 1], ['Red Translucent', 'translucent', 0.74], ['Clear', 'clear', 0.18],
-    ['Clear With Red Splatter', 'splatter', 0.7], ['Blue & White Marbled', 'marble', 1], ['Picture Disc', 'picture', 1], ['Glow In The Dark', 'glow', 1],
+    /* 透的只有透明那块 */ ['Clear With Red Splatter', 'splatter', 1], ['Half Translucent Red Half Black', 'half', 0.7], ['Blue & White Marbled', 'marble', 1], ['Picture Disc', 'picture', 1], ['Glow In The Dark', 'glow', 1],
     ['Half Red Half Black', 'half', 1], ['Tri-Color Stripe', 'tri', 1], ['Smoke', 'smoke', 0.72], ['Transparent Green', 'translucent', 0.74],
   ];
   it.each(cases)('%s → %s', (t, style, op) => { const l = parseVinylLook(t); expect(l.style).toBe(style); expect(l.opacity).toBe(op); });
   it('颜色按出现顺序，长词优先', () => {
+    expect(['Half Clear Half Black', 'Half Clear Half Blue Transparent', 'Grey Half Transparent'].map(t => parseVinylLook(t).colors.join())).toEqual(['#dfe6e4,#0c0c0d', '#dfe6e4,#1d57ab', parseVinylLook('Grey Transparent').colors.join()]);
     expect(parseVinylLook('Light Blue and Pink Splatter').colors).toEqual(['#8fc1e3', '#e58aa6']);
     expect(parseVinylLook('Transparent Green').colors).toEqual(['#17764a']);
     expect(['Blue Light', 'Blue (Light)', 'Light Blue'].map(t => parseVinylLook(t).colors[0])).toEqual(['#8fc1e3', '#8fc1e3', '#8fc1e3']); expect(parseVinylLook('Blue (Dark)').colors).toEqual(['#17254f']); expect(parseVinylLook('Red, Light Blue').colors).toEqual(['#b9151f', '#8fc1e3']); expect(parseVinylLook('Red Dark Green Marble').colors[0]).toBe('#b9151f');
