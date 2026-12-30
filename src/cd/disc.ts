@@ -81,7 +81,7 @@ function arc(g: Ctx, text: string, r: number, mid: number, size: number) { g.sav
 export function drawDisc(a: Album, p: Pressing, k = 0, cover?: CanvasImageSource): HTMLCanvasElement {
   const S = 1024, [c, g] = canvas(S), h = S / 2, small = !!p.cd?.small, kind = cover || a.palette ? printOf(p) : 'silver', pal = paletteOf(a), ts = p.sides[k * 2]?.tracks ?? [], n = Math.ceil(p.sides.length / 2), inner = 0.23 / cdR(p) * h, edge = 0.978 * h;
   const hot = hottest(pal), field = vivid(hot) > 40 ? hot : pal[0], R = rng(p.id + 'ink'); let ink = '#1a1a1c';
-  g.save(); g.translate(h, h); g.beginPath(); g.arc(0, 0, edge, 0, 7); g.arc(0, 0, inner, 0, 7, true); g.clip();
+  g.save(); g.translate(h, h); g.beginPath(); g.arc(0, 0, edge, 0, Math.PI * 2); g.arc(0, 0, inner, 0, Math.PI * 2, true); g.clip();
   if (kind === 'solid') { g.fillStyle = field; g.fillRect(-h, -h, S, S); ink = lum(field) > 0.5 ? '#161616' : '#f6f3ea'; }
   else if (kind === 'halves') { g.fillStyle = field; g.fillRect(-h, -h, S, S * 0.47); ink = '#17181a'; }
   else if (kind === 'art') { if (cover) g.drawImage(cover, -h, -h, S, S); else { g.translate(-h, -h); drawCover(g, S, a, true); g.translate(h, h); } g.fillStyle = 'rgba(0,0,0,.34)'; g.fillRect(-h, -h, S, S); ink = '#fbf8f0'; }

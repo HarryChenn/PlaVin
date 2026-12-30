@@ -139,7 +139,10 @@ export class CdStage extends Stage {
   /** 显示屏上写什么 */
   private readout(): Readout {
     const d = this.deck, s = d.spot, l = this.songs, beat = d.time, base = { track: 0, sec: 0, of: l.length, beat }; if (!this.power) return { ...base, mode: 'off' }; if (d.door > 0 && !this.airy) return { ...base, mode: 'open' }; if (this.T < 3) return { ...base, mode: 'empty' }; if (d.toc > 0 || !d.groove) return { ...base, mode: 'read' }; if (this.typing > 0) return { ...base, track: +this.typed, mode: 'play' };
-    if (!d.motor || d.atRest || s.track < 0) return { track: d.atRest || !d.motor ? l.length : this.audio.ahead(d) + 1, sec: d.atRest || !d.motor ? l.reduce((n, t) => n + t.duration, 0) : 0, of: l.length, beat, mode: d.atRest || !d.motor ? 'total' : 'play' }; return { track: s.track + 1, left: this.left, sec: this.left ? Math.max(0, d.groove.bands[s.track].play - s.time) : s.time, of: l.length, beat, mode: d.cueUp ? 'pause' : 'play' };
+    // 激光头还在路上：直接写要去的那首，不闪过沿途的曲号
+    if (d.job && d.motor) { const i = this.audio.ahead(d); if (i >= 0 && d.job.r < REST_R) return { track: i + 1, left: this.left, sec: this.left ? d.groove.bands[i].play : 0, of: l.length, beat, mode: d.job.lower ? 'play' : 'pause' }; }
+    if (!d.motor || d.atRest || s.track < 0) return { track: d.atRest || !d.motor ? l.length : this.audio.ahead(d) + 1, sec: d.atRest || !d.motor ? l.reduce((n, t) => n + t.duration, 0) : 0, of: l.length, beat, mode: d.atRest || !d.motor ? 'total' : 'play' };
+    return { track: s.track + 1, left: this.left, sec: this.left ? Math.max(0, d.groove.bands[s.track].play - s.time) : s.time, of: l.length, beat, mode: d.cueUp ? 'pause' : 'play' };
   }
 
   // ---------- 动作 ----------
