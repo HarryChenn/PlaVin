@@ -1,5 +1,5 @@
 import { Deck, REST_R } from '../audio/deck';
-import { advance, type Band, type GrooveMap } from '../audio/groove';
+import { advance, type Band, type GrooveMap, radiusFor } from '../audio/groove';
 import type { Side } from '../catalog/types';
 
 /**
@@ -33,8 +33,19 @@ export class CdDeck extends Deck {
     const d = this.aim - this.rpm, acc = (this.motor ? 620 : 900) * dt; this.rpm = Math.abs(d) <= acc ? this.aim : this.rpm + Math.sign(d) * acc; this.time += dt; this.angle = (this.angle + this.rpm / 60 * Math.PI * 2 * dt) % (Math.PI * 2);
     const was = this.lift >= 0.02, up = this.cueUp || this.held || !this.overDisc; this.lift = Math.min(1, Math.max(0, this.lift + (up ? dt / 0.06 : -dt / 0.1))); if (was && this.down) this.onDrop?.();
     if (this.job && this.lift > 0.95) { const e = this.job.r - this.armR, m = Math.max(0.5, Math.abs(e) * 6) * dt * (this.playing || this.job.r >= REST_R ? 1 : 0); if (Math.abs(e) <= m || this.job.r >= REST_R) { this.armR = this.job.r; const lower = this.job.lower; this.job = null; if (lower) this.cueUp = false; } else this.armR += Math.sign(e) * m; }
-    if (this.down && this.groove && this.playing && !this.hold) { this.armR = advance(this.groove, this.armR, dt * this.pace); this.ended = this.spot.zone === 'locked'; if (this.ended) { this.armR = REST_R; this.cueUp = true; this.job = null; this.motor = false; } }
+    if (this.down && this.groove && this.playing && !this.hold) { this.armR = advance(this.groove, this.armR, dt * this.pace); this.pass(); this.ended = this.spot.zone === 'locked'; if (this.ended) { this.armR = REST_R; this.cueUp = true; this.job = null; this.motor = false; } }
+    /* 跳曲、暂停、手拧着的时候不算放完 */ if (!this.down || this.job) this.on = -1;
     if (this.homing && this.atRest) { this.homing = false; this.motor = false; }
+  }
+  /** 一首自己放完了，接着放第几首：undefined 是挨着的下一首，-1 是到此为止 */
+  onward?: (i: number) => number | undefined; private on = -1;
+  private pass() {
+    const g = this.groove!, i = this.spot.track, was = this.on; this.on = i; if (was < 0 || i === was) return; const to = this.onward?.(was); if (to === undefined) return;
+    this.armR = to < 0 ? g.dims.locked - 1e-4 : radiusFor(g, to, 0); this.on = to;
+  }
+  /** 拧转盘：在整张里往前、往后挪几秒 */
+  seek(sec: number) {
+    const g = this.groove; if (!g) return; let t = Math.max(0, Math.min(g.bands.reduce((n, b) => n + b.play, 0) - 1, this.elapsed + sec)); for (const b of g.bands) { if (t < b.play) { this.armR = radiusFor(g, b.track, t); return; } t -= b.play; }
   }
   private homing = false;
   goHome() { this.park(); this.homing = true; }

@@ -135,6 +135,8 @@ def join(obs, name):
 def light_uv(ob, margin=.0015, pack=True):
     """第二套贴图坐标，烘焙光照用"""
     me = ob.data; L = me.uv_layers.new(name='Light'); me.uv_layers.active = L; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
+    # 切孔会留下面积为零的细条，展开以后被拉得和整张图一样长，把别的都挤成一小团：先去掉
+    bpy.ops.mesh.dissolve_degenerate(threshold=1e-5); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0, area_weight=.3); bpy.ops.uv.average_islands_scale(); pack and bpy.ops.uv.pack_islands(margin=margin, margin_method='FRACTION', rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
 
 def denoise(a):

@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 
 FONT_FILE, OUT = sys.argv[1], sys.argv[2]; WHICH = sys.argv[3:] or ['case']; RES = int(os.environ.get('RES', 512)); SPP = int(os.environ.get('SPP', 32)); FONTS = os.environ.get('FONTS', '')
-NAMES = 'body alu satin steel black dark gloss rubber glass clear clearrim tray ink inkl screen accent ledplay ledpause white red lampw lcd wood'.split()
+NAMES = 'body alu satin steel black dark gloss rubber glass clear clearrim tray ink inkl screen accent ledplay ledpause ledrepeat white red lampw lcd wood'.split()
 
 # ---------- 塑料盒：142 × 125 × 10.4 毫米 ----------
 def case(M):
@@ -63,8 +63,10 @@ def cdp101(M):
     mark('SONY', L(.14), Y0 + .885, y, .105, M['ink'], font='serif', align='LEFT', space=1.05); mark('COMPACT DISC PLAYER  CDP-101', L(1.68), Y0 + .885, y, .046, M['ink'], font='round', align='RIGHT', space=1.06)
     for t, x, yy in (('POWER', .27, .345), ('PHONES', .72, .345), ('HEADPHONE LEVEL', 1.29, .345), ('OPEN/CLOSE', 1.91, .84), ('PLAY', 2.34, .525), ('PAUSE', 2.76, .525), ('STOP', 3.10, .525), ('AMS', 2.39, .262), ('INDEX', 2.875, .262), ('REPEAT', 3.185, .262)): mark(t, L(x), Y0 + yy, y, .036, M['ink'], font='round', space=1.06)
     for i in range(7): pad(L(1.045 + i * .0817), L(1.049 + i * .0817), Y0 + .255, Y0 + (.285 if i in (0, 6) else .275), .0009, M['ink'], 0, 0, 0)
-    for a, b, c, d in small: pad(L(a), L(b), Y0 + c, Y0 + d, .022, M['satin'], .01, .006)
+    for a, b, c, d in small[:2]: pad(L(a), L(b), Y0 + c, Y0 + d, .022, M['satin'], .01, .006)
     front(k, ZF)
+    # REPEAT 两个键：重复这一首、重复整张
+    for n, t, (a, b, c, d) in (('one', '1', small[2]), ('all', 'ALL', small[3])): node(n); k = len(bag); pad(L(a), L(b), Y0 + c, Y0 + d, .022, M['satin'], .01, .006); mark(t, L((a + b) / 2), Y0 + (c + d) / 2, .0226, .040, M['ink'], font='round'); front(k, ZF)
     # 键：每个自己一个部件，按下去往里走
     sign = {'play': 'tri', 'pause': 'bars', 'stop': 'sq', 'prev': 'pp', 'next': 'nn', 'open': 'ej'}
     for n, a, b, c, d in keys:
@@ -129,16 +131,16 @@ def apollo(M):
 def cd100(M):
     X0, X1, ZB, ZF, CX, CZ = -1.1, 2.1, -1.35, 1.35, -.14, -.06; node('static'); feet(M, X0 + .3, X1 - .3, ZB + .3, ZF - .35, .07, .09); A = 38; yb, zb = .27, ZF; ln = .60; yt, zt = yb + ln * math.cos(math.radians(A)), zb - ln * math.sin(math.radians(A))
     prof = [(.07, ZB), (.07, ZF - .02), (.09, ZF), (yb, zb), (yt, zt), (yt, ZB)]; on = lambda me: (me.transform(Matrix.Translation(P(0, yb, zb)) @ rot('x', 90 - A)), me)[1]
-    keys = {'stop': (.84, 1.06), 'pause': (1.09, 1.31), 'prev': (1.34, 1.56), 'next': (1.59, 1.81), 'play': (1.84, 2.0)}; keys['play'] = (1.84, 2.02); v0, v1 = .10, .25; X = lambda a: a
+    keys = {'stop': (.66, .86), 'pause': (.89, 1.09), 'prev': (1.12, 1.32), 'next': (1.35, 1.55), 'play': (1.58, 1.78), 'all': (1.84, 2.02)}; v0, v1 = .10, .25; X = lambda a: a
     lx0, lx1, lz0, lz1 = CX - .82, CX + .82, -.98, zt - .03; hull(prof, X0, X1, M['body'], .014, [bcut(lx0 - .008, lx1 + .008, lz0 - .008, 2, yt - .045, 2, .02), ccut(CX, CZ, .665, yt - .16, 2, 128)] + [on(bcut(a - .006, b + .006, -v1 - .006, -v0 + .006, -.07, .2, .012)) for a, b in keys.values()] + [on(bcut(-.956, -.574, -v1 - .006, -v0 + .006, -.07, .2, .012)), on(bcut(.86, 1.98, -.50, -.40, -.02, .2, .01))], .004)
     # 顶上右边一片散热缝，和一道分界的凹线
     for i in range(16): strip(.98, 1.92, yt + .0006, -1.02 + i * .062, -1.02 + i * .062 + .024, M['dark'])
     turned([(.662, yt - .045), (.655, yt - .13), (.60, yt - .15), (0, yt - .15)], M['black'], (CX, 0, CZ), n=128, b=.004); y = yt - .085; hub(M, CX, y, CZ); plate(CX + .20, CX + .60, CZ - .07, CZ + .07, yt - .155, yt - .143, M['dark'], .06, .003, 2); turned([(0, 0), (.045, 0), (.045, .02), (.03, .03), (0, .034)], M['gloss'], (CX + .34, yt - .148, CZ), n=28, b=.003)
     k = len(bag); pad(.864, 1.976, .404, .496, -.012, M['screen'], .008, .002); mark('PHILIPS', -.95, .45, .0008, .085, M['ink'], align='LEFT', space=1.08); mark('CD 100', .60, .45, .0008, .062, M['ink'], font='round', align='RIGHT', space=1.04)
     for i in range(15): mark(str(i + 1), .92 + i * 1.0 / 14, .345, .0008, .034, M['ink'], font='round')
-    for n, (a, b) in keys.items(): mark({'stop': 'STOP', 'pause': 'PAUSE', 'prev': 'PREV', 'next': 'NEXT', 'play': 'PLAY'}[n], (a + b) / 2, .055, .0008, .034, M['ink'], font='round', space=1.05)
-    mark('OPEN', -.765, .055, .0008, .034, M['ink'], font='round', space=1.05); slope(k, yb, zb, A)
-    for n, (a, b) in {**keys, 'open': (-.95, -.58)}.items(): node(n); k = len(bag); pad(a, b, v0, v1, .030, M['black' if n != 'play' else 'satin'], .010, .009); n != 'open' and glyph({'stop': 'sq', 'pause': 'bars', 'prev': 'pp', 'next': 'nn', 'play': 'tri'}[n], (a + b) / 2, (v0 + v1) / 2, .030 if n in ('play', 'pause', 'stop') else .020, .0308, M['inkl' if n != 'play' else 'ink']); slope(k, yb, zb, A)
+    for n, (a, b) in keys.items(): mark({'stop': 'STOP', 'pause': 'PAUSE', 'prev': 'PREV', 'next': 'NEXT', 'play': 'PLAY', 'all': 'REPEAT'}[n], (a + b) / 2, .055, .0008, .034, M['ink'], font='round', space=1.05)
+    pad(1.915, 1.945, .283, .297, .003, M['ledrepeat'], .004, .002); mark('OPEN', -.765, .055, .0008, .034, M['ink'], font='round', space=1.05); slope(k, yb, zb, A)
+    for n, (a, b) in {**keys, 'open': (-.95, -.58)}.items(): node(n); k = len(bag); pad(a, b, v0, v1, .030, M['black' if n != 'play' else 'satin'], .010, .009); n in ('open', 'all') or glyph({'stop': 'sq', 'pause': 'bars', 'prev': 'pp', 'next': 'nn', 'play': 'tri'}[n], (a + b) / 2, (v0 + v1) / 2, .030 if n in ('play', 'pause', 'stop') else .020, .0308, M['inkl' if n != 'play' else 'ink']); slope(k, yb, zb, A)
     # 盖子：黑框里一整片茶色透明塑料，合上也看得见碟在转
     node('lid'); plate(lx0, lx1, lz0, lz1, yt - .040, yt + .012, M['black'], .03, .010, 3, [ccut(CX, CZ, .575, 0, 2, 128)], .004); turned([(0, yt - .005), (.572, yt - .005), (.572, yt + .004), (0, yt + .004)], M['clear'], (CX, 0, CZ), n=96, b=.002); turned([(0, yt - .045), (.12, yt - .045), (.13, yt - .035), (.13, yt - .006), (0, yt - .006)], M['black'], (CX, 0, CZ), n=40, b=.004)
     node('static'); rear_jacks(M, .42, ZB, 1.5)
@@ -167,19 +169,18 @@ def slp1200(M):
     prof = [(.14, ZB), (.14, ZF - .05), (.18, ZF), (y0 - .02, ZF), (y0, z0), (y1, z1), (yb, zb), (yb, ZB + .04), (yb - .04, ZB)]
     flat = lambda me: (me.transform(Matrix.Translation(P(0, y0, z0)) @ rot('x', G)), me)[1]
     # 平面上的尺寸：u 向右，v 从前沿往后；做的时候 z = −v
-    CX, V = -.62, 1.22; lid = (CX - .84, CX + .84, V - .86, V + .92); keys = {'stop': (.48, .80, .20, .44), 'pause': (.86, 1.18, .20, .44), 'play': (1.24, 1.72, .20, .44), 'prev': (.48, .72, .62, .80), 'next': (.78, 1.02, .62, .80), 'open': (-1.44, -1.02, .10, .26)}; num = [(.48 + c * .21, .48 + c * .21 + .16, 1.62 - r * .19, 1.62 - r * .19 + .13) for r in range(4) for c in range(3)]
-    cuts = [flat(bcut(lid[0] - .008, lid[1] + .008, -lid[3] - .008, -lid[2] + .008, -.05, .4, .03)), flat(ccut(CX, -V, .67, -.17, .4, 128))] + [flat(bcut(a - .007, b + .007, -d - .007, -c + .007, -.07, .3, .012)) for a, b, c, d in list(keys.values()) + num] + [flat(ccut(1.62, -1.55, .43, -.06, .3, 96)), flat(bcut(2.29, 2.35, -1.95, -.45, -.08, .3, .02))]
+    CX, V = -.62, 1.22; lid = (CX - .84, CX + .84, V - .86, V + .92); keys = {'stop': (.48, .80, .20, .44), 'pause': (.86, 1.18, .20, .44), 'play': (1.24, 1.72, .20, .44), 'prev': (.48, .72, .62, .80), 'next': (.78, 1.02, .62, .80), 'open': (-1.44, -1.02, .10, .26)}; num = {'123456789_0'[i]: (.48 + i % 3 * .21, .48 + i % 3 * .21 + .16, 1.62 - i // 3 * .19, 1.62 - i // 3 * .19 + .13) for i in range(11) if i != 9}
+    cuts = [flat(bcut(lid[0] - .008, lid[1] + .008, -lid[3] - .008, -lid[2] + .008, -.05, .4, .03)), flat(ccut(CX, -V, .67, -.17, .4, 128))] + [flat(bcut(a - .007, b + .007, -d - .007, -c + .007, -.07, .3, .012)) for a, b, c, d in list(keys.values()) + list(num.values())] + [flat(ccut(1.62, -1.55, .43, -.06, .3, 96)), flat(bcut(2.29, 2.35, -1.95, -.45, -.08, .3, .02))]
     hull(prof, X0, X1, M['body'], .016, cuts, .005); k = len(bag)
     turned([(.668, -.05), (.66, -.14), (.61, -.16), (0, -.16)], M['black'], (CX, 0, -V), n=128, b=.004); hub(M, CX, -.093, -V); plate(CX + .20, CX + .60, -V - .07, -V + .07, -.165, -.153, M['dark'], .06, .003, 2); turned([(0, 0), (.045, 0), (.045, .02), (.03, .03), (0, .034)], M['gloss'], (CX + .34, -.158, -V), n=28, b=.003)
-    for a, b, c, d in num: pad(a, b, c, d, .020, M['dark'], .010, .007)
-    for i, (a, b, c, d) in enumerate(num): mark('123456789 0 '[i] if i < 12 else '', (a + b) / 2, (c + d) / 2, .0206, .055, M['inkl'], font='round') if '123456789 0 '[i] != ' ' else None
     # 寻曲的大转盘：外圈滚花，盘面上一个放手指的坑；右边一条变速推杆
-    knurled([(0, .075), (.33, .075), (.35, .085), (.375, .085), (.40, .07), (.405, .02), (.405, -.05), (0, -.05)], M['black'], (1.62, 0, -1.55), teeth=110, depth=.007, band=(-.05, .066)); turned([(.0, .0755), (.31, .0755), (.31, .079), (0, .079)], M['satin'], (1.62, 0, -1.55), n=96, b=.002); turned([(0, .0795), (.07, .0795), (.085, .083), (.09, .0795)], M['steel'], (1.62 - .15, 0, -1.55 - .14), n=40, b=.002)
+    moved(k, Matrix.Translation(P(0, y0, z0)) @ rot('x', G)); node('dial'); k = len(bag); knurled([(0, .075), (.33, .075), (.35, .085), (.375, .085), (.40, .07), (.405, .02), (.405, -.05), (0, -.05)], M['black'], (1.62, 0, -1.55), teeth=110, depth=.007, band=(-.05, .066)); turned([(.0, .0755), (.31, .0755), (.31, .079), (0, .079)], M['satin'], (1.62, 0, -1.55), n=96, b=.002); turned([(0, .0795), (.07, .0795), (.085, .083), (.09, .0795)], M['steel'], (1.62 - .15, 0, -1.55 - .14), n=40, b=.002); moved(k, Matrix.Translation(P(0, y0, z0)) @ rot('x', G)); node('static'); k = len(bag)
     plate(2.292, 2.348, -1.948, -.452, -.06, -.03, M['dark'], .02, 0, 1); pad(2.21, 2.43, 1.13, 1.27, .060, M['black'], .02, .016); pad(2.21, 2.43, 1.196, 1.204, .0606, M['inkl'], 0, 0, .05)
     for i in range(9): pad(2.40 + (.06 if i == 4 else 0), 2.46 + (.02 if i == 4 else 0), .555 + i * .16, .561 + i * .16, .0008, M['inkl'], 0, 0, 0)
     for s, x, v, z in (('SEARCH', 1.62, 2.06, .05), ('PITCH', 2.32, 2.06, .05), ('PLAY', 1.48, .50, .042), ('PAUSE', 1.02, .50, .042), ('STOP', .64, .50, .042), ('SKIP', .75, .86, .042), ('OPEN', -.90, .18, .042)): mark(s, x, v, .0008, z, M['inkl'], font='round', space=1.06)
     mark('Technics', 2.44, .12, .0008, .115, M['inkl'], font='roundb', align='RIGHT', space=.98); moved(k, Matrix.Translation(P(0, y0, z0)) @ rot('x', G))
     for n, (a, b, c, d) in keys.items(): node(n); k = len(bag); pad(a, b, c, d, .030, M['satin' if n == 'play' else 'dark'], .012, .010); glyph({'stop': 'sq', 'pause': 'bars', 'prev': 'pp', 'next': 'nn', 'play': 'tri', 'open': 'ej'}[n], (a + b) / 2, (c + d) / 2, .040 if n in ('play', 'pause', 'stop') else .028, .0308, M['ink' if n == 'play' else 'inkl']); moved(k, Matrix.Translation(P(0, y0, z0)) @ rot('x', G))
+    for n, (a, b, c, d) in num.items(): node('n' + n); k = len(bag); pad(a, b, c, d, .020, M['dark'], .010, .007); mark(n, (a + b) / 2, (c + d) / 2, .0206, .055, M['inkl'], font='round'); moved(k, Matrix.Translation(P(0, y0, z0)) @ rot('x', G))
     # 盖子
     node('lid'); k = len(bag); plate(lid[0], lid[1], -lid[3], -lid[2], -.040, .022, M['black'], .03, .012, 3, [ccut(CX, -V, .55, -1, 1, 128)], .004); turned([(0, -.004), (.547, -.004), (.547, .008), (0, .008)], M['clear'], (CX, 0, -V), n=96, b=.002); turned([(0, -.05), (.12, -.05), (.13, -.04), (.13, -.005), (0, -.005)], M['black'], (CX, 0, -V), n=40, b=.004); moved(k, Matrix.Translation(P(0, y0, z0)) @ rot('x', G))
     # 后面立起来的一截：大显示窗、电源
