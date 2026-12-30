@@ -20,7 +20,7 @@ import { styleName } from '../catalog/styles';
 import { isSaved, toggleSaved } from '../catalog/shelf';
 import { getLang, L, M, tr, useLang } from '../i18n';
 import { fmt } from '../audio/groove';
-import { DiscIcon, errText, IconBtn, packOf, place, rpmText, Sleeve, Token, useOnline } from './bits';
+import { DiscIcon, DRAWN, errText, IconBtn, packOf, place, rpmText, Sleeve, Token, useOnline } from './bits';
 import { Nav } from './Nav';
 import { cdAlike, cdFacts, cdLabel, cdNotes, cdTile, trackNo } from '../cd/words';
 import { goal, settle } from './trail';
@@ -29,7 +29,7 @@ import { Photos } from './Photos';
 import { useTitle } from './media';
 import { prime } from '../audio/prime';
 import { consent } from '../audio/tube';
-import { discOf } from '../catalog/discogs';
+import { discOf, discogsToken } from '../catalog/discogs';
 
 /** 这一版和别的版本不同在哪 */
 const notesOf = CD ? cdNotes : detail;
@@ -104,6 +104,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
   const picked = a?.pressings.find(p => p.id === sel) ?? pool.find(p => p.id === a?.star) ?? pool[0], want = !busy && picked && (!picked.sides.length || lacksPhotos(a!, picked)) ? picked.id : '';
   // 哪几首有整首的视频，和版本资料存在一起
   const [find, setFind] = useState<{ id: string; f: Find; spot?: Spot }>(); useEffect(() => { let on = true; Promise.all([src === 'discogs' || src === 'picks' ? deepVideos(id).catch(() => undefined) : undefined, place.song ? deepSpot(id, place.song) : undefined]).then(([f, spot]) => { if (on) setFind({ id, f: withLinks(`${src}/${id}`, f), spot }); }, () => {}); return () => { on = false; }; }, [src, id]); const vids = find?.id === id ? find.f : undefined, spot = find?.id === id ? find.spot : undefined;
+  /** 版本的资料还在读：连着 Discogs 时，封面和曲目是一起来的 */ const due = busy || !!want && !bad && a?.source === 'discogs' && !!discogsToken.get(), [drawn, setDrawn] = useState(false);
   const { grid, spec } = useSteady(), songs = useRef<Pressing | undefined>(undefined); if (picked?.sides.length) songs.current = picked; else if (songs.current && !a?.pressings.includes(songs.current)) songs.current = undefined;
   // 停在哪一版，就去读那一版的曲目和详情
   useEffect(() => {
@@ -128,7 +129,7 @@ export function AlbumPage({ src, id, pid = '' }: { src: Source; id: string; pid?
   const cur = a.pressings.find(p => p.id === hover) ?? picked, kept = !!picked && isSaved(a, picked), href = picked && `${R}/play/${a.source}/${encodeURIComponent(a.id)}/${encodeURIComponent(picked.id)}`, play = M('放上唱机', 'Play on the turntable', '放进 CD 机', 'Play in the CD player'), same = ask.trim() ? rows : picked && groups.get(alike(picked)) || [], /** 颜色太多时先摆几行，剩下的收在最后一格里 */ room = innerWidth > 820 ? 20 : 12, tiles = [...groups].filter(([, l], i) => wide || groups.size < room + 2 || i < room - 1 || l.some(p => p.id === picked?.id)), /** 这一版自己的名字和专辑名不一样的，写出来 */ mine = cur?.title ? titleOf({ ...a, title: cur.title }) : '', own = mine && fold(mine) !== fold(titleOf(a)) && fold(mine) !== fold(otherTitle(a) ?? '') ? mine : '', discs = cur ? Number(/^(\d+) ?×/.exec(cur.notes ?? '')?.[1] ?? 1) : 1, more = cur ? notesOf(cur).join('，') : '';
   const peek = (id: string) => ({ onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') setHover(id); }, onPointerLeave: () => setHover('') });
   return <main><Nav twin={twin ? ['album', 'discogs', id] : undefined} />
-    <div className="album"><section className="stand">{href ? <a href={href} tabIndex={-1} aria-hidden="true"><Sleeve seek a={a} p={cur} out={1} size={800} /></a> : <Sleeve seek a={a} size={800} />}
+    <div className="album"><section className="stand">{href ? <a href={href} tabIndex={-1} aria-hidden="true"><Sleeve seek a={a} p={cur} out={1} size={800} due={due} onDrawn={setDrawn} /></a> : <Sleeve seek a={a} size={800} due={due} onDrawn={setDrawn} />}{drawn && <p className="fine drawn">{DRAWN()}{getLang() === 'zh' ? '。' : '.'}</p>}
         {picked?.shots && <Photos key={picked.id} l={picked.shots} link={`https://www.discogs.com/release/${picked.id}`} />}
         {picked && (picked.sides.length ? <Songs p={picked} find={vids} spot={spot} href={href} /> : songs.current && !bad ? <Songs old p={songs.current} find={vids} /> : <p className={bad ? 'note bad' : 'note'} role={bad ? 'alert' : undefined}>{bad || L('正在读取曲目…', 'Loading tracks…')}{bad && <button className="text" onClick={() => setAgain(n => n + 1)}>{L('再试一次', 'Try again')}</button>}</p>)}</section>
       <section className="about"><div className="head-info"><h1 className="title">{titleOf(a)}</h1>{otherTitle(a) && <p className="also">{otherTitle(a)}</p>}<p className="by"><Credit a={a} /></p><p className="meta">{[calledOf(a) && L(`又叫 ${calledOf(a)}`, `aka ${calledOf(a)}`), a.year, tr(a.genre)].filter(Boolean).join(' · ')}<Moods a={a} />{a.link && <a href={a.link} target="_blank" rel="noreferrer">{a.source === 'archive' ? 'Internet Archive' : a.source === 'musicbrainz' ? 'MusicBrainz' : 'Discogs'}<ExternalLink /></a>}{a.source === 'picks' && <a href={`${R}/album/discogs/${id}`}>{M('全部版本', 'All pressings', '全部版本', 'All versions')}</a>}{twin && <button className="text" onClick={() => swap(CD ? 'lp' : 'cd', ['album', 'discogs', id])}>{CD ? L('也出过黑胶', 'Also on vinyl') : L('也出过 CD', 'Also on CD')}</button>}</p>

@@ -24,11 +24,13 @@ const ask = async (path: string, patience: number): Promise<Row[]> => {
   }
 };
 
-let covers: Promise<void> | undefined;
+let covers: Promise<void> | undefined, replied = false;
+/** 精选的封面一次取齐，第一次的回话还没到：是在取，不是没有 */
+export const awaited = (a: Album) => a.source === 'picks' && !!a.apple && !replied;
 /** 一次请求取一个地区的全部封面；取不到就留着占位封面，下次再试 */
 export function loadCovers(albums: Album[]): Promise<void> {
   const by = new Map<string, Album[]>(), put = (a: Album, u: string) => { a[a.plain ? 'spareUrl' : 'coverUrl'] = u; }; for (const a of albums) { const u = a.apple && artOf('p' + a.id); if (u && !(a.plain ? a.spareUrl : a.coverUrl)) put(a, u); } for (const a of albums) if (a.apple && !(a.plain ? a.spareUrl : a.coverUrl)) by.set(a.apple.store, [...by.get(a.apple.store) ?? [], a]);
-  return covers ??= Promise.all([...by].map(async ([store, l]) => { for (const r of await get(`lookup?id=${l.map(a => a.apple!.id).join(',')}&country=${store}`)) { const a = l.find(x => x.apple!.id === r.collectionId); if (a && r.artworkUrl100) { const u = r.artworkUrl100.replace(/\d+x\d+bb/, '600x600bb'); put(a, u); keepArt('p' + a.id, u); } } })).then(() => {}, () => { covers = undefined; });
+  return covers ??= Promise.all([...by].map(async ([store, l]) => { for (const r of await get(`lookup?id=${l.map(a => a.apple!.id).join(',')}&country=${store}`)) { const a = l.find(x => x.apple!.id === r.collectionId); if (a && r.artworkUrl100) { const u = r.artworkUrl100.replace(/\d+x\d+bb/, '600x600bb'); put(a, u); keepArt('p' + a.id, u); } } })).then(() => { replied = true; }, () => { replied = true; covers = undefined; });
 }
 
 const n = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), bare = (s: string) => n(s.replace(/\(.*?\)|\[.*?\]|（.*?）/g, '').replace(/ [-–] [^-–]*\b(version|mix|remix|edit|dub|instrumental|live|remaster(ed)?|demo|mono|stereo)\b.*$/i, ''));

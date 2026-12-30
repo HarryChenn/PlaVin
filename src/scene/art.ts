@@ -84,12 +84,13 @@ export function wrap(g: Ctx, text: string, w: number, max = 3): { lines: string[
   return best;
 }
 /** left：左边被侧标盖住的宽度（按 1000 算），字往右让 */
-export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist' | 'palette' | 'plain'>, inside = false, left = 0) {
+export function drawCover(g: Ctx, size: number, a: Pick<Album, 'title' | 'artist' | 'palette' | 'plain'> & { /** 真封面还在路上：左下角说一声，免得当成没有资料 */ due?: boolean }, inside = false, left = 0) {
   const pal = paletteOf(a), [p0, p1, p2] = pal, R = rng(a.title + a.artist), ink = inkOn(p0, pal), pair = (y: number, s: number) => { g.fillStyle = ink; const x = Math.max(62, left + 40), w = 938 - x; const t = wrap(g, printed(a.title), w), z = Math.min(s, t.size), top = y - (s - z) * 0.55; g.font = `700 ${z}px ${FONT}`; t.lines.forEach((l, i) => g.fillText(l, x, top + i * z * 1.12)); g.fillText(brief(g, printedBy(a.artist), w, 46, 500), x + 2, top + (t.lines.length - 1) * z * 1.12 + 68); };
   g.save(); g.scale(size / 1000, size / 1000); g.beginPath(); g.rect(0, 0, 1000, 1000); g.clip(); g.fillStyle = p0; g.fillRect(0, 0, 1000, 1000);
   if (a.plain) { g.strokeStyle = p1; g.lineWidth = 6; g.strokeRect(46, 46, 908, 908); g.strokeRect(62, 62, 876, 876); if (!inside) { // 两面各一首的，歌名分两行
     const name = printed(a.title), two = name.split(' / '), pair = two.length === 2 && name.length > 24; g.textAlign = 'center'; g.fillStyle = p2; if (pair) two.forEach((t, i) => { fit(g, t, 780, 50, 800); g.fillText(t, 500, 146 + i * 60); }); else { g.fillText(brief(g, printed(a.title), 760, 84, 800), 500, 200); } g.fillStyle = p1; g.fillText(brief(g, printedBy(a.artist), 760, 44, 500), 500, 262); g.textAlign = 'left'; } }
   else if (!inside) { const q = Math.abs(lum(p1) - lum(p0)) > 0.12 ? p1 : ink; if (CD) compact(g, 690, 690, 250, p0); else { disc(g, 690, 690, 250, q); disc(g, 690, 690, 86, p2); disc(g, 690, 690, 10, p0); } pair(166, 112); }
+  if (a.due && !inside) { const x = Math.max(62, left + 40), t = L('封面加载中', 'Loading cover'); g.fillStyle = g.strokeStyle = a.plain ? p2 : ink; g.lineWidth = 5; g.lineCap = 'round'; const y = a.plain ? 880 : 908; g.globalAlpha = 0.25; g.beginPath(); g.arc(x + 18, y, 16, 0, 7); g.stroke(); g.globalAlpha = 1; g.beginPath(); g.arc(x + 18, y, 16, -1.6, 0.4); g.stroke(); g.font = `550 42px ${FONT}`; g.fillText(t, x + 50, y + 15); }
   // 纸张颗粒
   g.globalAlpha = 0.05; for (let i = 0; i < 2600; i++) { g.fillStyle = i % 2 ? '#fff' : '#000'; g.fillRect(R() * 1000, R() * 1000, 2.2, 2.2); }
   g.restore();

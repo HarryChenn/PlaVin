@@ -31,10 +31,12 @@ export async function searchOnline(q: string, put: (l: Album[]) => boolean, know
 export const kin = (x: string, y: string) => { const [a, b] = [fold(x).split(' '), fold(y).split(' ')], [s, l] = a[0].length < b[0].length ? [a[0], b[0]] : [b[0], a[0]]; return a.length === 2 && b.length === 2 && a[1] === b[1] && s.length > 2 && s !== l && l.startsWith(s); };
 /** 问到过封面的艺人 */
 const met = new Map<string, { who: string; names: string[]; stores: string[] }>();
+/** 能不能按艺人的名字去找封面：合辑、精选、老唱片不行 */
+const byName = (a: Album) => a.source !== 'picks' && a.source !== 'archive' && !/^(various|群星)/i.test(a.artist);
 /** 排在前面还没有备用封面的，按艺人归到一起去 Apple 问，一次搜索最多问三位；补上了返回 true */
 export async function spareCovers(l: Album[]): Promise<boolean> {
   let got = false; for (const a of l) if (!a.spareUrl) { a.spareUrl = artOf('s' + a.id); got ||= !!a.spareUrl; }
-  const by = new Map<string, Album[]>(); for (const a of l) if (!a.spareUrl && a.source !== 'picks' && a.source !== 'archive' && !/^(various|群星)/i.test(a.artist)) { const k = tongues(a.artist)[0].split(/ \+ | feat(?:\.|uring)? | & |, /i)[0]; by.set(k, [...by.get(k) ?? [], a]); }
+  const by = new Map<string, Album[]>(); for (const a of l) if (!a.spareUrl && byName(a)) { const k = tongues(a.artist)[0].split(/ \+ | feat(?:\.|uring)? | & |, /i)[0]; by.set(k, [...by.get(k) ?? [], a]); }
   const top = [...by].sort((x, y) => y[1].length - x[1].length).slice(0, 3);
   const lack = (as: Album[]) => as.some(a => !a.spareUrl), jobs = new Map<string, Promise<void>>();
   const one = async (who: string, as: Album[]) => {
@@ -51,8 +53,10 @@ export async function spareCovers(l: Album[]): Promise<boolean> {
 const queue = new Map<Album, () => void>(), mild = new WeakSet<Album>(), /** 已经按艺人问过的 */ swept = new Set<string>(), nameOf = (a: Album) => /^(various|群星)/i.test(a.artist) ? '' : tongues(a.artist)[0].split(/, | \/ /)[0]; let asking = false, /** Discogs 连不上、不认 token，到这个时候之前都不问它 */ shut = 0;
 /** 连着 Discogs、手上只有封面库那张（常常没有，或者很慢）的，先去问 Discogs */
 export const wants = (a: Album) => !!discogsToken.get() && a.source === 'discogs' && !askedPic(a.id) && (!a.coverUrl || a.coverUrl.startsWith('https://coverartarchive.org/')) && performance.now() > shut;
-/** light：只问 Discogs，它没有就算了，先用手上那张 */
-export function queueCover(a: Album, done: () => void, light = false): () => void { /* 上次问到过的，不用排队 */ if (!light && (a.spareUrl ??= artOf('s' + a.id))) { done(); return () => {}; } queue.set(a, done); if (light) mild.add(a); else mild.delete(a); void ask(); return () => { queue.delete(a); }; }
+/** 几处都问过、确实没有封面的。没在这里面，就是还在找 */
+const without = new WeakSet<Album>(), /** 什么时候排进来的 */ since = new WeakMap<Album, number>(); export const sought = (a: Album) => without.has(a) || !wants(a) && !byName(a);
+/** done：找到了叫一声，问完了确实没有也叫一声。light：只问 Discogs，它没有就算了，先用手上那张 */
+export function queueCover(a: Album, done: () => void, light = false): () => void { /* 上次问到过的，不用排队 */ if (!light && (a.spareUrl ??= artOf('s' + a.id))) { done(); return () => {}; } queue.set(a, done); since.set(a, performance.now()); if (light) mild.add(a); else mild.delete(a); void ask(); return () => { queue.delete(a); }; }
 async function ask() {
   if (asking) return; asking = true;
   while (queue.size) {
@@ -63,15 +67,16 @@ async function ask() {
     }
     for (const a of [...queue.keys()]) if (mild.has(a)) queue.delete(a);
     if (!queue.size) break;
-    const [a, done] = [...queue].at(-1)!, t = performance.now(), wait = (ms: number) => new Promise(r => setTimeout(r, ms)); await spareCovers([a]).catch(() => {}); if (a.spareUrl) done();
+    // 最后滚到眼前的那一屏先问，同一屏里从头问起
+    const all = [...queue], [a, done] = all.find(([x]) => since.get(x)! > since.get(all.at(-1)![0])! - 250)!, t = performance.now(), wait = (ms: number) => new Promise(r => setTimeout(r, ms)); await spareCovers([a]).catch(() => {}); if (a.spareUrl) done();
     // 问得太勤就歇一会儿再问同一位；手上已经有答案的不用等
-    if (limited > t) { await wait(12000); continue; } if (queue.get(a) === done) queue.delete(a); if (performance.now() - t > 30) await wait(3500);
+    if (limited > t) { await wait(12000); continue; } if (queue.get(a) === done) queue.delete(a); if (!a.spareUrl) { without.add(a); done(); } if (performance.now() - t > 30) await wait(3500);
   }
   asking = false;
 }
 /** 专辑页上的那一张：马上问；正好被限流，就排进队里歇一会儿再问。返回的函数用来退出 */
 export function spareCover(a: Album, done: () => void): () => void {
-  let on = true, leave = () => {}; const t = performance.now(); void spareCovers([a]).then(ok => { if (!on) return; if (ok) done(); else if (limited > t) leave = queueCover(a, done); }, () => {}); return () => { on = false; leave(); };
+  let on = true, leave = () => {}; const t = performance.now(); void spareCovers([a]).catch(() => false).then(ok => { if (!ok && limited <= t) without.add(a); if (!on) return; if (ok || limited <= t) done(); else leave = queueCover(a, done); }); return () => { on = false; leave(); };
 }
 /** 版本还没读到时，先拿手上有的名字、封面和收藏过的那一版显示 */
 export function peekAlbum(src: Source, id: string, pid?: string): Album | undefined {
