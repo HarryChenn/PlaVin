@@ -3,7 +3,7 @@ import { cdFromDump, discsOf, sec, specOf } from '../src/cd/parse';
 import { cdFacts, cdNotes } from '../src/cd/words';
 import { setLang } from '../src/i18n';
 import * as THREE from 'three';
-import { cdPose, HAND, LIFT, setDown, type CdInput } from '../src/cd/ritual';
+import { cdPose, HAND, LIFT, NEAR, setDown, type CdInput } from '../src/cd/ritual';
 import { shellOf, sizeOf } from '../src/cd/case';
 import { bandOf } from '../src/cd/strip';
 const at = (...l: string[]) => l.map(x => { const [a, t = 'x', d = '3:00'] = x.split('|'); return [a, t, d, '']; }), counts = (l: string[][], n = 1) => discsOf(l, n).filter((_, i) => i % 2 === 0).map(s => s.tracks.length);
@@ -40,6 +40,10 @@ describe('放 CD 的动作', () => {
   it('翻开以后两半左右居中，手机上也不出屏幕', () => { for (const shell of ['hinge', 'digi', 'box'] as const) expect(cdPose(input(shell, 1)).box.p.x - input(shell, 1).w).toBeCloseTo(HAND.x); });
   it('四种盒子，一路上都不跳', () => {
     for (const shell of ['hinge', 'digi', 'slip', 'box'] as const) { let a = cdPose(input(shell, 0)); for (let T = 0.005; T <= 3; T += 0.005) { const b = cdPose(input(shell, T)); expect(b.disc.p.distanceTo(a.disc.p), `${shell} 碟 ${T.toFixed(3)}`).toBeLessThan(0.08); expect(b.box.p.distanceTo(a.box.p), `${shell} 盒 ${T.toFixed(3)}`).toBeLessThan(0.08); expect(Math.abs(b.lid - a.lid), `${shell} 盖 ${T.toFixed(3)}`).toBeLessThan(0.3); expect(Math.abs(b.wallet - a.wallet)).toBeLessThan(0.01); a = b; } }
+  });
+  it('每台机器碟停的地方不一样，一路上照样不跳；手指的偏移一直跟到碟位跟前，放好时归零', () => {
+    for (const [lean, hold, bed] of [[0, [0.5, 1.9, 1], [0.5, 0.85, 0]], [Math.PI / 2, [2.2, 2.4, 1.6], [0.5, 2.42, 0.4]]] as const) { const at = (T: number, shift: [number, number] = [0, 0]) => cdPose({ ...input('hinge', T), lean, shift, hold: { p: new THREE.Vector3(...hold), tilt: -0.3 }, bed: { p: new THREE.Vector3(...bed), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean) } }); let a = at(1); for (let T = 1.005; T <= 3; T += 0.005) { const b = at(T); expect(b.disc.p.distanceTo(a.disc.p), T.toFixed(3)).toBeLessThan(0.08); a = b; }
+      expect(at(2).disc.p.distanceTo(new THREE.Vector3(...hold))).toBeLessThan(1e-6); expect(at(3, [0.4, 0.4]).disc.p.distanceTo(new THREE.Vector3(...bed))).toBeLessThan(1e-6); expect(at(2 + NEAR - 0.05, [0.4, 0.2]).disc.p.sub(at(2 + NEAR - 0.05).disc.p).x).toBeCloseTo(0.4, 2); }
   });
   it('套装盒：翻开时纸套抬出来，碟整张离开纸套以前不往前挪；拿走以后落回去', () => {
     const at = (T: number) => cdPose(input('box', T)); expect(at(0).wallet).toBe(0); expect(at(1).wallet).toBeCloseTo(0.12); expect(at(1).disc.p.y - at(1).box.p.y).toBeGreaterThan(0.25); expect(at(2).wallet).toBe(0); expect(at(2).lid).toBe(0); expect(cdPose(input('hinge', 1)).wallet).toBe(0);

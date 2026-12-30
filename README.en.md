@@ -26,8 +26,9 @@ You work directly on the record and the turntable:
 
 ## Playing CDs
 
-- Drag the case open to the left, drag the disc off its hub, then down into the player. The player reads the disc and shows how many tracks it has and how long it is.
-- Use the keys on the player to play, pause, skip and open it. Each one loads the way the real one does: some have a drawer, some have a lid, and on the MUJI player the disc clips straight on and you pull the cord to play.
+- Drag the case open to the left, drag the disc off its hub, then onto the spot where the player takes it; close in, it snaps into place. The player reads the disc and shows how many tracks it has and how long it is.
+- Each player loads its own way. Nudge the drawer and it slides in by itself; press the lid down on the top loaders; the BeoSound 3000 takes the disc upright, behind glass doors that move on their own; on the MUJI player, press the disc onto the spindle and pull the cord down to play.
+- Use the keys on the player to play, pause, skip and open it. To change discs, drag the disc out of the player and let go over the case; it goes back in by itself.
 - Shuffle, repeat the disc or repeat one track from the track list. Where the real player has these keys, they work too: the CDP-101 and CD100 have repeat keys, and the SL-P1200 has number keys and a dial you turn to search. Tap the display to see the time left instead.
 - With the case open, tap the booklet on the left to take it out and turn its pages.
 - Jewel cases (slim, standard and multi-disc), digipaks, card sleeves, box sets, Japanese obi strips and the long snap-packs of 8 cm singles follow the listing for that edition. If the Cover Art Archive has scans of it, the back cover, disc and booklet are the real ones. If not, they are drawn from the listing.

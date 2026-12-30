@@ -522,7 +522,7 @@ export class Stage {
     if (a === 1 && d.base && d.dir > 0) { const sx = d.a0 < 1 ? off : 0; Object.assign(d, { id: 'disc', x: d.px, y: d.py, T: 2, sx, sy: 0, cx: this.cam.position.x }); this.shift.set(sx, 0); this.Tgoal = 2; }
   }
   /** 拿着唱片走：手到哪唱片到哪；往下就是往唱盘上放 */
-  protected lug() {
+  protected lug(_dt = 0) {
     const d = this.drag!, H = Math.min(this.el.clientHeight, this.el.clientWidth), dy = (d.py - d.y) / H, k = this.wpp(), v = d.T + dy * 1.9; if (d.T > 2.5 && !this.needleClear) { this.say(L('针还在唱片上，先把唱臂移开', 'Move the arm off the record first')); this.drag = null; return; }
     if (d.T > 2.5 && v < 2.97 && this.Tgoal === 3) this.goto(2); this.shift.set(d.sx + (d.px - d.x) * k + this.cam.position.x - d.cx, d.T > 2.5 ? Math.max(0, 2 - v) / 1.9 * H * k : d.sy - (d.py - d.y) * k); if (this.T >= 2 || d.T > 2.5) this.T = this.Tgoal = Math.min(3, Math.max(2, v));
   }
