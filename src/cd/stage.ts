@@ -96,6 +96,9 @@ export class CdStage extends Stage {
   private again: Again = ''; private mix = false; /** 随机时这张碟发好的次序 */ private dealt?: { p: Pressing; side: number; l: number[] };
   private order(side = this.side): number[] { const p = this.pressing!, l = (p.sides[side]?.tracks ?? []).map((_, i) => i); if (!this.mix) return l; const d = this.dealt; if (d?.p === p && d.side === side) return d.l; const now = side === this.side && this.T >= 3 && !this.deck.atRest ? this.audio.ahead(this.deck) : -1; return (this.dealt = { p, side, l: shuffled(l, now) }).l; }
   setAgain(v: Again) { this.again = v; this.stir(); this.emit(); }
+  /** 点名放这一首：开着随机的，从它开始重洗，不然洗在它前面的就放不到了 */
+  private lead(side: number, i: number) { const l = this.pressing?.sides[side]?.tracks; if (this.mix && l?.[i] && this.order(side)[0] !== i) this.dealt = { p: this.pressing!, side, l: shuffled(l.map((_, k) => k), i) }; }
+  playAt(side: number, track = 0, quick = false) { this.lead(side, track); return super.playAt(side, track, quick); }
   setMix(v: boolean) { this.mix = v; this.dealt = undefined; this.stir(); this.emit(); }
   protected after(i: number) { return i < 0 ? -1 : nextOf(this.order(), i, k => this.plays(this.songs[k]), this.again); }
   protected opener(side: number) { return this.order(side)[0] ?? 0; }
@@ -108,7 +111,7 @@ export class CdStage extends Stage {
   private typed = ''; private typing = 0;
   /** 按数字选曲：两位的曲号按两下，只按一下的等一秒多再走 */
   digit(c: string) { if (!this.deck.groove) return; this.typed = this.typing > 0 ? this.typed + c : c; this.typing = 1.3; const n = dial(this.typed, this.songs.length); if (n < 0) { this.typing = 0; this.say(L(`这张只有 ${this.songs.length} 首`, `This disc has ${this.songs.length} tracks`)); } else if (n) this.typing = 1e-6; }
-  private dialled(dt: number) { if (this.typing <= 0 || (this.typing -= dt) > 0) return; this.typing = 0; const n = +this.typed; if (!n) return; this.stopAuto(); this.cont = true; this.cueTrack(n - 1); }
+  private dialled(dt: number) { if (this.typing <= 0 || (this.typing -= dt) > 0) return; this.typing = 0; const n = +this.typed; if (!n) return; this.stopAuto(); this.cont = true; this.lead(this.side, n - 1); this.cueTrack(n - 1); }
   /** 转盘拧了多少弧度；手指上一下在哪个方向 */
   private twist = 0; private grip = NaN;
   private rotate(e: PointerEvent) {
@@ -211,7 +214,7 @@ export class CdStage extends Stage {
     const v = d.T + (d.py - d.y) / H * 2.1; this.shift.set(d.sx + x, d.sy + y); if (this.T >= 2) this.T = this.Tgoal = this.bound(Math.min(3, Math.max(2, v)), this.T);
   }
   protected letGo(d: Grip) {
-    if (d.id === 'dial') { this.grip = NaN; this.deck.held = false; this.emit(); }
+    if (d.id === 'dial') { this.grip = NaN; this.deck.held = false; const i = this.audio.ahead(this.deck); if (i >= 0) this.lead(this.side, i); this.emit(); }
     else if (d.id === 'page') { const b = this.book!, far = b.at - d.base; b.goal = Math.min(b.count, Math.max(0, Math.abs(far) < 0.14 ? Math.round(d.base) : far > 0 ? Math.ceil(b.at) : Math.floor(b.at))); if (b.goal !== Math.round(d.base)) { this.leaning = b.goal <= 0 ? 1 : b.goal >= b.count ? -1 : far > 0 ? -1 : 1; } this.emit(); }
     else if (d.id === 'leaf') this.goto(this.T > (d.T > 0.5 ? 0.8 : 0.22) ? 1 : 0); else if (d.id === 'disc') this.goto(this.T > 2.18 ? 3 : this.T > 1.3 ? 2 : 1);
     else if (d.id === 'door') this.setDoor(this.deck.door > (this.deck.doorGoal ? 0.8 : 0.2)); else super.letGo(d);
