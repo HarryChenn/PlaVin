@@ -251,6 +251,8 @@ export class CdStage extends Stage {
   }
   /** 松手的地方是不是在盒子上：碟放回盒子里 */
   private overCase() { const u = this.sleeve!.userData, p = this.sleeve!.position, c = this.reach(this.record!.position), o = this.px(p), w = Math.abs(this.px(p.clone().setX(p.x + u.w / 2)).x - o.x), h = Math.abs(this.px(p.clone().setY(p.y + u.h / 2)).y - o.y); return Math.abs(c.x - o.x) < w && Math.abs(c.y - o.y) < h; }
+  /** 第二根手指按上来：手里的先放下，绳子弹回去，碟回到停着的地方 */
+  protected twoDown() { const d = this.drag; super.twoDown(); if (!d?.moved) return; if (d.id === 'cord') this.player.pull('play', 0); else if (d.id === 'disc' && this.Tgoal % 1) this.goto(Math.round(this.Tgoal)); }
   protected letGo(d: Grip) {
     if (d.id === 'dial') { this.grip = NaN; this.deck.held = false; const i = this.audio.ahead(this.deck); if (i >= 0) this.lead(this.side, i); this.emit(); }
     else if (d.id === 'page') { const b = this.book!, far = b.at - d.base; b.goal = Math.min(b.count, Math.max(0, Math.abs(far) < 0.14 ? Math.round(d.base) : far > 0 ? Math.ceil(b.at) : Math.floor(b.at))); if (b.goal !== Math.round(d.base)) { this.leaning = b.goal <= 0 ? 1 : b.goal >= b.count ? -1 : far > 0 ? -1 : 1; } this.emit(); }
