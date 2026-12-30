@@ -101,10 +101,13 @@ export class CdStage extends Stage {
   protected opener(side: number) { return this.order(side)[0] ?? 0; }
   prevTrack() { const a = this.audio, d = this.deck; if (!this.mix && this.again !== 'all' || !d.groove || a.ahead(d) < 0) return super.prevTrack(); const i = a.ahead(d), t = a.heard(d)?.at ?? d.spot.time; this.stopAuto(); this.cueTrack(d.down && t > 3 ? i : prevOf(this.order(), i, k => this.plays(this.songs[k]), this.again)); }
   nextTrack() { const n = this.onward; if (this.mix && n >= 0 && this.after(this.audio.ahead(this.deck)) < 0) void this.playAt(n, this.opener(n)); else super.nextTrack(); }
+  /** 点一下显示屏，换成这首还剩多久 */
+  private left = false;
+  protected tapScreen() { this.audio.click(); this.left = !this.left; this.stir(); }
   // ---------- 数字键和转盘 ----------
   private typed = ''; private typing = 0;
   /** 按数字选曲：两位的曲号按两下，只按一下的等一秒多再走 */
-  private digit(c: string) { if (!this.deck.groove) return; this.typed = this.typing > 0 ? this.typed + c : c; this.typing = 1.3; const n = dial(this.typed, this.songs.length); if (n < 0) { this.typing = 0; this.say(L(`这张只有 ${this.songs.length} 首`, `This disc has ${this.songs.length} tracks`)); } else if (n) this.typing = 1e-6; }
+  digit(c: string) { if (!this.deck.groove) return; this.typed = this.typing > 0 ? this.typed + c : c; this.typing = 1.3; const n = dial(this.typed, this.songs.length); if (n < 0) { this.typing = 0; this.say(L(`这张只有 ${this.songs.length} 首`, `This disc has ${this.songs.length} tracks`)); } else if (n) this.typing = 1e-6; }
   private dialled(dt: number) { if (this.typing <= 0 || (this.typing -= dt) > 0) return; this.typing = 0; const n = +this.typed; if (!n) return; this.stopAuto(); this.cont = true; this.cueTrack(n - 1); }
   /** 转盘拧了多少弧度；手指上一下在哪个方向 */
   private twist = 0; private grip = NaN;
@@ -133,7 +136,7 @@ export class CdStage extends Stage {
   /** 显示屏上写什么 */
   private readout(): Readout {
     const d = this.deck, s = d.spot, l = this.songs, beat = d.time, base = { track: 0, sec: 0, of: l.length, beat }; if (!this.power) return { ...base, mode: 'off' }; if (d.door > 0 && !this.airy) return { ...base, mode: 'open' }; if (this.T < 3) return { ...base, mode: 'empty' }; if (d.toc > 0 || !d.groove) return { ...base, mode: 'read' }; if (this.typing > 0) return { ...base, track: +this.typed, mode: 'play' };
-    if (!d.motor || d.atRest || s.track < 0) return { track: d.atRest || !d.motor ? l.length : this.audio.ahead(d) + 1, sec: d.atRest || !d.motor ? l.reduce((n, t) => n + t.duration, 0) : 0, of: l.length, beat, mode: d.atRest || !d.motor ? 'total' : 'play' }; return { track: s.track + 1, sec: s.time, of: l.length, beat, mode: d.cueUp ? 'pause' : 'play' };
+    if (!d.motor || d.atRest || s.track < 0) return { track: d.atRest || !d.motor ? l.length : this.audio.ahead(d) + 1, sec: d.atRest || !d.motor ? l.reduce((n, t) => n + t.duration, 0) : 0, of: l.length, beat, mode: d.atRest || !d.motor ? 'total' : 'play' }; return { track: s.track + 1, left: this.left, sec: this.left ? Math.max(0, d.groove.bands[s.track].play - s.time) : s.time, of: l.length, beat, mode: d.cueUp ? 'pause' : 'play' };
   }
 
   // ---------- 动作 ----------
@@ -158,7 +161,7 @@ export class CdStage extends Stage {
     if (this.held < 1) return ''; this.aim(e); if (this.book && this.readGoal) { const h = this.ray.intersectObject(this.book.root, true)[0]; return !h ? 'shut' : this.book.root.worldToLocal(h.point.clone()).x > 0 ? 'fore' : 'aft'; } const T = this.T, inside = T >= 3 && this.deck.door < 0.4 && this.machine.door !== 'none', h = this.ray.intersectObjects([...this.rig.hits, this.hifi.knob, this.sleeve, inside ? undefined : this.record].filter((o): o is THREE.Group => !!o), true), hit = h.find(x => x.object.visible), id = (hit?.object.userData.hit as string) ?? '';
     if (this.laid > 0 && (id === 'sleeve' || id === 'disc')) return 'hold';
     // 键在烟灰玻璃后面看得见，点得着就算点着了；手一靠近，玻璃自己滑开
-    if (id === 'door' && this.machine.door === 'glass' && this.deck.door < 0.6 && T >= 3) { const k = h.map(x => x.object.userData.hit as string).find(n => n in this.machine.keys) || this.nearKey(e); if (k) return k; }
+    if (id === 'door' && this.machine.door === 'glass' && this.deck.door < 0.6 && T >= 3) { const k = h.map(x => x.object.userData.hit as string).find(n => n in this.machine.keys || n === 'screen') || this.nearKey(e); if (k) return k; }
     // 碟的正中是孔，点那里也算碟
     if (T >= 3 && !inside && id !== 'door' && !(id in this.machine.keys) && this.overHub()) return 'lift'; if (T > 0.6 && T < 2.9 && this.record && this.overHub()) return 'disc';
     if (T < 0.05) { if (id === 'disc') return 'leaf'; if (id === 'sleeve') return Math.abs(this.yaw) < 0.35 && this.sleeve!.worldToLocal(hit!.point.clone()).x > 0.05 ? 'leaf' : 'sleeve'; }

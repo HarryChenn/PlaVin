@@ -3,6 +3,7 @@ import { radiusFor } from '../src/audio/groove';
 import type { Side, Track } from '../src/catalog/types';
 import { CdDeck, cdGroove, headR } from '../src/cd/deck';
 import { dataEnd } from '../src/cd/disc';
+import { groups, line } from '../src/cd/screens';
 import { dial, nextOf, prevOf, shuffled } from '../src/cd/order';
 const side = (...l: number[]): Side => ({ name: '1', tracks: l.map((duration, i) => ({ id: `${i}`, title: `${i}`, duration }) as Track) }), all = () => true;
 describe('CD 机的重复和随机', () => {
@@ -27,3 +28,4 @@ describe('CD 机自己接着放', () => {
   it('拧转盘：跨过曲子往前往后，到头就停', () => { const d = rig(); run(d, 3); d.seek(30); expect(d.spot.track).toBe(1); const t = d.elapsed; d.seek(-20); expect(d.elapsed).toBeCloseTo(t - 20, 1); d.seek(-999); expect(d.elapsed).toBeCloseTo(0, 1); d.seek(999); expect(d.spot.track).toBe(2); expect(d.elapsed).toBeLessThan(90); });
 });
 it('盘底写到哪里：越长越靠外，没写时长的当写满了', () => { expect(dataEnd(side(600).tracks)).toBeCloseTo(headR(690)); expect(dataEnd(side(1200, 1200).tracks)).toBeGreaterThan(dataEnd(side(1200).tracks)); expect(dataEnd(side(4700).tracks)).toBeCloseTo(0.58); expect(dataEnd([{ ...side(210).tracks[0], assumed: true }])).toBe(0.58); expect(dataEnd([])).toBe(0.58); });
+it('显示屏：已放、剩余、整张', () => { const r = { track: 3, sec: 65, of: 14, beat: 0, mode: 'play' as const }; expect(line(r, 'CD')).toBe('CD 3  1:05'); expect(line({ ...r, left: true }, '')).toBe('TRACK 3  -1:05'); expect(groups(r)).toEqual(['03', '01', '05']); expect(line({ ...r, mode: 'total' }, '')).toBe('3 TRACKS  1:05'); });

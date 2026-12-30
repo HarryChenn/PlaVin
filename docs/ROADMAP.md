@@ -70,6 +70,7 @@
   - 窗外的海和院子由 `tools/models/textures.py` 画出来，按视线取图，走动时窗框和远处会错开；玻璃杯、酒瓶是新材质（`room.ts` 的 clear、thru）
 - [ ] 接着优化 CD 的细节和黑胶
   - [x] CD 机上实物有的功能做成能用的：CDP-101 的 REPEAT 1 / ALL，CD100 的 REPEAT 键和红灯，SL-P1200 的数字键（两位的曲号按两下）和转盘（一圈三十秒）。曲目面板加随机、重复两个图标，七台都能用，屏上亮出 REPEAT、RANDOM（`src/cd/order.ts`、`deck.ts` 的 onward、`stage.ts`）。D-50 实物没有重复键，只在面板里开。依据是文字资料：CDP-101 见 Radiomuseum、Stereophile，SL-P1200 见 1987 年 Audio 评测的转载，CD100 见 dutchaudioclassics
+  - [x] 点 CD 机的显示屏，换成这首还剩多久；键盘上按两个数字，选十几首（`stage.ts` 的 tapScreen、digit）
   - [x] 碟的底面按这一张多长画：有数据的一圈有彩虹，外面是光面；有曲子没写时长的当写满（`disc.ts` 的 dataEnd）
 
 用户 2026-12-28 提的八件事：

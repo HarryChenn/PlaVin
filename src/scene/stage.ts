@@ -465,7 +465,7 @@ export class Stage {
   }
   protected onDown = (e: PointerEvent) => {
     if (e.pointerType === 'touch') { /* 切走再回来，上一次的手指可能没等到抬起 */ if (e.isPrimary && this.fingers.size) { this.fingers.clear(); this.two = null; } this.fingers.set(e.pointerId, [e.clientX, e.clientY]); const d = this.drag, far = d ? Math.hypot((this.fingers.get(this.first)?.[0] ?? d.x) - d.x, (this.fingers.get(this.first)?.[1] ?? d.y) - d.y) : 0; if (this.fingers.size === 1) this.first = e.pointerId; else { e.stopImmediatePropagation(); if (this.fingers.size === 2 && far < 24) this.twoDown(); return; } }
-    if (this.drag) return; this.unlock(); let id = this.pick(e); this.setHover('', 0, 0); this.tapDeck = id === 'deck'; /* 靠墙的封套也是点了才算，按着拖动照样转视角 */ this.tapRoom = id === 'lamp' || id === 'shelf' || id === 'store' || id.startsWith('wall') || id.startsWith('mate') && this.T > 0.9 ? id : ''; if (this.tapDeck || this.tapRoom) id = '';
+    if (this.drag) return; this.unlock(); let id = this.pick(e); this.setHover('', 0, 0); this.tapDeck = id === 'deck'; /* 靠墙的封套也是点了才算，按着拖动照样转视角 */ this.tapRoom = id === 'lamp' || id === 'screen' || id === 'shelf' || id === 'store' || id.startsWith('wall') || id.startsWith('mate') && this.T > 0.9 ? id : ''; if (this.tapDeck || this.tapRoom) id = '';
     if (id.startsWith('mate') && this.T < 0.05) { this.pickDisc(+id.slice(4)); id = 'edge'; }
     // 针在唱片上时按住盘面、或者拨唱盘边：手带着唱盘转
     if (id === 'platter' || (id === 'disc' && this.T > 2.98 && this.deck.down)) { id = 'spin'; this.stopAuto(); this.deck.touch(true); }
@@ -475,6 +475,8 @@ export class Stage {
     if (id === 'arm') { this.stopAuto(); this.drag.off = this.deck.armR - (this.armPoint(e) ?? this.deck.armR); this.deck.grab(); this.sayWay(); }
     if (id === 'spin') this.drag.a0 = this.platterAngle(e) ?? 0; this.rig.hold(this.isKey(id) ? id : ''); /* 四向板的左右：按住就一直移 */ this.shove = id === 'cuein' ? -1 : id === 'cueout' ? 1 : 0; if (this.shove) { this.stopAuto(); this.cont = false; this.shoved = this.deck.armR; }
   };
+  /** 点了机器上的显示屏 */
+  protected tapScreen() {}
   protected isKey(id: string) { return /^(start|off|rpm|cue|power)/.test(id); }
   protected first = -1; protected shove = 0; protected shoved = 0;
   /** 四向板的左右松开了：只点了一下就挪一小步，挪到唱片外面就收回去 */
@@ -527,7 +529,7 @@ export class Stage {
   protected onUp = (e: PointerEvent) => {
     const first = !this.fingers.delete(e.pointerId) || e.pointerId === this.first; if (this.two) { /* 两根都离开了才算完，剩下的一根不接着转 */ if (!this.fingers.size) { this.two = null; this.ctl.enabled = this.view === 'free'; } return; } if (!first) return;
     // 触屏上手指离开才算点击，浏览器这时才放行声音
-    this.unlock(); const d = this.drag; this.drag = null; this.empty = null; this.rig.hold(''); if (this.tapRoom === 'lamp') this.toggleLamp(); else if (this.tapRoom === 'shelf') this.onShelf?.(); else if (this.tapRoom === 'store') void this.putAway(); else if (this.tapRoom.startsWith('mate')) void this.swap(+this.tapRoom.slice(4)); else if (this.tapRoom) { const x = this.wall.item(this.tapRoom); if (x) this.onWall?.(x); } this.tapRoom = ''; if (this.tapDeck) { this.tapDeck = false; this.stopAuto(); if (this.T < 2.5) this.goto(3); } this.ctl.enabled = this.view === 'free'; this.r.domElement.style.cursor = ''; if (this.shove) { this.endShove(); return; } if (!d) return; this.deck.touch(false);
+    this.unlock(); const d = this.drag; this.drag = null; this.empty = null; this.rig.hold(''); if (this.tapRoom === 'lamp') this.toggleLamp(); else if (this.tapRoom === 'screen') this.tapScreen(); else if (this.tapRoom === 'shelf') this.onShelf?.(); else if (this.tapRoom === 'store') void this.putAway(); else if (this.tapRoom.startsWith('mate')) void this.swap(+this.tapRoom.slice(4)); else if (this.tapRoom) { const x = this.wall.item(this.tapRoom); if (x) this.onWall?.(x); } this.tapRoom = ''; if (this.tapDeck) { this.tapDeck = false; this.stopAuto(); if (this.T < 2.5) this.goto(3); } this.ctl.enabled = this.view === 'free'; this.r.domElement.style.cursor = ''; if (this.shove) { this.endShove(); return; } if (!d) return; this.deck.touch(false);
     if (this.deck.held) { if (d.moved) this.deck.release(); else { /* 光点一直是“下一步”：轮到唱臂时点一下也行，自己落到第一首，或者放完收回去 */ this.deck.held = false; const n = this.next(); if (n === 'arm' || n === 'lift') this.doNext(); else this.say(L('按住唱臂拖到唱片上，松手落针', 'Drag the arm over the record and let go')); } return; }
     if (d.id === 'spin') return;
     if (d.moved) { this.letGo(d); return; }
