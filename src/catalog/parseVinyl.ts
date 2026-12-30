@@ -34,9 +34,9 @@ function kin(a: string, b: string): boolean {
   const f = (h: string) => { const [r, g, b] = rgb(h), hi = Math.max(r, g, b), lo = Math.min(r, g, b), c = hi - lo; return { c: c / 255, l: (hi + lo) / 510, h: !c ? 0 : (hi === r ? ((g - b) / c + 6) % 6 : hi === g ? (b - r) / c + 2 : (r - g) / c + 4) * 60 }; }, x = f(a), y = f(b);
   if (x.c < 0.2 || y.c < 0.2) return x.c < 0.2 && y.c < 0.2 && Math.abs(x.l - y.l) < 0.3; const d = Math.abs(x.h - y.h); return Math.min(d, 360 - d) < 50;
 }
-/** 按“和、加、/、带”拆开，一段一种料；括号里的话跟着它前面那段 */
+/** 按“和、加、/、带、一半”拆开，一段一种料；括号里的话跟着它前面那段 */
 function parts(t: string): { body: string; note: string }[] {
-  const kept: string[] = [], flat = t.replace(/\[[^\]]*\]|\([^)]*\)/g, x => ` ~${kept.push(x.slice(1, -1)) - 1}~ `);
+  /* “Half Clear Half Black”两半各是一段；只有一个 half 的（Half Transparent、Half Speed）不拆 */ const kept: string[] = [], flat = (/\bhalf\b.*\bhalf\b/.test(t) ? t.replace(/\bhalf\b(?![- ]?speed)/g, ' / ') : t).replace(/\[[^\]]*\]|\([^)]*\)/g, x => ` ~${kept.push(x.slice(1, -1)) - 1}~ `);
   return flat.split(/[,;/&+]|\s(?:and|with|on|in|inside|over|w)(?=\s)|\bw\//).map(x => ({ body: x.replace(/~\d+~/g, ' ').replace(/ +/g, ' ').trim(), note: [...x.matchAll(/~(\d+)~/g)].map(m => kept[+m[1]]).join(' ') })).filter(x => x.body || x.note);
 }
 function findColors(t: string): string[] {
@@ -57,7 +57,7 @@ const SPECTRUM = 'red / orange / yellow / green / blue / purple', ANY_HUE = '\\b
 /** 别的语言和连写、缩写的颜色，换成通行的英文写法；一个名字说的是几种颜色的，拆开写 */
 const NAMED = [
   [/\b(vinilo|vinile|vinyle|vynil|vynl)\b/g, 'vinyl'], [/\b(rouge|roj[oa]|rosso|vermelho|rot|rote[sr]?)\b/g, 'red'], [/\b(bleue?|azul|blu|blaue?[sr]?)\b/g, 'blue'], [/\b(verte?|verde|grune?[sr]?)\b/g, 'green'], [/\b(jaune|amarillo|amarelo|giallo|gelbe?[sr]?)\b/g, 'yellow'], [/\b(blanche?|blanco|bianco|branco|wei(?:ss|ß)e?[sr]?|wht)\b/g, 'white'], [/\b(noire?|negro|nero|preto|schwarze?[sr]?|blk)\b/g, 'black'], [/\b(naranja|arancione|laranja)\b/g, 'orange'], [/\b(rosa|rosado)\b/g, 'pink'],
-  [/\b(trans?luci(?:do|de?)|traslucido|transparente|trasparente)\b/g, 'translucent'], [/\b(gesprenkelte?s?)\b/g, 'splatter'], [/\b(red|blue|green|yellow|pink|purple|orange|gold|brown)(ish|transparent|translucent|vinyl)\b/g, (_: string, a: string, b: string) => b === 'ish' ? a : `${a} ${b}`], [/\b(light|dark)(blue|green|red|gr[ea]y|pink|purple|brown)\b/g, '$1 $2'], [/\bsilver-?gr[ea]y\b/, 'silver'], [/\bcamo\b/, 'camouflage'], [/\bpinot (black|noir)\b/, 'wine'], [/(?<=black|white)\+(?=white|black)/, ' / '],
+  [/\b(trans?luci(?:do|de?)|traslucido|transparente|trasparente)\b/g, 'translucent'], [/\b(gesprenkelte?s?)\b/g, 'splatter'], [/\b(red|blue|green|yellow|pink|purple|orange|gold|brown)(ish|transparent|translucent|vinyl)\b/g, (_: string, a: string, b: string) => b === 'ish' ? a : `${a} ${b}`], [/\b(light|dark)(blue|green|red|gr[ea]y|pink|purple|brown)\b/g, '$1 $2'], [/\bsilver-?gr[ea]y\b/, 'silver'], [/\bcamo\b/, 'camouflage'], [/\bpinot (black|noir)\b/, 'wine'], /* 只有一个 half 的，说的是半透明 */ [/^(?!.*\bhalf\b.*\bhalf\b)(.*?)\bhalf[- ]?(trans\w+)/, '$1$2'], [/(?<=black|white)\+(?=white|black)/, ' / '],
   [/\bcotton candy\b/, 'light pink / light blue'], [/\b(cream|dream)sicle\b/, 'orange / cream'], [/\bne[ao]politan\b(?! \w)/, 'brown / pink / cream'], [new RegExp(`^(?!.*${ANY_HUE})(.*)\\bpeppermint\\b`), '$1white / red'],
   [new RegExp(`^(?!.*${ANY_HUE})(.*)\\bt[iy]e[- ]?dyed?\\b`), `$1${SPECTRUM} swirl`], [/\bt[iy]e[- ]?dyed?\b/, 'swirl'],
   [new RegExp(`^(.*?)\\b(?:rainbow|kaleidoscope)\\b(?!.*${ANY_HUE})(.*)$`), (_: string, a: string, b: string) => /splat|spatter|speck|splash/.test(b) ? `${new RegExp(ANY_HUE).test(a) ? a : 'clear '}, ${SPECTRUM}${b}` : `${a}, ${SPECTRUM} swirl${b}`], [new RegExp(`^(?!.*${ANY_HUE})(.*)\\bcamo(?:uflaged?)?\\b`), '$1olive / brown marble'],
@@ -125,7 +125,7 @@ export function parseVinylLook(raw: string | undefined): VinylLook {
     cs = style === 'splatter' ? [CLEAR, cs[0]] : ['marble', 'swirl', 'pinwheel'].includes(style) && cs[0] !== BLACK ? [cs[0], shade(cs[0])] : [cs[0], cs[0] === BLACK ? '#7d8182' : BLACK];
   }
   const opacity = style === 'clear' ? (cs[0] === CLEAR ? 0.18 : 0.36) : style === 'translucent' ? 0.74 : style === 'smoke' ? 0.72
-    : seeThrough ? 0.7 : 1;
+    /* “透明配红”里透的只有透明那块；写了 translucent 的才是颜色自己透 */ : seeThrough && !(cs.length > 1 && cs.includes(CLEAR) && !has(/trans(?!\w*[. -]+clear)|black ice/)) ? 0.7 : 1;
   const sheen = sheenOf(t, cs, !!seeThrough), flakes = GLITTER.test(t); return { style, colors: cs, opacity, text: text || 'Black', ...(loose ? { loose } : {}), ...(sheen ? { sheen } : {}), ...(flakes ? { glitter: [cs.find(c => c !== CLEAR && c !== BLACK) ? '#f3ead0' : '#d8dadb'] } : {}) };
 }
 

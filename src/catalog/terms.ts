@@ -17,6 +17,7 @@ function part(s: string): string | undefined {
   const tail = /^(双色|三色|多色|套色|双拼|交融|再生料混色)$/, a: string[] = [], c = fix.filter(x => !tail.test(x)), z = fix.filter(x => tail.test(x));
   for (const w of t.toLowerCase().split(/[\s-]+/).filter(Boolean)) { if (w in COLOR) { if (c.at(-1)?.at(-1) !== COLOR[w]) c.push(COLOR[w]); } else if (w in BEFORE) a.push(BEFORE[w]); else if (w in AFTER) z.push(AFTER[w]); else return; }
   if (a.includes('透明') && a.includes('不透明')) a.splice(a.indexOf('不透明'), 1);
+  if (c.length && a.includes('半') && a.includes('透明')) { a.splice(a.indexOf('半'), 1); a[a.indexOf('透明')] = '半透明'; }
   const clear = a.filter(x => /透明|珠光|虹彩|金属|荧光|夜光|磨砂/.test(x)), rest = a.filter(x => !clear.includes(x)); return [...clear, ...rest, ...c, ...z].join('') || undefined;
 }
 /** 引号里、括号里的商品名，和测试压片的字母代号（BRY - Purple），取出来放进 names，剩下的才是胶色 */
