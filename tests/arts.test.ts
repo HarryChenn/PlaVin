@@ -17,6 +17,17 @@ test('满一个月、地址打不开了、存坏了，都重新问；别处来�
   vi.stubGlobal('navigator', { onLine: false }); arts.dropArt(url(1)); expect(arts.artOf('s1')).toBe(url(1)); vi.stubGlobal('navigator', { onLine: true }); arts.dropArt(url(1)); expect(arts.artOf('s1')).toBeUndefined(); await vi.advanceTimersByTimeAsync(1500); ({ arts } = await visit()); expect(arts.artOf('s1')).toBeUndefined();
   vi.setSystemTime(new Date('2027-01-29')); ({ arts } = await visit()); expect(arts.artOf('s2')).toBeUndefined(); box['vinyl-art-1'] = '{'; ({ arts } = await visit()); expect(arts.artOf('s2')).toBeUndefined();
 });
+test('问完了确实没有，也说一声；被说问得太勤，还算在找', async () => {
+  const { index } = await visit(), told: string[] = [], put = (a: Album) => index.queueCover(a, () => told.push(a.title)); let busy = false; vi.stubGlobal('fetch', async (u: string | URL) => { asked.push(String(u)); await new Promise(r => setTimeout(r, 100)); return busy ? new Response('', { status: 403 }) : new Response(JSON.stringify({ results: [] })); });
+  const a = album('9', 'Nobody'), b = album('8', 'No One Else'), va = album('7', 'Various'); expect([a, b].map(index.sought)).toEqual([false, false]); /* 合辑没法按名字找 */ expect(index.sought(va)).toBe(true); put(a); await vi.advanceTimersByTimeAsync(4000); expect(told).toEqual(['T9']); expect(index.sought(a)).toBe(true); expect(a.spareUrl).toBeUndefined();
+  busy = true; put(b); await vi.advanceTimersByTimeAsync(8000); expect(told).toEqual(['T9']); expect(index.sought(b)).toBe(false); busy = false; await vi.advanceTimersByTimeAsync(20000); expect(told).toEqual(['T9', 'T8']); expect(index.sought(b)).toBe(true);
+  // 专辑页上的那一张也一样
+  const c = album('6', 'Third'); let n = 0; index.spareCover(c, () => n++); await vi.advanceTimersByTimeAsync(3000); expect([n, index.sought(c)]).toEqual([1, true]);
+});
+test('同一屏里从头问起，后来滚到眼前的先问', async () => {
+  const { index } = await visit(), told: string[] = []; vi.stubGlobal('fetch', async () => { await new Promise(r => setTimeout(r, 100)); return new Response(JSON.stringify({ results: [] })); }); const put = (id: string) => index.queueCover(album(id, 'Artist ' + id), () => told.push(id));
+  for (const id of ['1', '2', '3']) put(id); await vi.advanceTimersByTimeAsync(1000); expect(told).toEqual(['1']); put('4'); put('5'); await vi.advanceTimersByTimeAsync(20000); expect(told).toEqual(['1', '4', '5', '2', '3']);
+});
 test('最多记两千张，先忘最早的', async () => {
   let { arts } = await visit(); for (let i = 0; i < 2100; i++) arts.keepArt(`s${i}`, url(i)); await vi.advanceTimersByTimeAsync(1500); ({ arts } = await visit()); expect(arts.artOf('s50')).toBeUndefined(); expect(arts.artOf('s2099')).toBe(url(2099)); expect(box['vinyl-art-1'].length).toBeLessThan(4e5);
 });

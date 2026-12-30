@@ -66,10 +66,10 @@ export class Wall {
     const snap = x.pressing.cd?.case === 'snap', long = (i?: HTMLImageElement) => { const [q, h] = canvas(N); h.scale(N / 620, N / 1226); snapFace(h, { ...x, source: x.src } as unknown as Album, x.pressing, i); return q; };
     const square = (i: HTMLImageElement) => { if (snap) return long(i); const [q, h] = canvas(N), k = Math.min(i.naturalWidth, i.naturalHeight); h.drawImage(i, (i.naturalWidth - k) / 2, (i.naturalHeight - k) / 2, k, k, 0, 0, N, N); return q; };
     void (async () => {
-      const al = { ...x, source: x.src } as unknown as Album, bag = bagged(al, x.pressing, false), hang = async () => { await loadArtFont(x.title + x.artist + x.pressing.label); if (snap) return show(long()); const [q, h] = canvas(N), s = x.pressing.sides[0]; if (bag) drawBagged(h, N, al, x.pressing, s && drawLabel(al, x.pressing, s)); else drawCover(h, N, x); return show(q); }; /* 贴不进 3D 的图垫在画布后面，这里不用画 */ const far = farOf(x); if (far && await opens(far)) return; if (inBag(x)) return void hang();
+      const al = { ...x, source: x.src } as unknown as Album, bag = bagged(al, x.pressing, false), hang = async (due = false) => { await loadArtFont(x.title + x.artist + x.pressing.label); if (snap) return show(long()); const [q, h] = canvas(N), s = x.pressing.sides[0]; if (bag) drawBagged(h, N, al, x.pressing, s && drawLabel(al, x.pressing, s)); else drawCover(h, N, { ...x, due }); return show(q); }; /* 贴不进 3D 的图垫在画布后面，这里不用画 */ const far = farOf(x); if (far && await opens(far)) return; if (inBag(x)) return void hang();
       const urls = [...new Set([x.pressing.coverUrl, x.coverUrl, x.spareUrl])].filter(u => !!u), got = await cover(urls[0], async () => urls[1], aloof(urls[0]) ? 3500 : undefined); let i = got.now ?? (got.soon || !urls[2] ? undefined : await pic(urls[2]));
       if (x.src === 'archive') { const bag = (i?: HTMLImageElement) => { const [q, h] = canvas(N); drawBag(h, N, i); return show(q); }; await bag(i); i = await got.soon; if (i) await bag(i); return; } if (i) return show(square(i));
-      await hang(); i = await first([...got.soon ? [got.soon] : [], this.seek(x).then(pic, () => undefined)]); if (i) await show(square(i));
+      await hang(true); i = await first([...got.soon ? [got.soon] : [], this.seek(x).then(pic, () => undefined)]); if (i) await show(square(i)); else if (!bag && !snap) await hang();
     })(); return t;
   }
   private lay() {
