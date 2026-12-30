@@ -24,6 +24,10 @@ test('问完了确实没有，也说一声；被说问得太勤，还算在找',
   // 专辑页上的那一张也一样
   const c = album('6', 'Third'); let n = 0; index.spareCover(c, () => n++); await vi.advanceTimersByTimeAsync(3000); expect([n, index.sought(c)]).toEqual([1, true]);
 });
+test('同一张专辑有几处在等，找到了、确实没有，都通知到', async () => {
+  const { index } = await visit(), told: string[] = [], a = album('5'), none = album('9', 'Nobody'); for (const x of ['头像', '格子']) index.queueCover(a, () => told.push(x + (a.spareUrl ? '有' : '没有'))); const leave = index.queueCover(none, () => told.push('走开的')); index.queueCover(none, () => told.push('留下的')); leave();
+  await vi.advanceTimersByTimeAsync(20000); expect(told.sort()).toEqual(['头像有', '格子有', '留下的'].sort());
+});
 test('同一屏里从头问起，后来滚到眼前的先问', async () => {
   const { index } = await visit(), told: string[] = []; vi.stubGlobal('fetch', async () => { await new Promise(r => setTimeout(r, 100)); return new Response(JSON.stringify({ results: [] })); }); const put = (id: string) => index.queueCover(album(id, 'Artist ' + id), () => told.push(id));
   for (const id of ['1', '2', '3']) put(id); await vi.advanceTimersByTimeAsync(1000); expect(told).toEqual(['1']); put('4'); put('5'); await vi.advanceTimersByTimeAsync(20000); expect(told).toEqual(['1', '4', '5', '2', '3']);
