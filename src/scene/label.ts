@@ -28,9 +28,12 @@ interface Sheet { g: Ctx; name: string; cat: string; year: string; rpm: string; 
 let wide = false; const dodge = (y: number) => !wide ? y : y > H + 100 ? 766 + (y - 640) * 0.8 : y > 240 && y < 400 ? 240 + (y - 240) * 0.35 : y;
 /** 曲目：center 居中一行一首；否则歌名靠左、时长靠右 */
 function songs(s: Sheet, x: number, y: number, w: number, h: number, ink: string, center = false, edge = 46) {
-  y = dodge(y); if (wide) h = Math.min(h, 936 - y); if (edge > 46) h = Math.min(h, S - edge - 22 - y); const { g } = s, rows = linesOf(s.tracks), lh = Math.min(34, h / Math.max(1, rows.length)), z = Math.min(25, lh * 0.8); g.fillStyle = ink; g.font = `500 ${z}px ${FONT}`;
+  y = dodge(y); if (wide) h = Math.min(h, 936 - y); if (edge > 46) h = Math.min(h, S - edge - 22 - y); const { g } = s, rows = linesOf(s.tracks), lh = Math.min(34, h / Math.max(1, rows.length)); let z = Math.min(25, lh * 0.8); g.fillStyle = ink; g.font = `500 ${z}px ${FONT}`;
   // 靠左靠右的那种，宽度按最窄的一行算，时长才对得齐
   const room = Math.min(w, H + chord(y + lh * (rows.length - 0.2), 64) / 2 - x);
+  // 有放不下的曲名：整面的曲目先一起缩小一点（最多两成），还放不下才截短
+  const need = Math.max(...rows.map(({ head, t, i }, k) => head ? 0 : (g.measureText(`${center && /^\d+\. /.test(t.title) ? '' : `${i + 1}. `}${printed(t.title, true)}${t.assumed || !t.duration ? '' : fmt(t.duration)}`).width + 18) / (center ? Math.min(w, chord(y + lh * (k + 0.8), edge)) : room)), 0);
+  if (need > 1) { z *= Math.max(0.8, 0.995 / need); g.font = `500 ${z}px ${FONT}`; }
   rows.forEach(({ head, t, i }, k) => {
     const b = y + lh * (k + 0.8); if (head) { line(g, head, x, b, center ? Math.min(w, chord(b, edge)) : room, z, 700, center ? 'center' : 'left'); g.font = `500 ${z}px ${FONT}`; return; }
     const time = t.assumed || !t.duration ? '' : fmt(t.duration), tw = time ? g.measureText(time).width + 18 : 0, n = /^\d+\. /.test(t.title) ? '' : `${i + 1}. `; /* 曲名自己带着第几乐章的，不再编号 */
