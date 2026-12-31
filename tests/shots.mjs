@@ -3,11 +3,11 @@ import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
-import { fakeApple, PICKS } from './fake-apple.mjs';
+import { fakeApple, inZh, PICKS } from './fake-apple.mjs';
 const req = createRequire(import.meta.url); let pw; try { pw = req('playwright'); } catch { pw = req(execSync('npm root -g').toString().trim() + '/playwright'); }
 const out = process.env.SMOKE_OUT ?? '.smoke'; mkdirSync(out, { recursive: true }); const [W, H] = (process.env.SIZE ?? '1200x750').split('x').map(Number);
 const srv = await preview({ preview: { port: 4300 + process.pid % 500 } }), url = srv.resolvedUrls.local[0], b = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const fresh = async () => { const c = await b.newContext({ viewport: { width: W, height: H }, locale: process.env.LOC ?? 'zh-CN' }); if (process.env.APPLE === 'off') await c.route(/apple\.com|mzstatic/, r => r.abort()); else await fakeApple(c); return c.newPage(); };
+const fresh = async () => { const c = await b.newContext({ viewport: { width: W, height: H }, locale: process.env.LOC ?? 'zh-CN' }); if (/^zh/.test(process.env.LOC ?? 'zh')) await inZh(c); if (process.env.APPLE === 'off') await c.route(/apple\.com|mzstatic/, r => r.abort()); else await fakeApple(c); return c.newPage(); };
 await Promise.all(process.argv.slice(2).map(async a => {
   const [n, r] = a.split('='); if (r[0] === '@') { const page = await fresh(); await page.goto(url + '#' + r.slice(1)); await page.waitForTimeout(2500); await page.screenshot({ path: `${out}/${n}.png` }); await page.close(); return; }
   const [ap, T, view = 'auto', sec = '0'] = r.split(':'), [al, i] = ap.split('/'), page = await fresh(); page.setDefaultTimeout(50000); page.on('pageerror', e => console.log(n, e.message));

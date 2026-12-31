@@ -87,3 +87,6 @@ export async function fakeTube(ctx, id) {
   await ctx.route('**/find/**', r => { const f = r.request().url().split('/find/')[1]; return f === 'meta.json' ? r.fulfill({ json: { rows: 0, total: 1, per: 512, bins: 1, ids: 1, albums: 1 } }) : f === 'a/0.z' ? r.fulfill({ contentType: 'application/octet-stream', body: gzipSync(cols.map(c => c.join('\n')).join('\x02')) }) : r.fulfill({ contentType: 'text/html', body: '' }); });
   await ctx.route('https://www.youtube.com/**', r => { hits.n++; return hits.dead ? r.abort() : r.fulfill({ contentType: 'text/javascript', body: TUBE }); }); return hits;
 }
+
+/** 网站第一次打开是英文。要看中文界面，就当这个人以前自己选过中文；测试里另外换了语言的不去动它 */
+export const inZh = async ctx => { const c = await ctx; await c.addInitScript(() => { try { localStorage.getItem('vinyl-lang') ?? localStorage.setItem('vinyl-lang', 'zh'); } catch { /* 禁用存储 */ } }); return c; };

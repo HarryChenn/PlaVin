@@ -2,8 +2,9 @@
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { inZh } from '../tests/fake-apple.mjs';
 const req = createRequire(import.meta.url); let pw; try { pw = req('playwright'); } catch { pw = req(execSync('npm root -g').toString().trim() + '/playwright'); }
-const url = process.argv[2] ?? (([o, r]) => `https://${o.toLowerCase()}.github.io/${r}/`)((process.env.GITHUB_REPOSITORY ?? 'HarryChenn/PlaVin').split('/')), b = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), c = await b.newContext({ viewport: { width: 1200, height: 900 }, locale: 'zh-CN' });
+const url = process.argv[2] ?? (([o, r]) => `https://${o.toLowerCase()}.github.io/${r}/`)((process.env.GITHUB_REPOSITORY ?? 'HarryChenn/PlaVin').split('/')), b = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), c = await inZh(b.newContext({ viewport: { width: 1200, height: 900 }, locale: 'zh-CN' }));
 const visit = async (hash, f) => { const p = await c.newPage(), bad = {}; p.on('response', r => { if (r.status() >= 400) { const k = `${new URL(r.url()).host} ${r.status()}`; bad[k] = (bad[k] ?? 0) + 1; } }); p.on('pageerror', e => { bad[e.message] = 1; }); const t = Date.now(); try { await p.goto(url + '?debug#' + hash); console.log(hash, '→', await f(p), `${((Date.now() - t) / 1000).toFixed(1)} 秒`, Object.keys(bad).length ? JSON.stringify(bad) : ''); } catch (e) { console.log(hash, '✗', e.message.split('\n')[0], JSON.stringify(bad)); } await p.close(); };
 // 早就选过黑胶的人；头一次来的那一页另外看
 await c.addInitScript(() => { try { if (!localStorage.getItem('plavin-medium')) localStorage.setItem('plavin-medium', 'lp'); } catch { /* 空白页没有存储 */ } });
