@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { CD } from './medium';
 export type Lang = 'zh' | 'en';
 const KEY = 'vinyl-lang', subs = new Set<() => void>();
-const first = (): Lang => { try { const s = localStorage.getItem(KEY); if (s === 'zh' || s === 'en') return s; } catch { /* 禁用存储 */ } return typeof navigator !== 'undefined' && !/^zh/i.test(navigator.language ?? 'zh') ? 'en' : 'zh'; };
+/** 第一次打开都是英文，不看浏览器的语言；自己换过就记住 */
+const first = (): Lang => { try { const s = localStorage.getItem(KEY); if (s === 'zh' || s === 'en') return s; } catch { /* 禁用存储 */ } return 'en'; };
 let lang: Lang = first();
 const mark = () => { if (typeof document === 'undefined') return; document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'; document.title = 'PlaVin'; };
 export const getLang = () => lang;
